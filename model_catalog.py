@@ -1,0 +1,274 @@
+"""Progressive model index for a document and its installed dependencies."""
+
+import base64
+import json
+import re
+import subprocess
+import xml.etree.ElementTree as ET
+import zlib
+from collections import deque
+from contextlib import ExitStack, contextmanager
+from pathlib import Path
+
+from casc import catalog_root, relative_mod
+from core import CACHE, GAME, KIT, atomic, build, fingerprint
+
+
+def model_row(row, labels, source):
+    domain, ident, _, _, label, _, xml, _ = row
+    if domain.casefold() != "model":
+        return None
+    return catalog_model(
+        ET.fromstring(xml), source, labels.get(label or "Model/Name/" + ident, "")
+    )
+
+
+def catalog_model(el, source, title=""):
+    ident = el.get("id")
+    if not ident or not el.tag.startswith("CModel"):
+        return None
+    field = el.find("Model")
+    path = field.get("value", "") if field is not None else el.get("Model", "")
+    if not path.lower().endswith(".m3") or "#" in path:
+        path = ""
+    return ("Model", ident, path.replace("/", "\\"), source, title)
+
+
+def asset_path(name):
+    value = name.replace("\\", "/").strip("/")
+    first, _, tail = value.partition("/")
+    if first.casefold().endswith((".sc2assets", ".sc2data")):
+        value = tail
+    return value.replace("/", "\\") if value.lower().endswith(".m3") else ""
+
+
+@contextmanager
+def casc_reader():
+    proc = subprocess.Popen(
+        [KIT / "native/bin/windows-x64/sc2-mcp-casc.exe", GAME],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+        encoding="utf8",
+        creationflags=subprocess.CREATE_NO_WINDOW
+        | subprocess.BELOW_NORMAL_PRIORITY_CLASS,
+    )
+
+    def request(command, *args):
+        proc.stdin.write("\t".join(["1", command, *map(str, args)]) + "\n")
+        proc.stdin.flush()
+        reply = json.loads(proc.stdout.readline())
+        if "error" in reply:
+            raise OSError(str(reply["error"]))
+        return reply["result"]
+
+    try:
+        yield request
+    finally:
+        proc.stdin.close()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.terminate()
+            proc.wait()
+        proc.stdout.close()
+
+
+def pages(request, prefix, query):
+    offset = 0
+    while offset is not None:
+        page = request("list", prefix, query, offset, 100)
+        yield page["items"]
+        following = page.get("nextOffset")
+        if following is not None and following <= offset:
+            raise ValueError("CASC returned a repeated page")
+        offset = following
+
+
+def file_xml(request, item):
+    if not item["local"] or item["size"] > 32 * 1024 * 1024:
+        return None
+    blob = request("read", item["path"], 0, item["size"])
+    if blob["contentKey"] != item["contentKey"]:
+        raise ValueError("CASC changed during indexing")
+    return ET.fromstring(base64.b64decode(blob["base64"], validate=True))
+
+
+def find_asset_files(request, prefix, query):
+    """Use the open CASC name index to resolve a model before scanning catalogs."""
+    if not re.fullmatch(r"[a-z0-9_ /.-]{3,240}", query) or ".." in query:
+        return []
+    needle = query if query.startswith("assets/") else "/" + query.strip("/")
+    page = request("list", prefix, needle, 0, 100)
+    rows = []
+    for item in page["items"]:
+        match = re.fullmatch(r"((?:mods|campaigns)/[^/]+[.]sc2(?:mod|campaign))/base[.]sc2assets/(.+[.]m3)", item["path"], re.I)
+        if item["local"] and match:
+            source, name = match.groups()
+            path = asset_path(name)
+            rows.append(("Файл", "", path, source, Path(path).stem))
+    return rows
+
+
+def batches(document, installed=False, *, priority=None):
+    document = Path(document).resolve(strict=True)
+    mods = deque()
+    local = deque([document])
+    seen = set()
+    while local:
+        source = local.popleft()
+        if source in seen:
+            continue
+        seen.add(source)
+        key = fingerprint(source, "ruRU")
+        dest = CACHE / "model-rows-v1" / (key + ".z")
+        try:
+            rows, deps = json.loads(zlib.decompress(dest.read_bytes()))
+        except (FileNotFoundError, ValueError, zlib.error):
+            data, _ = build(source, "ruRU", CACHE, key=key, models_only=True)
+            rows = [
+                r
+                for row in data["rows"]
+                if (r := model_row(row, data["labels"], str(source)))
+            ]
+            for entry in data["assets"].values():
+                path = asset_path(entry)
+                if path:
+                    rows.append(("Файл", "", path, str(source), Path(path).stem))
+            deps = data["deps"]
+            atomic(
+                dest,
+                zlib.compress(json.dumps([rows, deps], ensure_ascii=False).encode(), 1),
+            )
+        yield rows
+        for spec in deps:
+            mod = relative_mod(spec)
+            if mod:
+                found = next(
+                    (
+                        x
+                        for x in (
+                            source.parent / mod,
+                            source.parent / Path(mod).name,
+                            GAME / mod,
+                        )
+                        if x.exists()
+                    ),
+                    None,
+                )
+                if found:
+                    local.append(found.resolve())
+                if not found or found.resolve().is_relative_to(GAME.resolve()):
+                    mods.append(mod)
+    mods.append("mods/core.sc2mod")
+    base = catalog_root(CACHE, "ruRU")
+    if base is None:
+        return
+    all_installed = installed
+    seen_mods = set()
+    request = None
+    with ExitStack() as cleanup:
+        last_query = None
+        checked = set()
+
+        def prioritized(command, *args):
+            nonlocal last_query
+            if priority is not None:
+                query, publish = priority()
+                if query != last_query:
+                    checked.clear()
+                    last_query = query
+                prefixes = ("mods/", "campaigns/") if all_installed else (mod + "/",)
+                for prefix in prefixes:
+                    if query and prefix not in checked:
+                        checked.add(prefix)
+                        found = find_asset_files(reader, prefix, query)
+                        if found:
+                            publish(found)
+            return reader(command, *args)
+        while mods or installed:
+            if not mods:
+                installed = False
+                if request is None:
+                    reader = cleanup.enter_context(casc_reader())
+                    request = prioritized
+                suffix = "/base.sc2data/gamedata/modeldata.xml"
+                for domain in ("mods/", "campaigns/"):
+                    for items in pages(request, domain, suffix):
+                        mods.extend(
+                            item["path"][: -len(suffix)]
+                            for item in items
+                            if item["local"]
+                            and re.fullmatch(
+                                r"(?:mods|campaigns)/[^/]+[.]sc2(?:mod|campaign)"
+                                + re.escape(suffix),
+                                item["path"],
+                            )
+                        )
+                continue
+            mod = mods.popleft()
+            if mod in seen_mods:
+                continue
+            seen_mods.add(mod)
+            dest = base / "model-index-v2" / (mod + ".z")
+            if dest.is_file():
+                try:
+                    saved = json.loads(zlib.decompress(dest.read_bytes()))
+                    mods.extend(saved["deps"])
+                    yield saved["rows"]
+                    continue
+                except (KeyError, ValueError, zlib.error):
+                    pass
+            if request is None:
+                reader = cleanup.enter_context(casc_reader())
+                request = prioritized
+            rows = []
+            deps = []
+            resolved = False
+            for items in pages(request, mod + "/", "documentinfo"):
+                for item in items:
+                    if item["path"] == mod + "/documentinfo":
+                        root = file_xml(request, item)
+                        if root is not None:
+                            deps = [
+                                v
+                                for e in root.findall("./Dependencies/Value")
+                                if (v := relative_mod(e.text or ""))
+                            ]
+            mods.extend(deps)
+            for items in pages(request, mod + "/", "modeldata.xml"):
+                batch = []
+                for item in items:
+                    if item["path"] != mod + "/base.sc2data/gamedata/modeldata.xml":
+                        continue
+                    root = file_xml(request, item)
+                    if root is not None:
+                        resolved = True
+                        batch.extend(r for el in root if (r := catalog_model(el, mod)))
+                rows.extend(batch)
+                if batch:
+                    yield batch
+            for items in pages(request, mod + "/", ".m3"):
+                batch = []
+                for item in items:
+                    relative = item["path"][len(mod) + 1 :]
+                    if not relative.startswith("base.sc2assets/"):
+                        continue
+                    path = asset_path(relative)
+                    if path and item["local"]:
+                        batch.append(
+                            ("Файл", "", path, mod, path.rsplit("\\", 1)[-1][:-3])
+                        )
+                rows.extend(batch)
+                if batch:
+                    yield batch
+            if rows or resolved:
+                atomic(
+                    dest,
+                    zlib.compress(
+                        json.dumps(
+                            {"deps": deps, "rows": rows}, ensure_ascii=False
+                        ).encode(),
+                        1,
+                    ),
+                )

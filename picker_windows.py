@@ -1,0 +1,463 @@
+"""Read and update only standard controls belonging to the launched editor."""
+
+import ctypes as c
+from ctypes import wintypes as w
+from pathlib import Path
+import time
+
+from modules import Callback, api, enabled, get_pid, get_text, map_caption, visible
+
+enum_children = api("EnumChildWindows", w.BOOL, w.HWND, Callback, w.LPARAM)
+class_name = api("GetClassNameW", c.c_int, w.HWND, w.LPWSTR, c.c_int)
+control_id = api("GetDlgCtrlID", c.c_int, w.HWND)
+owner = api("GetWindow", w.HWND, w.HWND, w.UINT)
+ancestor = api("GetAncestor", w.HWND, w.HWND, w.UINT)
+foreground = api("GetForegroundWindow", w.HWND)
+rect = api("GetWindowRect", w.BOOL, w.HWND, c.POINTER(w.RECT))
+send = api(
+    "SendMessageTimeoutW",
+    w.LPARAM,
+    w.HWND,
+    w.UINT,
+    w.WPARAM,
+    w.LPARAM,
+    w.UINT,
+    w.UINT,
+    c.POINTER(c.c_size_t),
+)
+post = api("PostMessageW", w.BOOL, w.HWND, w.UINT, w.WPARAM, w.LPARAM)
+get_long = api("GetWindowLongPtrW", c.c_ssize_t, w.HWND, c.c_int)
+set_long = api("SetWindowLongPtrW", c.c_ssize_t, w.HWND, c.c_int, c.c_ssize_t)
+position = api(
+    "SetWindowPos", w.BOOL, w.HWND, w.HWND, c.c_int, c.c_int, c.c_int, c.c_int, w.UINT
+)
+show = api("ShowWindow", w.BOOL, w.HWND, c.c_int)
+
+
+def pid_of(hwnd):
+    pid = w.DWORD()
+    get_pid(hwnd, c.byref(pid))
+    return pid.value
+
+
+def caption(hwnd):
+    text = c.create_unicode_buffer(2048)
+    get_text(hwnd, text, len(text))
+    return text.value
+
+
+def cls(hwnd):
+    buf = c.create_unicode_buffer(128)
+    class_name(hwnd, buf, len(buf))
+    return buf.value
+
+
+def children(hwnd):
+    out = []
+
+    @Callback
+    def visit(h, _):
+        out.append(h)
+        return True
+
+    enum_children(hwnd, visit, 0)
+    return out
+
+
+def bounds(hwnd):
+    box = w.RECT()
+    if not rect(hwnd, c.byref(box)):
+        raise OSError("Окно закрыто")
+    return box.left, box.top, box.right - box.left, box.bottom - box.top
+
+
+def edit_value(hwnd):
+    buf = c.create_unicode_buffer(2048)
+    result = c.c_size_t()
+    if not send(hwnd, 0x000D, len(buf), c.addressof(buf), 2, 200, c.byref(result)):
+        return None
+    return buf.value
+
+
+def field_context(pid, dialog):
+    if pid_of(dialog) != pid or not enabled(dialog):
+        return None
+    controls = [h for h in children(dialog) if visible(h) and enabled(h)]
+    buttons = [
+        h
+        for h in controls
+        if cls(h) == "Button"
+        and caption(h).replace("&", "").strip()
+        in ("Browse...", "Browse…", "Обзор...", "Обзор…")
+    ]
+    if len(buttons) != 1:
+        return None
+    candidates = []
+    for h in controls:
+        if cls(h) != "Edit" or get_long(h, -16) & 0x800:
+            continue
+        value = edit_value(h)
+        if value and value.lower().endswith(".m3"):
+            candidates.append((h, value))
+    if not candidates and caption(dialog) == "Object Values":
+        labels = [
+            h
+            for h in controls
+            if cls(h) == "Static" and caption(h).lower().endswith(".m3")
+        ]
+        if len(labels) == 1:
+            return labels[0], buttons[0], caption(labels[0])
+    if len(candidates) != 1:
+        return None
+    return candidates[0][0], buttons[0], candidates[0][1]
+
+
+def apply_path(pid, dialog, target, previous, path):
+    current = field_context(pid, dialog)
+    if not current or current[0] != target or current[2] != previous:
+        raise ValueError("Поле модели изменилось. Откройте поиск снова.")
+    if (
+        not path
+        or not path.lower().endswith(".m3")
+        or Path(path).is_absolute()
+        or ".." in Path(path).parts
+    ):
+        raise ValueError("Требуется путь модели в архиве.")
+    buf = c.create_unicode_buffer(path)
+    result = c.c_size_t()
+    if (
+        not send(target, 0x000C, 0, c.addressof(buf), 2, 1000, c.byref(result))
+        or not result.value
+        or edit_value(target) != path
+    ):
+        raise ValueError("Редактор не подтвердил значение поля модели.")
+
+
+def linked_to(hwnd, pid, filename):
+    # Modal windows can have intermediate owners. Accept only the current document.
+    seen = set()
+    while hwnd and hwnd not in seen and pid_of(hwnd) == pid:
+        seen.add(hwnd)
+        doc = map_caption(caption(hwnd))
+        if doc:
+            return doc == filename.casefold()
+        hwnd = owner(hwnd, 4)
+    return False
+
+
+class TreeBusy(ValueError):
+    pass
+
+
+def tree_message(tree, message, action=0, item=0):
+    value = c.c_size_t()
+    readonly=message in (0x1105,0x110A,0x112B)
+    deadline=time.monotonic()+(8 if readonly else 2)
+    while True:
+        if send(tree,message,action,item,1 if readonly else 2,2000,c.byref(value)):
+            return value.value
+        if not readonly or time.monotonic()>=deadline or not pid_of(tree):
+            break
+        time.sleep(.1)
+    raise TreeBusy("Дерево редактора занято.")
+
+
+class NativeTree:
+    def __init__(self, tree):
+        from comtypes.client import GetModule
+
+        accessible = GetModule("oleacc.dll").IAccessible
+        self.tree = tree
+        self.access = c.POINTER(accessible)()
+        get = c.oledll.oleacc.AccessibleObjectFromWindow
+        get.argtypes = [
+            w.HWND,
+            w.DWORD,
+            c.POINTER(type(accessible._iid_)),
+            c.POINTER(c.POINTER(accessible)),
+        ]
+        get(tree, 0xFFFFFFFC, c.byref(accessible._iid_), c.byref(self.access))
+
+    def children(self, parent=0):
+        item = tree_message(self.tree, 0x110A, 4 if parent else 0, parent)
+        seen = set()
+        while item and item not in seen:
+            seen.add(item)
+            yield item
+            item = tree_message(self.tree, 0x110A, 1, item)
+
+    def label(self, item):
+        ident = tree_message(self.tree, 0x112B, item, 0)
+        return (self.access.accName[ident] or "") if ident else ""
+
+
+def scene_items(pid, scene):
+    title = caption(scene)
+    if pid_of(scene) != pid or not title.startswith("Cutscenes - ["):
+        return []
+    active = title.rpartition(" > ")[2].partition("] - StarCraft II Editor")[0]
+    if not active:
+        return []
+    trees = {
+        control_id(h): h for h in children(scene)
+        if cls(h) == "SysTreeView32" and visible(h)
+    }
+    hwnd = trees.get(33)
+    roots = []
+    if hwnd:
+        tree = NativeTree(hwnd)
+        roots = [
+            node for folder in tree.children() for node in tree.children(folder)
+            if tree.label(node) == active
+        ]
+    if len(roots) == 1:
+        stack = list(reversed(list(tree.children(roots[0]))))
+    elif 44 in trees:
+        # Unsaved scenes may only expose their objects through the active timeline.
+        hwnd = trees[44]
+        tree = NativeTree(hwnd)
+        stack = list(reversed(list(tree.children())))
+    else:
+        return []
+    items = []
+    while stack:
+        node = stack.pop()
+        label = tree.label(node)
+        if label:
+            items.append((hwnd, label, (node, label, title)))
+        stack.extend(reversed(list(tree.children(node))))
+    return items
+
+
+def select_scene_item(pid, scene, tree, item):
+    node, label, title = item
+    if (
+        pid_of(scene) != pid
+        or pid_of(tree) != pid
+        or ancestor(tree, 2) != scene
+        or not visible(tree)
+        or caption(scene) != title
+        or NativeTree(tree).label(node) != label
+    ):
+        raise ValueError("Сцена изменилась.")
+    tree_message(tree, 0x110B, 9, node)
+    if tree_message(tree, 0x110A, 9) != node:
+        raise ValueError("Редактор не подтвердил выделение объекта.")
+
+
+def archive_context(pid, hwnd):
+    if pid_of(hwnd) != pid or caption(hwnd) != "Archive Browser":
+        return False
+    return any(
+        cls(h) == "Static" and ".m3" in caption(h).lower() for h in children(hwnd)
+    )
+
+
+def choose_archive_path(pid, hwnd, path, filename, cancelled=lambda: False):
+    if not archive_context(pid, hwnd) or not linked_to(hwnd, pid, filename):
+        raise ValueError("Окно выбора файла изменилось.")
+    parts = Path(path).parts
+    if (
+        not parts
+        or Path(path).anchor
+        or ".." in parts
+        or not path.lower().endswith(".m3")
+    ):
+        raise ValueError("Некорректный путь модели.")
+    end = time.monotonic() + 60
+    while time.monotonic() < end:
+        if cancelled() or not linked_to(hwnd, pid, filename):
+            raise ValueError("Выбор файла закрыт.")
+        trees = [h for h in children(hwnd) if cls(h) == "SysTreeView32" and visible(h)]
+        if len(trees) > 1:
+            raise ValueError("В Archive Browser выберите режим Tree.")
+        if not trees:
+            if any(cls(h) == "SysListView32" and visible(h) for h in children(hwnd)):
+                raise ValueError("В Archive Browser выберите режим Tree.")
+            time.sleep(0.1)
+            continue
+        try:
+            if tree_message(trees[0], 0x1105):
+                _select_archive_file(
+                    NativeTree(trees[0]), parts, pid, hwnd, filename, cancelled
+                )
+                return
+        except TreeBusy:
+            pass
+        time.sleep(0.1)
+    raise TreeBusy("Archive Browser не подтвердил готовность дерева за 60 секунд.")
+
+
+def _select_archive_file(tree, parts, pid, hwnd, filename, cancelled):
+    node = 0
+    for name in parts:
+        if cancelled() or not linked_to(hwnd, pid, filename):
+            raise ValueError("Выбор файла закрыт.")
+        if node:
+            tree_message(tree.tree, 0x1102, 2, node)
+        matches = [
+            child
+            for child in tree.children(node)
+            if tree.label(child).casefold() == name.casefold()
+        ]
+        if len(matches) != 1:
+            raise ValueError("В дереве архива не найден однозначный путь: " + name)
+        node = matches[0]
+    if cancelled() or not linked_to(hwnd, pid, filename):
+        raise ValueError("Документ изменился.")
+    tree_message(tree.tree, 0x110B, 9, node)
+    if tree_message(tree.tree, 0x110A, 9) != node:
+        raise ValueError("Редактор не подтвердил выбор файла.")
+
+
+def cutscene_filter(pid, hwnd, text):
+    if pid_of(hwnd) != pid or not caption(hwnd).startswith("Cutscenes - ["):
+        raise ValueError("Окно Cutscenes закрыто.")
+    controls = [h for h in children(hwnd) if visible(h) and enabled(h)]
+    edits = [h for h in controls if cls(h) == "Edit" and control_id(h) == 40]
+    if len(edits) != 1 or not any(
+        cls(h) == "SysTreeView32" and control_id(h) == 25 for h in controls
+    ):
+        raise ValueError("В Cutscenes откройте дерево моделей.")
+    target = edits[0]
+    if edit_value(target) == text:
+        return
+    value = c.create_unicode_buffer(text)
+    result = c.c_size_t()
+    if (
+        not send(target, 0x000C, 0, c.addressof(value), 2, 2000, c.byref(result))
+        or edit_value(target) != text
+    ):
+        raise ValueError("Редактор не подтвердил поисковый запрос.")
+
+
+def tree_rows(tree, cancelled):
+    stack = list(tree.children())
+    while stack:
+        if cancelled():
+            raise ValueError("Поиск модели закрыт.")
+        node = stack.pop()
+        children_ = list(tree.children(node))
+        yield node, tree.label(node), bool(children_)
+        stack.extend(children_)
+
+
+class ModelBranches(ValueError):
+    def __init__(self, branches):
+        super().__init__("Выберите ветвь каталога Cutscenes.")
+        self.branches = branches
+
+
+def native_branch(tree, node):
+    parts = []
+    seen = set()
+    while node and node not in seen:
+        seen.add(node)
+        parts.append(tree.label(node).strip())
+        node = tree_message(tree.tree, 0x110A, 3, node)
+    return tuple(reversed(parts))
+
+
+def find_model_branch(tree, branch, cancelled):
+    parent = 0
+    for part in branch:
+        if cancelled():
+            raise ValueError("Сцена изменилась.")
+        matches = [(node, label) for node in tree.children(parent)
+                   if (label := tree.label(node)).strip() == part]
+        if len(matches) > 1:
+            raise ValueError("В выбранной ветви несколько одинаковых элементов.")
+        if not matches:
+            return []
+        parent, label = matches[0]
+    return [] if not parent or next(iter(tree.children(parent)), None) else [(parent, label)]
+
+
+def add_catalog_model(pid, scene, filename, ident, display_name, cancelled, branch=None):
+    """Match an exact native leaf and confirm the new object on the scene timeline."""
+    from comtypes import COMError
+
+    title = caption(scene)
+
+    def changed():
+        return (
+            cancelled()
+            or pid_of(scene) != pid
+            or caption(scene) != title
+            or not linked_to(scene, pid, filename)
+        )
+
+    if changed():
+        raise ValueError("Сцена изменилась.")
+    controls = [h for h in children(scene) if visible(h)]
+    (assets,) = [
+        h for h in controls if cls(h) == "SysTreeView32" and control_id(h) == 25
+    ]
+    (timeline,) = [
+        h for h in controls if cls(h) == "SysTreeView32" and control_id(h) == 44
+    ]
+    (add,) = [
+        h
+        for h in controls
+        if cls(h) == "Button" and control_id(h) == 38 and caption(h) == "Add"
+    ]
+    names = {x.strip().casefold() for x in (ident, display_name) if x.strip()}
+    asset_tree = NativeTree(assets)
+    # The native filter may use the localized display name.
+    for query in dict.fromkeys(filter(None, (ident, display_name))):
+        cutscene_filter(pid, scene, query)
+        deadline = time.monotonic() + 12
+        while not changed() and time.monotonic() < deadline:
+            count = tree_message(assets, 0x1105)
+            if count and (branch is not None or count <= 600):
+                try:
+                    if branch is not None:
+                        matches = find_model_branch(asset_tree, branch, changed)
+                        matches = [(node, label) for node, label in matches if label.strip().casefold() in names]
+                    else:
+                        matches = [
+                            (node, label)
+                            for node, label, parent in tree_rows(asset_tree, changed)
+                            if not parent and label.strip().casefold() in names
+                        ]
+                        if len(matches) > 1:
+                            paths = sorted({native_branch(asset_tree, node) for node, _ in matches})
+                            if len(paths) < len(matches):
+                                raise ValueError("Несколько моделей имеют одинаковый путь. Выберите модель в штатном дереве.")
+                            raise ModelBranches(paths)
+                except (COMError, TreeBusy):
+                    time.sleep(0.1)
+                    continue
+                if matches:
+                    break
+            time.sleep(0.1)
+        else:
+            continue
+        break
+    else:
+        raise ValueError("Однозначная модель не найдена в штатном дереве.")
+    if changed():
+        raise ValueError("Сцена изменилась.")
+    node, label = matches[0]
+    tree_message(assets, 0x110B, 9, node)
+    if tree_message(assets, 0x110A, 9) != node or not enabled(add):
+        raise ValueError("Редактор не подтвердил модель для добавления.")
+    timeline_tree = NativeTree(timeline)
+    wanted = label.strip().casefold()
+
+    def occurrences():
+        return sum(
+            text.strip().casefold() == wanted
+            for _, text, _ in tree_rows(timeline_tree, cancelled)
+        )
+
+    before = occurrences()
+    count = tree_message(timeline, 0x1105)
+    if changed() or not post(add, 0xF5, 0, 0):
+        raise ValueError("Команда Add недоступна.")
+    deadline = time.monotonic() + 15
+    while not cancelled() and pid_of(timeline) == pid and time.monotonic() < deadline:
+        if tree_message(timeline, 0x1105) > count and occurrences() > before:
+            return label
+        time.sleep(0.1)
+    raise ValueError("Команда Add отправлена. Проверьте временную шкалу сцены.")

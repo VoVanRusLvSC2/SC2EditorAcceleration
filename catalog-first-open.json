@@ -1,0 +1,755 @@
+{
+  "map": "DANGER ZONE",
+  "initial": "Triggers",
+  "backend": "private Vulkan",
+  "experiment": "deferred catalog vs previous build, same layout",
+  "results": {
+    "Cutscenes": {
+      "pairs": [
+        {
+          "standardLayout": {
+            "marks": {
+              "window": 19.56571729999996,
+              "document": 57.86921640000037,
+              "active": 58.189773900001455,
+              "responsive": 58.19266880000032,
+              "firstModelAdded": 75.46815650000099,
+              "firstPresent": 59.4022595
+            },
+            "action": {
+              "model": "Marine",
+              "sceneItem": [
+                "Marine "
+              ]
+            },
+            "verifiedPngBytes": 26383,
+            "cpuSeconds": 11.6875,
+            "isolation": {
+              "samples": 1719,
+              "visibleWindowsOnUserDesktopPeak": 0,
+              "editorForegroundSamples": 0,
+              "inputDesktopChanges": 0,
+              "inputInjectionUsed": false,
+              "desktopSwitchApiUsed": false
+            },
+            "processIO": {
+              "readOperations": 38938,
+              "writeOperations": 753,
+              "otherOperations": 128,
+              "readBytes": 55498806,
+              "writeBytes": 46420,
+              "otherBytes": 307856
+            },
+            "label": "catalog-before-Cutscenes",
+            "otherEditorsAtStart": 1,
+            "otherEditorsAtEnd": 1
+          },
+          "acceleratedLayout": {
+            "marks": {
+              "window": 12.3073289999993,
+              "document": 36.08494079999946,
+              "active": 36.70272379999915,
+              "responsive": 36.70341109999936,
+              "firstModelAdded": 51.15822229999867,
+              "firstPresent": 36.667629
+            },
+            "action": {
+              "model": "Marine",
+              "sceneItem": [
+                "Marine "
+              ]
+            },
+            "catalogSwitch": {
+              "rows": 169,
+              "tableSeconds": 0.07721409999976458,
+              "treeSeconds": 0.0758734999999433
+            },
+            "verifiedPngBytes": 26411,
+            "cpuSeconds": 6.875,
+            "isolation": {
+              "samples": 793,
+              "visibleWindowsOnUserDesktopPeak": 0,
+              "editorForegroundSamples": 0,
+              "inputDesktopChanges": 0,
+              "inputInjectionUsed": false,
+              "desktopSwitchApiUsed": false
+            },
+            "processIO": {
+              "readOperations": 39223,
+              "writeOperations": 771,
+              "otherOperations": 162,
+              "readBytes": 56008367,
+              "writeBytes": 47138,
+              "otherBytes": 309456
+            },
+            "label": "catalog-pair1-defer-Cutscenes",
+            "otherEditorsAtStart": 1,
+            "otherEditorsAtEnd": 1
+          }
+        },
+        {
+          "acceleratedLayout": {
+            "marks": {
+              "window": 13.566970500000025,
+              "document": 37.87912580000011,
+              "active": 38.6376608999999,
+              "responsive": 38.63846480000029,
+              "firstModelAdded": 53.516641600001094,
+              "firstPresent": 38.5825947
+            },
+            "action": {
+              "model": "Marine",
+              "sceneItem": [
+                "Marine "
+              ]
+            },
+            "verifiedPngBytes": 26385,
+            "cpuSeconds": 7.09375,
+            "isolation": {
+              "samples": 843,
+              "visibleWindowsOnUserDesktopPeak": 0,
+              "editorForegroundSamples": 0,
+              "inputDesktopChanges": 526,
+              "inputInjectionUsed": false,
+              "desktopSwitchApiUsed": false
+            },
+            "processIO": {
+              "readOperations": 39224,
+              "writeOperations": 771,
+              "otherOperations": 163,
+              "readBytes": 56012463,
+              "writeBytes": 47247,
+              "otherBytes": 309480
+            },
+            "label": "catalog-pair2-defer-Cutscenes",
+            "otherEditorsAtStart": 1,
+            "otherEditorsAtEnd": 1
+          },
+          "standardLayout": {
+            "marks": {
+              "window": 14.417068500000823,
+              "document": 40.809898699999394,
+              "active": 41.690510899999936,
+              "responsive": 41.69088750000083,
+              "firstModelAdded": 56.46334209999986,
+              "firstPresent": 41.4342826
+            },
+            "action": {
+              "model": "Marine",
+              "sceneItem": [
+                "Marine "
+              ]
+            },
+            "verifiedPngBytes": 26383,
+            "cpuSeconds": 8.375,
+            "isolation": {
+              "samples": 835,
+              "visibleWindowsOnUserDesktopPeak": 0,
+              "editorForegroundSamples": 0,
+              "inputDesktopChanges": 0,
+              "inputInjectionUsed": false,
+              "desktopSwitchApiUsed": false
+            },
+            "processIO": {
+              "readOperations": 39223,
+              "writeOperations": 754,
+              "otherOperations": 101,
+              "readBytes": 56008367,
+              "writeBytes": 46449,
+              "otherBytes": 309280
+            },
+            "label": "catalog-pair2-base-Cutscenes",
+            "otherEditorsAtStart": 1,
+            "otherEditorsAtEnd": 1
+          }
+        },
+        {
+          "standardLayout": {
+            "marks": {
+              "window": 13.37248229999932,
+              "document": 39.904986599998665,
+              "active": 40.119608199998765,
+              "responsive": 40.11992979999923,
+              "firstModelAdded": 54.253850999999486,
+              "firstPresent": 40.8177498
+            },
+            "action": {
+              "model": "Marine",
+              "sceneItem": [
+                "Marine "
+              ]
+            },
+            "verifiedPngBytes": 26356,
+            "cpuSeconds": 7.34375,
+            "isolation": {
+              "samples": 649,
+              "visibleWindowsOnUserDesktopPeak": 0,
+              "editorForegroundSamples": 0,
+              "inputDesktopChanges": 0,
+              "inputInjectionUsed": false,
+              "desktopSwitchApiUsed": false
+            },
+            "processIO": {
+              "readOperations": 38939,
+              "writeOperations": 753,
+              "otherOperations": 95,
+              "readBytes": 55502902,
+              "writeBytes": 45776,
+              "otherBytes": 307336
+            },
+            "label": "catalog-pair3-base-Cutscenes",
+            "otherEditorsAtStart": 1,
+            "otherEditorsAtEnd": 1
+          },
+          "acceleratedLayout": {
+            "marks": {
+              "window": 11.937474599999405,
+              "document": 33.29015419999996,
+              "active": 33.305142299999716,
+              "responsive": 33.30707799999982,
+              "firstModelAdded": 51.9456437000008,
+              "firstPresent": 33.9396285
+            },
+            "action": {
+              "model": "Marine",
+              "sceneItem": [
+                "Marine "
+              ]
+            },
+            "verifiedPngBytes": 26357,
+            "cpuSeconds": 5.6875,
+            "isolation": {
+              "samples": 723,
+              "visibleWindowsOnUserDesktopPeak": 0,
+              "editorForegroundSamples": 0,
+              "inputDesktopChanges": 0,
+              "inputInjectionUsed": false,
+              "desktopSwitchApiUsed": false
+            },
+            "processIO": {
+              "readOperations": 38939,
+              "writeOperations": 770,
+              "otherOperations": 155,
+              "readBytes": 55502902,
+              "writeBytes": 45821,
+              "otherBytes": 307496
+            },
+            "label": "catalog-pair3-defer-Cutscenes",
+            "otherEditorsAtStart": 1,
+            "otherEditorsAtEnd": 1
+          }
+        },
+        {
+          "acceleratedLayout": {
+            "marks": {
+              "window": 13.047442999999475,
+              "document": 37.65084039999965,
+              "active": 38.40262609999991,
+              "responsive": 38.448758099999395,
+              "firstModelAdded": 53.7128890999993,
+              "firstPresent": 38.354295
+            },
+            "action": {
+              "model": "Marine",
+              "sceneItem": [
+                "Marine "
+              ]
+            },
+            "verifiedPngBytes": 26376,
+            "cpuSeconds": 6.34375,
+            "isolation": {
+              "samples": 928,
+              "visibleWindowsOnUserDesktopPeak": 0,
+              "editorForegroundSamples": 0,
+              "inputDesktopChanges": 0,
+              "inputInjectionUsed": false,
+              "desktopSwitchApiUsed": false
+            },
+            "processIO": {
+              "readOperations": 39222,
+              "writeOperations": 772,
+              "otherOperations": 169,
+              "readBytes": 56004271,
+              "writeBytes": 47167,
+              "otherBytes": 309528
+            },
+            "label": "catalog-pair4-defer-Cutscenes",
+            "otherEditorsAtStart": 1,
+            "otherEditorsAtEnd": 1
+          },
+          "standardLayout": {
+            "marks": {
+              "window": 14.864580199999182,
+              "document": 41.157216999999946,
+              "active": 42.02692659999957,
+              "responsive": 42.02820499999871,
+              "firstModelAdded": 57.582567699999345,
+              "firstPresent": 41.7919762
+            },
+            "action": {
+              "model": "Marine",
+              "sceneItem": [
+                "Marine "
+              ]
+            },
+            "verifiedPngBytes": 26348,
+            "cpuSeconds": 7.953125,
+            "isolation": {
+              "samples": 1065,
+              "visibleWindowsOnUserDesktopPeak": 0,
+              "editorForegroundSamples": 0,
+              "inputDesktopChanges": 0,
+              "inputInjectionUsed": false,
+              "desktopSwitchApiUsed": false
+            },
+            "processIO": {
+              "readOperations": 39223,
+              "writeOperations": 754,
+              "otherOperations": 101,
+              "readBytes": 56008367,
+              "writeBytes": 46449,
+              "otherBytes": 309296
+            },
+            "label": "catalog-pair4-base-Cutscenes",
+            "otherEditorsAtStart": 1,
+            "otherEditorsAtEnd": 1
+          }
+        },
+        {
+          "standardLayout": {
+            "marks": {
+              "window": 13.636239900000874,
+              "document": 39.56206159999965,
+              "active": 40.53465049999977,
+              "responsive": 40.53500510000049,
+              "firstModelAdded": 56.73446750000039,
+              "firstPresent": 40.2774525
+            },
+            "action": {
+              "model": "Marine",
+              "sceneItem": [
+                "Marine "
+              ]
+            },
+            "verifiedPngBytes": 26384,
+            "cpuSeconds": 9.125,
+            "isolation": {
+              "samples": 818,
+              "visibleWindowsOnUserDesktopPeak": 0,
+              "editorForegroundSamples": 0,
+              "inputDesktopChanges": 0,
+              "inputInjectionUsed": false,
+              "desktopSwitchApiUsed": false
+            },
+            "processIO": {
+              "readOperations": 39224,
+              "writeOperations": 754,
+              "otherOperations": 99,
+              "readBytes": 56012463,
+              "writeBytes": 46449,
+              "otherBytes": 309256
+            },
+            "label": "catalog-pair5-base-Cutscenes",
+            "otherEditorsAtStart": 1,
+            "otherEditorsAtEnd": 1
+          },
+          "acceleratedLayout": {
+            "marks": {
+              "window": 16.99981349999871,
+              "document": 41.359047899999496,
+              "active": 42.16356540000015,
+              "responsive": 42.16545849999966,
+              "firstModelAdded": 57.88325839999925,
+              "firstPresent": 42.1186022
+            },
+            "action": {
+              "model": "Marine",
+              "sceneItem": [
+                "Marine "
+              ]
+            },
+            "verifiedPngBytes": 26378,
+            "cpuSeconds": 7.875,
+            "isolation": {
+              "samples": 1111,
+              "visibleWindowsOnUserDesktopPeak": 0,
+              "editorForegroundSamples": 0,
+              "inputDesktopChanges": 0,
+              "inputInjectionUsed": false,
+              "desktopSwitchApiUsed": false
+            },
+            "processIO": {
+              "readOperations": 39223,
+              "writeOperations": 771,
+              "otherOperations": 166,
+              "readBytes": 56008367,
+              "writeBytes": 47139,
+              "otherBytes": 309536
+            },
+            "label": "catalog-pair5-defer-Cutscenes",
+            "otherEditorsAtStart": 1,
+            "otherEditorsAtEnd": 1
+          }
+        }
+      ],
+      "comparison": {
+        "completeActionPairs": 5,
+        "window": {
+          "pairs": 5,
+          "standardMedianSeconds": 14.417068500000823,
+          "acceleratedMedianSeconds": 13.047442999999475,
+          "reductionPercent": 9.500027692878547
+        },
+        "firstPresent": {
+          "pairs": 5,
+          "standardMedianSeconds": 41.4342826,
+          "acceleratedMedianSeconds": 38.354295,
+          "reductionPercent": 7.433428085949297
+        },
+        "responsive": {
+          "pairs": 5,
+          "standardMedianSeconds": 41.69088750000083,
+          "acceleratedMedianSeconds": 38.448758099999395,
+          "reductionPercent": 7.776590028219877
+        },
+        "firstModelAdded": {
+          "pairs": 5,
+          "standardMedianSeconds": 56.73446750000039,
+          "acceleratedMedianSeconds": 53.516641600001094,
+          "reductionPercent": 5.671730152396822
+        }
+      }
+    },
+    "Terrain": {
+      "pairs": [
+        {
+          "standardLayout": {
+            "marks": {
+              "window": 7.637488700000176,
+              "document": 31.479773799999748,
+              "active": 32.11229909999929,
+              "responsive": 32.113553899998806,
+              "firstPresent": 32.0878438
+            },
+            "verifiedPngBytes": 1978705,
+            "cpuSeconds": 12.6875,
+            "isolation": {
+              "samples": 1366,
+              "visibleWindowsOnUserDesktopPeak": 0,
+              "editorForegroundSamples": 0,
+              "inputDesktopChanges": 0,
+              "inputInjectionUsed": false,
+              "desktopSwitchApiUsed": false
+            },
+            "processIO": {
+              "readOperations": 48174,
+              "writeOperations": 755,
+              "otherOperations": 113,
+              "readBytes": 257698627,
+              "writeBytes": 45873,
+              "otherBytes": 377536
+            },
+            "label": "catalog-before-Terrain",
+            "otherEditorsAtStart": 2,
+            "otherEditorsAtEnd": 1
+          },
+          "acceleratedLayout": {
+            "marks": {
+              "window": 4.248810899998716,
+              "document": 29.434649699998772,
+              "active": 29.477340999999797,
+              "responsive": 30.025644699999248,
+              "firstPresent": 29.9979348
+            },
+            "verifiedPngBytes": 1954194,
+            "cpuSeconds": 11.578125,
+            "isolation": {
+              "samples": 892,
+              "visibleWindowsOnUserDesktopPeak": 0,
+              "editorForegroundSamples": 0,
+              "inputDesktopChanges": 0,
+              "inputInjectionUsed": false,
+              "desktopSwitchApiUsed": false
+            },
+            "processIO": {
+              "readOperations": 48149,
+              "writeOperations": 767,
+              "otherOperations": 161,
+              "readBytes": 257305887,
+              "writeBytes": 47223,
+              "otherBytes": 377528
+            },
+            "label": "catalog-pair1-defer-Terrain",
+            "otherEditorsAtStart": 1,
+            "otherEditorsAtEnd": 1
+          }
+        },
+        {
+          "acceleratedLayout": {
+            "marks": {
+              "window": 3.9945312999989255,
+              "document": 25.53189509999902,
+              "active": 25.577305900000283,
+              "responsive": 26.242669199999,
+              "firstPresent": 26.2178245
+            },
+            "verifiedPngBytes": 1957691,
+            "cpuSeconds": 14.171875,
+            "isolation": {
+              "samples": 828,
+              "visibleWindowsOnUserDesktopPeak": 0,
+              "editorForegroundSamples": 0,
+              "inputDesktopChanges": 0,
+              "inputInjectionUsed": false,
+              "desktopSwitchApiUsed": false
+            },
+            "processIO": {
+              "readOperations": 48158,
+              "writeOperations": 767,
+              "otherOperations": 150,
+              "readBytes": 257455427,
+              "writeBytes": 47218,
+              "otherBytes": 377424
+            },
+            "label": "catalog-pair2-defer-Terrain",
+            "otherEditorsAtStart": 1,
+            "otherEditorsAtEnd": 1
+          },
+          "standardLayout": {
+            "marks": {
+              "window": 3.7555989000011323,
+              "document": 23.27138130000094,
+              "active": 23.313222900000255,
+              "responsive": 23.89413500000046,
+              "firstPresent": 23.8706729
+            },
+            "verifiedPngBytes": 1969308,
+            "cpuSeconds": 12.71875,
+            "isolation": {
+              "samples": 734,
+              "visibleWindowsOnUserDesktopPeak": 0,
+              "editorForegroundSamples": 0,
+              "inputDesktopChanges": 0,
+              "inputInjectionUsed": false,
+              "desktopSwitchApiUsed": false
+            },
+            "processIO": {
+              "readOperations": 48167,
+              "writeOperations": 755,
+              "otherOperations": 96,
+              "readBytes": 257617219,
+              "writeBytes": 46622,
+              "otherBytes": 377192
+            },
+            "label": "catalog-pair2-base-Terrain",
+            "otherEditorsAtStart": 1,
+            "otherEditorsAtEnd": 1
+          }
+        },
+        {
+          "standardLayout": {
+            "marks": {
+              "window": 3.9362731000001077,
+              "document": 29.550501800000347,
+              "active": 29.600919200000135,
+              "responsive": 30.275213500000973,
+              "firstPresent": 30.2466344
+            },
+            "verifiedPngBytes": 1956897,
+            "cpuSeconds": 11.203125,
+            "isolation": {
+              "samples": 711,
+              "visibleWindowsOnUserDesktopPeak": 0,
+              "editorForegroundSamples": 0,
+              "inputDesktopChanges": 0,
+              "inputInjectionUsed": false,
+              "desktopSwitchApiUsed": false
+            },
+            "processIO": {
+              "readOperations": 48157,
+              "writeOperations": 755,
+              "otherOperations": 116,
+              "readBytes": 257453855,
+              "writeBytes": 46622,
+              "otherBytes": 377432
+            },
+            "label": "catalog-pair3-base-Terrain",
+            "otherEditorsAtStart": 1,
+            "otherEditorsAtEnd": 1
+          },
+          "acceleratedLayout": {
+            "marks": {
+              "window": 4.761786700000812,
+              "document": 36.575383300001704,
+              "active": 36.62056920000032,
+              "responsive": 36.622421800000666
+            },
+            "verifiedPngBytes": 1968786,
+            "cpuSeconds": 14.578125,
+            "isolation": {
+              "samples": 960,
+              "visibleWindowsOnUserDesktopPeak": 0,
+              "editorForegroundSamples": 0,
+              "inputDesktopChanges": 0,
+              "inputInjectionUsed": false,
+              "desktopSwitchApiUsed": false
+            },
+            "processIO": {
+              "readOperations": 44003,
+              "writeOperations": 766,
+              "otherOperations": 173,
+              "readBytes": 252891311,
+              "writeBytes": 47189,
+              "otherBytes": 345000
+            },
+            "label": "catalog-pair3-defer-Terrain",
+            "otherEditorsAtStart": 1,
+            "otherEditorsAtEnd": 1
+          }
+        },
+        {
+          "acceleratedLayout": {
+            "marks": {
+              "window": 4.735153499999797,
+              "document": 36.458852800000386,
+              "active": 36.50074719999975,
+              "responsive": 36.50188960000014
+            },
+            "verifiedPngBytes": 1945845,
+            "cpuSeconds": 13.765625,
+            "isolation": {
+              "samples": 806,
+              "visibleWindowsOnUserDesktopPeak": 0,
+              "editorForegroundSamples": 0,
+              "inputDesktopChanges": 0,
+              "inputInjectionUsed": false,
+              "desktopSwitchApiUsed": false
+            },
+            "processIO": {
+              "readOperations": 44005,
+              "writeOperations": 766,
+              "otherOperations": 170,
+              "readBytes": 252899503,
+              "writeBytes": 47194,
+              "otherBytes": 344968
+            },
+            "label": "catalog-pair4-defer-Terrain",
+            "otherEditorsAtStart": 1,
+            "otherEditorsAtEnd": 1
+          },
+          "standardLayout": {
+            "marks": {
+              "window": 5.0839004999998,
+              "document": 33.74097979999897,
+              "active": 33.78412000000026,
+              "responsive": 33.794405200000256
+            },
+            "verifiedPngBytes": 1941961,
+            "cpuSeconds": 20.140625,
+            "isolation": {
+              "samples": 987,
+              "visibleWindowsOnUserDesktopPeak": 0,
+              "editorForegroundSamples": 0,
+              "inputDesktopChanges": 0,
+              "inputInjectionUsed": false,
+              "desktopSwitchApiUsed": false
+            },
+            "processIO": {
+              "readOperations": 44009,
+              "writeOperations": 754,
+              "otherOperations": 119,
+              "readBytes": 252915887,
+              "writeBytes": 45845,
+              "otherBytes": 344744
+            },
+            "label": "catalog-pair4-base-Terrain",
+            "otherEditorsAtStart": 1,
+            "otherEditorsAtEnd": 1
+          }
+        },
+        {
+          "standardLayout": {
+            "marks": {
+              "window": 4.309044899999208,
+              "document": 24.915817600000082,
+              "active": 24.9654589999991,
+              "responsive": 25.644971699999587,
+              "firstPresent": 25.6167924
+            },
+            "verifiedPngBytes": 1956476,
+            "cpuSeconds": 13.5625,
+            "isolation": {
+              "samples": 1280,
+              "visibleWindowsOnUserDesktopPeak": 0,
+              "editorForegroundSamples": 0,
+              "inputDesktopChanges": 0,
+              "inputInjectionUsed": false,
+              "desktopSwitchApiUsed": false
+            },
+            "processIO": {
+              "readOperations": 48160,
+              "writeOperations": 755,
+              "otherOperations": 100,
+              "readBytes": 257482563,
+              "writeBytes": 46622,
+              "otherBytes": 377216
+            },
+            "label": "catalog-pair5-base-Terrain",
+            "otherEditorsAtStart": 1,
+            "otherEditorsAtEnd": 1
+          },
+          "acceleratedLayout": {
+            "marks": {
+              "window": 3.4760470999990503,
+              "document": 21.678221199999825,
+              "active": 21.721448799999052,
+              "responsive": 21.72181509999973
+            },
+            "verifiedPngBytes": 1986969,
+            "cpuSeconds": 13.421875,
+            "isolation": {
+              "samples": 641,
+              "visibleWindowsOnUserDesktopPeak": 0,
+              "editorForegroundSamples": 0,
+              "inputDesktopChanges": 0,
+              "inputInjectionUsed": false,
+              "desktopSwitchApiUsed": false
+            },
+            "processIO": {
+              "readOperations": 44005,
+              "writeOperations": 766,
+              "otherOperations": 131,
+              "readBytes": 252899503,
+              "writeBytes": 47189,
+              "otherBytes": 344360
+            },
+            "label": "catalog-pair5-defer-Terrain",
+            "otherEditorsAtStart": 1,
+            "otherEditorsAtEnd": 1
+          }
+        }
+      ],
+      "comparison": {
+        "completeFramePairs": 5,
+        "window": {
+          "pairs": 5,
+          "standardMedianSeconds": 4.309044899999208,
+          "acceleratedMedianSeconds": 4.248810899998716,
+          "reductionPercent": 1.3978503681988224
+        },
+        "firstPresent": {
+          "pairs": 2,
+          "standardMedianSeconds": 27.979258350000002,
+          "acceleratedMedianSeconds": 28.10787965,
+          "reductionPercent": -0.45970232088013485
+        },
+        "responsive": {
+          "pairs": 5,
+          "standardMedianSeconds": 30.275213500000973,
+          "acceleratedMedianSeconds": 30.025644699999248,
+          "reductionPercent": 0.8243337408726029
+        }
+      }
+    }
+  }
+}

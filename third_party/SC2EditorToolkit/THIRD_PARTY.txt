@@ -1,0 +1,36 @@
+MinHook v1.3.4 — Tsuda Kageyu, MIT-compatible license including its bundled
+disassembler notices. Source and full license: vendor/minhook/LICENSE.txt.
+https://github.com/TsudaKageyu/minhook/tree/v1.3.4
+
+mpqcli v0.10.0 — thegraydot, MIT. Bundled locally/release only; binary is not
+tracked in source control. Full license: tools/mpqcli/LICENSE.txt.
+https://github.com/thegraydot/mpqcli/tree/v0.10.0
+Uses StormLib (MIT); upstream attribution is retained by mpqcli.
+Full dependency notices are in tools/mpqcli/LICENSE-StormLib.txt and LICENSE-CLI11.txt.
+
+Packaged executables use CPython (Python Software Foundation License) and
+PyInstaller (GPL with the bootloader exception allowing application distribution).
+https://docs.python.org/3/license.html
+https://pyinstaller.org/en/stable/license.html
+
+The installed StarCraft II Editor, game assets and user maps/mods are external
+requirements. They are not included in this repository or program package.
+
+Generated D3D9 wrappers describe the ABI from the locally installed Windows SDK.
+The Windows SDK headers themselves are not redistributed.
+
+Pillow 13.0.0 is used to validate original map exports and create bounded image
+previews. MIT-CMU; the full Pillow and bundled-library notices are retained in
+vendor/Pillow-LICENSE.txt (LICENSE-Pillow.txt in release packages).
+https://github.com/python-pillow/Pillow
+
+MP4 export invokes separately installed FFmpeg and ffprobe executables.
+They are external requirements and are not redistributed in this package.
+https://ffmpeg.org/
+
+Optional DXVK 3.1.1 x64 D3D9 renderer — DXVK contributors, Zlib license.
+Pinned upstream release, archive/DLL SHA-256 and full notice:
+vendor/dxvk/manifest.json and vendor/dxvk/LICENSE.
+https://github.com/doitsujin/dxvk/tree/v3.1.1
+The Vulkan offscreen submission approach is adapted from SC2GameToolkit by
+VoVanRusLvSC2. Existing project LICENSE/NOTICE attribution remains in force.

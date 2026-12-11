@@ -1,0 +1,771 @@
+"""Document-scoped model chooser owned by the launched Galaxy Editor window."""
+
+import argparse
+import ctypes as c
+import json
+import queue
+import re
+import threading
+import time
+import tkinter as tk
+from concurrent.futures import ThreadPoolExecutor
+from ctypes import wintypes as w
+from pathlib import Path
+from tkinter import ttk
+
+import native
+from cutscene_layout import CutsceneLayout
+import picker_windows as ui
+from model_catalog import batches
+from modules import active_frame, frames, kernel, thread_desk
+
+
+def searchable(row):
+    return " ".join(row).casefold().replace("\\", "/")
+
+
+def init_accessibility():
+    import pythoncom
+
+    pythoncom.CoInitialize()
+
+
+class Picker:
+    def __init__(
+        self,
+        root,
+        pid,
+        document,
+        caption_name,
+        private=False,
+        session=None,
+        instance=None,
+    ):
+        self.root, self.pid, self.document = root, pid, document
+        self.filename = caption_name
+        self.layout = None if private else CutsceneLayout(pid)
+        self.private = private
+        self.session, self.instance = session, instance
+        self.seed = caption_name
+        self.next_state_check = 0
+        self.anchor = self.context = None
+        self.window = None
+        self.events = queue.SimpleQueue()
+        self.blocks = []
+        self.scene_rows = []
+        self.version = self.generation = 0
+        self.map_library = None
+        self.map_key = None
+        self.search_job = None
+        self.stop = threading.Event()
+        self.asset_query = ""
+        self.asset_query_since = 0.0
+        self.index_stop = threading.Event()
+        self.finder = ThreadPoolExecutor(1)
+        self.scenes = ThreadPoolExecutor(1, initializer=init_accessibility)
+        self.desk = thread_desk(kernel.GetCurrentThreadId())
+        self.status = "Индекс строится…"
+        root.withdraw()
+        root.overrideredirect(True)
+        ttk.Button(root, text="Поиск…", command=self.open).pack(
+            fill="both", expand=True
+        )
+        root.update_idletasks()
+        self.tool = ui.ancestor(root.winfo_id(), 2)
+        ui.set_long(self.tool, -20, ui.get_long(self.tool, -20) | 0x08000000 | 0x80)
+        self.installed = tk.BooleanVar(value=False)
+        self.signature = None
+        self.targets = {}
+        root.after(100, self.poll)
+
+    def valid_doc(self, hwnd):
+        if self.session and time.monotonic() >= self.next_state_check:
+            self.next_state_check = time.monotonic() + 0.5
+            try:
+                state = json.loads(
+                    (self.session / "worker.json").read_text("utf-8-sig")
+                )
+                name = state["currentDocument"]
+                if self.pid != state["pid"] or self.instance != state["instanceId"]:
+                    self.filename = ""
+                elif name == self.seed:
+                    self.filename = self.seed
+                elif self.filename != name:
+                    self.filename = ""
+                    match = re.fullmatch(
+                        r"NativeOpen-([a-f0-9]{12})[.]SC2(?:Map|Mod)", name, re.I
+                    )
+                    if match:
+                        for path in (self.session / "opens").glob(
+                            match[1] + "*/open-result.json"
+                        ):
+                            result = json.loads(path.read_text("utf-8-sig"))
+                            if (
+                                result.get("sourceUnchanged")
+                                and result.get("status")
+                                == "HIDDEN_NATIVE_DOCUMENT_OPENED"
+                                and Path(result["source"]).resolve() == self.document
+                                and Path(result["openedCopy"]).name == name
+                            ):
+                                self.filename = name
+                                break
+            except (OSError, ValueError, KeyError):
+                self.filename = ""
+        return bool(self.filename) and ui.linked_to(hwnd, self.pid, self.filename)
+
+    def locate(self):
+        if not self.private and ui.pid_of(ui.foreground()) != self.pid:
+            if self.layout and self.layout.tree:
+                self.layout.restore()
+            return None
+        windows = frames(self.desk, self.pid, False)
+        if self.layout and not self.layout.finished:
+            if self.layout.tree:
+                title = ui.caption(self.layout.frame)
+                if (
+                    ui.map_caption(title)
+                    or time.monotonic() - self.layout.started > 60
+                    or ui.pid_of(self.layout.frame) != self.pid
+                ):
+                    self.layout.restore()
+            elif not any(
+                ui.map_caption(title)
+                and ui.map_caption(title) != self.filename.casefold()
+                for _, title in windows
+            ):
+                initializing = [
+                    (h, title)
+                    for h, title in windows
+                    if title.startswith("Cutscenes - [") and not ui.map_caption(title)
+                ]
+                self.layout.observe(initializing)
+        if self.private:
+            windows.sort(
+                key=lambda pair: (
+                    bool(ui.map_caption(pair[1])),
+                    not bool(active_frame(pair[0])),
+                )
+            )
+        for hwnd, title in windows:
+            if not self.private and not active_frame(hwnd):
+                continue
+            if not self.valid_doc(hwnd):
+                continue
+            field = (
+                ui.field_context(self.pid, hwnd) if not ui.map_caption(title) else None
+            )
+            if field:
+                return hwnd, field
+            if ui.archive_context(self.pid, hwnd):
+                return hwnd, None
+            if ui.map_caption(title):
+                return hwnd, None
+        return None
+
+    def poll(self):
+        if kernel.WaitForSingleObject(self.process, 0) != 258:
+            self.close()
+            return
+        self.root.after(150, self.poll)
+        if not self.window:
+            try:
+                self.refresh_anchor()
+            except OSError:
+                self.root.withdraw()
+                self.anchor = None
+        if self.window:
+            self.refresh_scene()
+        dirty = False
+        while not self.events.empty():
+            kind, version, payload = self.events.get()
+            if kind in ("block", "indexed", "index_error") and version != self.version:
+                continue
+            if kind == "block":
+                self.blocks.append(payload)
+                dirty = True
+            elif kind in ("indexed", "index_error"):
+                self.status = payload
+                dirty = True
+            elif (
+                kind == "scene_error"
+                and self.window
+                and version == (self.open_id, self.scene_title)
+            ):
+                self.feedback.set(payload)
+            elif (
+                kind == "scene"
+                and self.window
+                and version == (self.open_id, self.scene_title)
+            ):
+                self.scene_rows, self.targets = payload
+                dirty = True
+            elif kind == "search_error" and self.window and version == self.generation:
+                self.feedback.set(payload)
+            elif kind == "results" and self.window and version == self.generation:
+                prior = self.table.selection()
+                selected = (
+                    self.results[int(prior[0])] if prior and self.results else None
+                )
+                changed = payload != self.results
+                self.results = payload
+                if changed:
+                    self.table.delete(*self.table.get_children())
+                    for i, row in enumerate(payload):
+                        name = row[1] or row[4]
+                        if self.scope.get() != "Модели" and row[4] and row[4] != name:
+                            name = f"{row[4]} ({name})"
+                        self.table.insert(
+                            "",
+                            "end",
+                            iid=str(i),
+                            values=(row[0], name, row[2], row[3]),
+                        )
+                    if selected is not None and selected in payload:
+                        self.table.selection_set(str(payload.index(selected)))
+                summary = (
+                    self.status if self.scope.get() == "Модели" else self.scope.get()
+                )
+                self.feedback.set(f"{summary} Показано: {len(payload)}")
+            elif kind == "model_branches" and self.window and version == self.open_id:
+                self.busy = False
+                row, title, branches = payload
+                menu = getattr(self, "branch_menu", None)
+                if menu is not None and menu.winfo_exists():
+                    menu.destroy()
+                menu = self.branch_menu = tk.Menu(self.window, tearoff=False)
+                for branch in branches:
+                    menu.add_command(label=" / ".join(branch),
+                                     command=lambda path=branch: self.add_model(path, row, title))
+                self.feedback.set("Выберите ветвь каталога Cutscenes.")
+                try:
+                    menu.tk_popup(self.table.winfo_rootx(), self.table.winfo_rooty())
+                finally:
+                    menu.grab_release()
+            elif kind == "applied" and self.window and version == self.open_id:
+                self.busy = False
+                if payload:
+                    self.feedback.set(payload)
+                else:
+                    self.dismiss()
+        if dirty and self.window and self.scope.get() == "Модели":
+            self.search(preserve=True)
+
+    def refresh_anchor(self):
+        context = self.locate()
+        if context:
+            hwnd, field = context
+            if self.signature is None:
+                self.index()
+            self.context = context
+            x, y, width, height = ui.bounds(field[1] if field else hwnd)
+            if field:
+                button_box = (x, y, width, height)
+            else:
+                button_box = (x + max(0, width - 244), y + 34, 90, 25)
+            ui.set_long(self.tool, -8, hwnd)
+            x, y, width, height = button_box
+            if self.anchor != (*context, *button_box):
+                # Map without activation, including when the game is on another desktop.
+                self.root.geometry(f"{width}x{height}+{max(0, x)}+{max(0, y)}")
+                self.root.deiconify()
+                ui.position(self.tool, 0, x, y, width, height, 0x10 | 0x40)
+                self.anchor = (*context, *button_box)
+        else:
+            self.root.withdraw()
+            self.anchor = None
+
+    def source_signature(self):
+        st = self.document.stat()
+        return st.st_size, st.st_mtime_ns, self.installed.get()
+
+    def index(self):
+        signature = self.source_signature()
+        installed = signature[2]
+        if self.signature == signature:
+            return
+        self.signature = signature
+        self.index_stop.set()
+        stop = self.index_stop = threading.Event()
+        self.version += 1
+        version = self.version
+        self.blocks = []
+        self.status = "Индекс строится…"
+        if self.window:
+            self.search()
+
+        def work():
+            count = 0
+            try:
+                def priority():
+                    def publish(rows):
+                        if not stop.is_set():
+                            block = rows, native.SearchIndex([searchable(row) for row in rows])
+                            self.events.put(("block", version, block))
+                    query = self.asset_query
+                    if stop.is_set() or (not query.endswith(".m3") and time.monotonic() - self.asset_query_since < 0.15):
+                        query = ""
+                    return query, publish
+
+                for rows in batches(self.document, installed, priority=priority):
+                    if stop.is_set():
+                        return
+                    if rows:
+                        block = (
+                            rows,
+                            native.SearchIndex([searchable(row) for row in rows]),
+                        )
+                        count += len(rows)
+                        self.events.put(("block", version, block))
+                self.events.put(("indexed", version, f"В индексе {count}."))
+            except Exception as exc:
+                self.events.put(("index_error", version, str(exc)[:240]))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def open(self):
+        if self.window or not self.context:
+            return
+        if self.layout and self.layout.tree:
+            self.layout.restore()
+        hwnd, field = self.context
+        if not self.valid_doc(hwnd):
+            return
+        self.index()
+        self.open_id = getattr(self, "open_id", 0) + 1
+        self.scene_rows = []
+        self.results = []
+        self.targets = {}
+        self.busy = False
+        self.window = win = tk.Toplevel(self.root)
+        win.withdraw()
+        win.title("Поиск — StarCraft II Editor")
+        win.geometry("840x460")
+        win.protocol("WM_DELETE_WINDOW", self.dismiss)
+        win.bind("<Escape>", lambda _: self.dismiss())
+        module = ui.caption(hwnd).partition(" - [")[0]
+        scope = {"Data": "Data", "Triggers": "Триггеры"}.get(module, "Модели")
+        self.scope = tk.StringVar(
+            value="Модели" if field or ui.archive_context(self.pid, hwnd) else scope
+        )
+        if not field and not ui.archive_context(self.pid, hwnd):
+            modes = ttk.Combobox(
+                win,
+                textvariable=self.scope,
+                state="readonly",
+                values=("Модели", "Все", "Data", "Триггеры"),
+            )
+            modes.pack(anchor="w", padx=8, pady=(8, 0))
+            modes.bind("<<ComboboxSelected>>", lambda _: self.change_scope())
+        self.query = tk.StringVar()
+        self.feedback = tk.StringVar(value=self.status)
+        search = ttk.Entry(win, textvariable=self.query)
+        search.pack(fill="x", padx=8, pady=8)
+        self.installed_option = ttk.Checkbutton(
+            win,
+            text="Искать также в других установленных модах",
+            variable=self.installed,
+            command=self.index,
+        )
+        self.installed_option.pack(anchor="w", padx=8)
+        self.installed_option.state(
+            ["!disabled" if self.scope.get() == "Модели" else "disabled"]
+        )
+        self.table = ttk.Treeview(
+            win,
+            columns=("type", "name", "path", "source"),
+            show="headings",
+            selectmode="browse",
+        )
+        for key, label, width in [
+            ("type", "Тип", 72),
+            ("name", "Имя / ID", 160),
+            ("path", "Путь", 365),
+            ("source", "Источник", 210),
+        ]:
+            self.table.heading(key, text=label)
+            self.table.column(key, width=width)
+        self.table.pack(fill="both", expand=True, padx=8)
+        self.table.bind("<Double-1>", lambda _: self.apply())
+        self.table.bind("<Return>", lambda _: self.apply())
+        buttons = ttk.Frame(win)
+        buttons.pack(fill="x", padx=8, pady=6)
+        ttk.Button(
+            buttons,
+            text="Выбрать"
+            if field or ui.archive_context(self.pid, hwnd)
+            else "Выделить объект / скопировать значение",
+            command=self.apply,
+        ).pack(side="left")
+        if ui.caption(hwnd).startswith("Cutscenes - ["):
+            ttk.Button(
+                buttons, text="Найти в дереве моделей", command=self.filter_cutscene
+            ).pack(side="left", padx=4)
+            ttk.Button(buttons, text="Добавить в сцену", command=self.add_model).pack(
+                side="left"
+            )
+        if field:
+            ttk.Button(buttons, text="Штатный Browse", command=self.original).pack(
+                side="left", padx=6
+            )
+        ttk.Label(buttons, textvariable=self.feedback, wraplength=500).pack(
+            side="right"
+        )
+        self.query.trace_add("write", lambda *_: self.search())
+        win.update_idletasks()
+        ui.set_long(ui.ancestor(win.winfo_id(), 2), -8, hwnd)
+        win.deiconify()
+        search.focus_set()
+        self.scene_title = None
+        self.refresh_scene()
+
+    def refresh_scene(self):
+        hwnd = self.context[0]
+        title = ui.caption(hwnd)
+        if title == self.scene_title:
+            return
+        self.scene_title = title
+        self.scene_rows = []
+        self.targets = {}
+        self.search()
+        if title.startswith("Cutscenes - ["):
+            token = (self.open_id, title)
+
+            def load_scene():
+                try:
+                    items = ui.scene_items(self.pid, hwnd)
+                    targets = {
+                        (tree, i): item for i, (tree, label, item) in enumerate(items)
+                    }
+                    rows = [
+                        ("Объект сцены", label, "", "Текущая сцена", str(i))
+                        for i, (_, label, _) in enumerate(items)
+                    ]
+                    self.events.put(("scene", token, (rows, targets)))
+                except Exception as exc:
+                    self.events.put(("scene_error", token, str(exc)[:180]))
+
+            self.scenes.submit(load_scene)
+
+    def change_scope(self):
+        self.installed_option.state(
+            ["!disabled" if self.scope.get() == "Модели" else "disabled"]
+        )
+        self.search()
+
+    def search(self, preserve=False):
+        self.generation += 1
+        generation = self.generation
+        if not preserve:
+            self.results = []
+            self.table.delete(*self.table.get_children())
+        terms = self.query.get().casefold().replace("\\", "/").split()
+        query_path = " ".join(terms) if self.scope.get() == "Модели" else ""
+        if self.asset_query != query_path:
+            self.asset_query_since = time.monotonic()
+            self.asset_query = query_path
+        blocks = tuple(self.blocks)
+        scene = list(self.scene_rows)
+        field = self.context[1] or ui.archive_context(self.pid, self.context[0])
+        if self.search_job:
+            self.search_job.cancel()
+
+        scope = self.scope.get()
+        query = self.query.get()
+        key = self.signature[:2] if self.signature else None
+
+        def find():
+            if scope != "Модели":
+                try:
+                    if self.map_library is None or self.map_key != key:
+                        from core import Library
+
+                        self.map_library = Library(self.document)
+                        self.map_key = key
+                    if generation != self.generation:
+                        return
+                    library = self.map_library
+                    hits = []
+                    for i in library.search(query, scope):
+                        domain, ident, title, _, source, asset, _, component = (
+                            library.rows[i]
+                        )
+                        hits.append((domain, ident, asset or component, source, title))
+                    self.events.put(("results", generation, hits))
+                except Exception as exc:
+                    self.events.put(("search_error", generation, str(exc)))
+                return
+            hits = [r for r in scene if all(t in searchable(r) for t in terms)]
+            seen = set()
+            for rows, index in blocks:
+                if generation != self.generation:
+                    return
+                mask = index.find(terms) if terms else None
+                i = 0 if mask is None else mask.find(1)
+                while 0 <= i < len(rows):
+                    row = rows[i]
+                    if not field or row[2]:
+                        identity = tuple(row)
+                        if identity not in seen:
+                            hits.append(row)
+                            seen.add(identity)
+                        if len(hits) >= 400:
+                            break
+                    i = i + 1 if mask is None else mask.find(1, i + 1)
+                if len(hits) >= 400:
+                    break
+            self.events.put(("results", generation, hits[:400]))
+
+        self.search_job = self.finder.submit(find)
+
+    def apply(self):
+        if self.busy:
+            return
+        sel = self.table.selection()
+        if not sel or not self.results:
+            return
+        row = self.results[int(sel[0])]
+        hwnd, field = self.context
+        if not self.valid_doc(hwnd):
+            self.feedback.set("Документ изменился. Откройте поиск снова.")
+            return
+        try:
+            if row[0] != "Объект сцены" and self.source_signature() != self.signature:
+                self.index()
+                self.feedback.set(
+                    "Карта обновлена. Повторите выбор после обновления индекса."
+                )
+                return
+            if ui.archive_context(self.pid, hwnd) or (
+                field and ui.cls(field[0]) == "Static"
+            ):
+                if not row[2]:
+                    return
+                if field and ui.field_context(self.pid, hwnd) != field:
+                    raise ValueError("Поле модели изменилось.")
+                previous = (
+                    {h for h, _ in frames(self.desk, self.pid, False)}
+                    if field
+                    else set()
+                )
+                if field and not ui.post(field[1], 0x00F5, 0, 0):
+                    raise ValueError("Редактор не открыл Browse.")
+                token = self.open_id
+                filename = self.filename
+
+                def select_file():
+                    try:
+                        browser = hwnd
+                        if field:
+                            deadline = time.monotonic() + 120
+                            while (
+                                time.monotonic() < deadline
+                                and self.window
+                                and self.open_id == token
+                            ):
+                                candidates = [
+                                    h
+                                    for h, title in frames(self.desk, self.pid, False)
+                                    if title == "Archive Browser"
+                                    and h not in previous
+                                    and ui.linked_to(h, self.pid, filename)
+                                    and ui.archive_context(self.pid, h)
+                                ]
+                                browser = (
+                                    candidates[0] if len(candidates) == 1 else None
+                                )
+                                if browser:
+                                    break
+                                time.sleep(0.1)
+                            if not browser:
+                                raise ValueError("Штатное окно Browse не найдено.")
+                        if self.window and self.open_id == token:
+                            ui.choose_archive_path(
+                                self.pid,
+                                browser,
+                                row[2],
+                                filename,
+                                lambda: self.window is None or self.open_id != token,
+                            )
+                            self.events.put(("applied", token, None))
+                    except Exception as exc:
+                        self.events.put(("applied", token, str(exc)[:240]))
+
+                self.busy = True
+                self.feedback.set("Выделяю файл в Archive Browser…")
+                self.scenes.submit(select_file)
+            elif field:
+                ui.apply_path(self.pid, hwnd, field[0], field[2], row[2])
+                self.dismiss()
+            elif row[0] == "Объект сцены":
+                token = self.open_id
+
+                def choose():
+                    try:
+                        tree, item = next(
+                            (tree, item)
+                            for (tree, i), item in self.targets.items()
+                            if i == int(row[4])
+                        )
+                        ui.select_scene_item(self.pid, hwnd, tree, item)
+                        self.events.put(("applied", token, None))
+                    except Exception as exc:
+                        self.events.put(("applied", token, str(exc)[:180]))
+
+                self.busy = True
+                self.scenes.submit(choose)
+            else:
+                self.window.clipboard_clear()
+                self.window.clipboard_append(row[1] or row[2])
+                self.feedback.set("Скопировано: " + (row[1] or row[2]))
+        except Exception as exc:
+            self.feedback.set(str(exc)[:240])
+
+    def add_model(self, branch=None, original_row=None, original_title=None):
+        if self.busy or not self.table.selection():
+            return
+        row = self.results[int(self.table.selection()[0])]
+        hwnd, _ = self.context
+        title = ui.caption(hwnd)
+        if original_row is not None and (original_row != row or original_title != title):
+            self.feedback.set("Выбранная строка или сцена изменилась.")
+            return
+        if self.scope.get() != "Модели" or row[0] != "Model":
+            self.feedback.set("Выберите строку Model с ID.")
+            return
+        if not self.valid_doc(hwnd):
+            self.feedback.set("Документ изменился.")
+            return
+        token, filename = self.open_id, self.filename
+        self.busy = True
+        self.feedback.set("Выбираю модель в дереве Cutscenes…")
+
+        def add():
+            try:
+                ui.add_catalog_model(
+                    self.pid,
+                    hwnd,
+                    filename,
+                    row[1],
+                    row[4],
+                    lambda: self.window is None or self.open_id != token,
+                    branch,
+                )
+                self.events.put(("applied", token, None))
+            except ui.ModelBranches as exc:
+                self.events.put(("model_branches", token, (row, title, exc.branches)))
+            except Exception as exc:
+                self.events.put(("applied", token, str(exc)[:240]))
+
+        self.scenes.submit(add)
+
+    def filter_cutscene(self):
+        if self.scope.get() != "Модели":
+            self.feedback.set("Выберите раздел Модели.")
+            return
+        selected = self.table.selection()
+        if not selected or not self.results:
+            return
+        row = self.results[int(selected[0])]
+        hwnd, _ = self.context
+        if row[0] == "Объект сцены" or not self.valid_doc(hwnd):
+            return
+        try:
+            ui.cutscene_filter(self.pid, hwnd, row[1] or Path(row[2]).stem)
+            self.dismiss()
+        except ValueError as exc:
+            self.feedback.set(str(exc))
+
+    def original(self):
+        if self.busy:
+            return
+        hwnd, field = self.context
+        if self.valid_doc(hwnd) and ui.field_context(self.pid, hwnd) == field:
+            self.dismiss()
+            ui.post(field[1], 0x00F5, 0, 0)
+
+    def dismiss(self):
+        self.generation += 1
+        if self.window:
+            self.window.destroy()
+        self.window = None
+        self.anchor = None
+        self.root.withdraw()
+
+    def close(self):
+        if self.layout:
+            self.layout.restore()
+        self.index_stop.set()
+        self.generation += 1
+        self.finder.shutdown(wait=False, cancel_futures=True)
+        self.scenes.shutdown(wait=False, cancel_futures=True)
+        self.root.destroy()
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--pid", type=int, required=True)
+    parser.add_argument("map", type=Path)
+    parser.add_argument("--caption")
+    parser.add_argument("--private", action="store_true")
+    parser.add_argument("--session", type=Path)
+    parser.add_argument("--instance")
+    args = parser.parse_args()
+    run_picker(
+        args.pid, args.map, args.caption, args.private, args.session, args.instance
+    )
+
+
+def run_picker(
+    pid,
+    document,
+    caption=None,
+    private=False,
+    session=None,
+    instance=None,
+    early_index=False,
+):
+    kernel.OpenProcess.argtypes = [w.DWORD, w.BOOL, w.DWORD]
+    kernel.OpenProcess.restype = w.HANDLE
+    kernel.WaitForSingleObject.argtypes = [w.HANDLE, w.DWORD]
+    kernel.CloseHandle.argtypes = [w.HANDLE]
+    handle = kernel.OpenProcess(0x100000 | 0x1000, False, pid)
+    if not handle:
+        return
+    try:
+        path = c.create_unicode_buffer(32768)
+        size = w.DWORD(len(path))
+        kernel.QueryFullProcessImageNameW.argtypes = [
+            w.HANDLE,
+            w.DWORD,
+            w.LPWSTR,
+            c.POINTER(w.DWORD),
+        ]
+        from core import GAME
+
+        if (
+            not kernel.QueryFullProcessImageNameW(handle, 0, path, c.byref(size))
+            or Path(path.value).resolve()
+            != (GAME / "Support64/SC2Editor_x64.exe").resolve()
+        ):
+            return
+        root = tk.Tk()
+        root.withdraw()
+        picker = Picker(
+            root,
+            pid,
+            document.resolve(strict=True),
+            caption or document.name,
+            private,
+            session,
+            instance,
+        )
+        picker.process = handle
+        if early_index:
+            picker.index()
+        root.mainloop()
+    finally:
+        kernel.CloseHandle(handle)
+
+
+if __name__ == "__main__":
+    main()

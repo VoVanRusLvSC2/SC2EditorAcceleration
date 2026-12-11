@@ -1,0 +1,212 @@
+diff --git a/app/sc2native/contracts.py b/app/sc2native/contracts.py
+index 750feb9..dd7050b 100644
+--- a/app/sc2native/contracts.py
++++ b/app/sc2native/contracts.py
+@@ -5,7 +5,7 @@ START='editor_path render_backend template map'
+ CONTEXT='scope context_label locale'
+ CAPTURE='output overwrite allow_empty'
+ FIELDS={
+- 'start':('template editor_path render_backend startup_module','template'),
++ 'start':('template editor_path render_backend startup_module view_only','template'),
+  'open_document':('map editor_path render_backend','map'),
+  'execute':(START+' '+CONTEXT+' startup_module triggers_xml triggers_file trigger_strings game_strings marker expect_text compile','template'),
+  'compile_current':(CONTEXT,''),'export_galaxy':('output overwrite',''),'diagnostics':('',''),
+diff --git a/app/sc2native/mcp.py b/app/sc2native/mcp.py
+index 9162ec4..de0e8d3 100644
+--- a/app/sc2native/mcp.py
++++ b/app/sc2native/mcp.py
+@@ -7,7 +7,7 @@ from .session import Worker
+ from .jobs import JobQueue,OPERATIONS
+ from .contracts import schema,validate_call,decorate,error_info,OUTPUT_SCHEMA
+ 
+-PROPERTIES={'editor_path':{'type':'string','description':'Owned startup: original x64 Editor EXE or installation directory. Defaults to SC2_EDITOR_PATH, registry and standard install discovery. Supported binary required; restart to change installation.'},'template':{'type':'string'},'map':{'type':'string'},'startup_module':{'type':'string','enum':['triggers','terrain','default'],'default':'triggers'},'triggers_xml':{'type':'string'},'triggers_file':{'type':'string'},
++PROPERTIES={'view_only':{'type':'boolean','default':False},'editor_path':{'type':'string','description':'Owned startup: original x64 Editor EXE or installation directory. Defaults to SC2_EDITOR_PATH, registry and standard install discovery. Supported binary required; restart to change installation.'},'template':{'type':'string'},'map':{'type':'string'},'startup_module':{'type':'string','enum':['triggers','terrain','default','cutscene','data','ui','text','ai','import','overview'],'default':'triggers'},'triggers_xml':{'type':'string'},'triggers_file':{'type':'string'},
+  'render_backend':{'type':'string','enum':['auto','legacy','vulkan'],'description':'Owned worker startup only: auto uses bundled pinned DXVK/Vulkan when present, otherwise system D3D9. Restart the owned worker to change backend.'},
+  'scope':{'type':'string'},'context_label':{'type':'string'},'locale':{'type':'string'},'compile':{'type':'boolean'},
+  'output':{'type':'string'},'overwrite':{'type':'boolean'},'scene':{'type':'string'},'camera':{'type':'string'},
+diff --git a/app/sc2native/render_backend.py b/app/sc2native/render_backend.py
+index 2637ee3..bdc5f57 100644
+--- a/app/sc2native/render_backend.py
++++ b/app/sc2native/render_backend.py
+@@ -26,7 +26,7 @@ def render_environment(selected,directory):
+     environment=dict(os.environ)
+     environment['SC2EDITOR_RENDER_BACKEND']=selected
+     if selected=='vulkan':
+-        logs=Path(directory)/'renderer-logs';cache=Path(directory)/'renderer-cache'
++        logs=Path(directory)/'renderer-logs';cache=Path(os.environ['SC2_ACCEL_SHADER_CACHE']) if os.environ.get('SC2_ACCEL_SHADER_CACHE') else Path(directory)/'renderer-cache'
+         logs.mkdir(parents=True,exist_ok=True);cache.mkdir(parents=True,exist_ok=True)
+         config=Path(directory)/'renderer.conf';config.write_text('# Private owned Editor renderer; DXVK defaults.\n',encoding='ascii')
+         environment.pop('DXVK_CONFIG',None)
+diff --git a/app/sc2native/session.py b/app/sc2native/session.py
+index fbc91ab..3cb1982 100644
+--- a/app/sc2native/session.py
++++ b/app/sc2native/session.py
+@@ -67,7 +67,7 @@ class Worker:
+                 kernel.CloseHandle(handle)
+     def ensure(self,template,startup_module='triggers',render_backend=None,editor_path=None):
+         self._check_abort()
+-        if startup_module not in ('triggers','terrain','default'):raise ValueError('startup_module must be triggers, terrain or default')
++        if startup_module not in ('triggers','terrain','default','cutscene','data','ui','text','ai','import','overview'):raise ValueError('Unsupported startup_module')
+         requested=requested_backend(render_backend)
+         if self.alive():
+             if editor_path is not None and not resolve_editor(editor_path).samefile(self.state['editorPath']):
+@@ -237,6 +237,10 @@ class Worker:
+             template=Path(request.get('template') or request.get('map','')).resolve(strict=True)
+             if not template.is_file() or template.suffix.lower() not in ('.sc2map','.sc2mod'):raise ValueError('Existing .SC2Map/.SC2Mod template required')
+             self.ensure(template,request.get('startup_module','triggers'),request.get('render_backend'),editor_path=request.get('editor_path'))
++            if request.get('view_only') is True:
++                return self._background_result({'status':'HIDDEN_WINDOW_READY','pid':self.state['pid'],
++                    'document':self.state['currentDocument'],'readyModule':self.state['readyModule'],
++                    'editorInfo':self.state['editorInfo']})
+             directory=self.work/'editor-actions'/uuid.uuid4().hex;directory.mkdir(parents=True)
+             try:native=self._native(directory,'inspect')
+             except oracle.NativeStepError as error:
+diff --git a/src/graphics_bridge.cpp b/src/graphics_bridge.cpp
+index 1d634de..c384e91 100644
+--- a/src/graphics_bridge.cpp
++++ b/src/graphics_bridge.cpp
+@@ -20,6 +20,16 @@ static HANDLE workEvent,readyEvent;
+ static DWORD renderTid;
+ static HWND renderWindow;
+ static std::wstring graphicsLog;
++static HANDLE graphicsLogFile=INVALID_HANDLE_VALUE;
++static HANDLE frameTiming=INVALID_HANDLE_VALUE;
++static void RecordFrame(HWND window){
++    if(frameTiming==INVALID_HANDLE_VALUE||!window)return;
++    LARGE_INTEGER tick;QueryPerformanceCounter(&tick);
++    char line[128];
++    int length=sprintf_s(line,"%lld,%llu,%llu\n",tick.QuadPart,
++        reinterpret_cast<unsigned long long>(window),reinterpret_cast<unsigned long long>(GetAncestor(window,GA_ROOT)));
++    DWORD written;WriteFile(frameTiming,line,length,&written,nullptr);
++}
+ static bool offscreenPresent=false;
+ static std::mutex queueLock,objectLock;
+ struct Task {std::function<void()> fn;HANDLE done;};
+@@ -28,8 +38,9 @@ struct Object {void** original;void** clone;HWND originalFocus;bool ex;};
+ static std::unordered_map<void*,Object> objects;
+ static void Log(const wchar_t* line,HRESULT status=0){
+     wchar_t out[512]{};swprintf_s(out,L"%s status=%08lx thread=%lu\r\n",line,static_cast<ULONG>(status),GetCurrentThreadId());
+-    char bytes[2048]{};int n=WideCharToMultiByte(CP_UTF8,0,out,-1,bytes,sizeof(bytes),nullptr,nullptr);HANDLE f=CreateFileW(graphicsLog.c_str(),FILE_APPEND_DATA,FILE_SHARE_READ|FILE_SHARE_WRITE,nullptr,OPEN_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
+-    if(f!=INVALID_HANDLE_VALUE){DWORD written;WriteFile(f,bytes,n-1,&written,nullptr);CloseHandle(f);}
++    char bytes[2048]{};int n=WideCharToMultiByte(CP_UTF8,0,out,-1,bytes,sizeof(bytes),nullptr,nullptr);HANDLE f=graphicsLogFile;
++    if(f==INVALID_HANDLE_VALUE)f=CreateFileW(graphicsLog.c_str(),FILE_APPEND_DATA,FILE_SHARE_READ|FILE_SHARE_WRITE,nullptr,OPEN_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
++    if(f!=INVALID_HANDLE_VALUE){DWORD written;WriteFile(f,bytes,n-1,&written,nullptr);if(f!=graphicsLogFile)CloseHandle(f);}
+ }
+ static void Trace(const wchar_t* line){static volatile LONG count=0;if(InterlockedIncrement(&count)<1000)Log(line);}
+ static std::atomic<bool> audioRenderFast{false};
+@@ -148,14 +159,26 @@ static void WrapDevice(IDirect3DDevice9* device,HWND focus,bool ex){
+ }
+ static void Wrap_IDirect3DDevice9(IDirect3DDevice9* value){WrapDevice(value,nullptr,false);}
+ static void Wrap_IDirect3DDevice9Ex(IDirect3DDevice9Ex* value){WrapDevice(value,nullptr,true);}
++// Optional per-device timing uses the same QPC clock as viewport Present.
++static void LogDeviceDuration(const LARGE_INTEGER& start, HWND focus, HRESULT status){
++    if(frameTiming==INVALID_HANDLE_VALUE)return;
++    LARGE_INTEGER end;QueryPerformanceCounter(&end);
++    wchar_t entry[192]{};
++    swprintf_s(entry,L"device-timing %lld %lld %llu %llu",start.QuadPart,end.QuadPart,
++               reinterpret_cast<unsigned long long>(focus),
++               reinterpret_cast<unsigned long long>(GetAncestor(focus,GA_ROOT)));
++    Log(entry,status);
++}
+ static HRESULT STDMETHODCALLTYPE CreateDevice(void* self,UINT adapter,D3DDEVTYPE type,HWND focus,DWORD flags,D3DPRESENT_PARAMETERS* p,IDirect3DDevice9** device){
+     auto fn=Original<HRESULT(STDMETHODCALLTYPE*)(void*,UINT,D3DDEVTYPE,HWND,DWORD,D3DPRESENT_PARAMETERS*,IDirect3DDevice9**)>(self,16);auto copy=Parameters(p);HRESULT h;
+-    Invoke([&]{h=fn(self,adapter,type,renderWindow,flags|D3DCREATE_MULTITHREADED,&copy,device);});Log(L"redirected CreateDevice",h);
++    LARGE_INTEGER begin{};if(frameTiming!=INVALID_HANDLE_VALUE)QueryPerformanceCounter(&begin);
++    Invoke([&]{h=fn(self,adapter,type,renderWindow,flags|D3DCREATE_MULTITHREADED,&copy,device);});Log(L"redirected CreateDevice",h);LogDeviceDuration(begin,focus,h);
+     if(SUCCEEDED(h)&&*device)WrapDevice(*device,focus,false);return h;
+ }
+ static HRESULT STDMETHODCALLTYPE CreateDeviceEx(void* self,UINT adapter,D3DDEVTYPE type,HWND focus,DWORD flags,D3DPRESENT_PARAMETERS* p,D3DDISPLAYMODEEX*,IDirect3DDevice9Ex** device){
+     auto fn=Original<HRESULT(STDMETHODCALLTYPE*)(void*,UINT,D3DDEVTYPE,HWND,DWORD,D3DPRESENT_PARAMETERS*,D3DDISPLAYMODEEX*,IDirect3DDevice9Ex**)>(self,20);auto copy=Parameters(p);HRESULT h;
+-    Invoke([&]{h=fn(self,adapter,type,renderWindow,flags|D3DCREATE_MULTITHREADED,&copy,nullptr,device);});Log(L"redirected CreateDeviceEx",h);
++    LARGE_INTEGER begin{};if(frameTiming!=INVALID_HANDLE_VALUE)QueryPerformanceCounter(&begin);
++    Invoke([&]{h=fn(self,adapter,type,renderWindow,flags|D3DCREATE_MULTITHREADED,&copy,nullptr,device);});Log(L"redirected CreateDeviceEx",h);LogDeviceDuration(begin,focus,h);
+     if(SUCCEEDED(h)&&*device)WrapDevice(*device,focus,true);return h;
+ }
+ static void WrapFactory(IDirect3D9* api,bool ex){auto table=Clone(api,ex?22:17,nullptr,ex);if(!table)return;if(ex)Fill_IDirect3D9Ex(table);else Fill_IDirect3D9(table);table[16]=reinterpret_cast<void*>(CreateDevice);if(ex)table[20]=reinterpret_cast<void*>(CreateDeviceEx);InterlockedExchangePointer(reinterpret_cast<void* volatile*>(api),table);}
+@@ -213,7 +236,7 @@ static HRESULT CaptureSurface(IDirect3DDevice9* device,IDirect3DSwapChain9* chai
+     if(staging)staging->Release();if(resolved)resolved->Release();if(back)back->Release();return h;
+ }
+ static void BeforePresent(IDirect3DDevice9* device,IDirect3DSwapChain9* chain,HWND window){
+-    ++frameSequence;if(!pendingCapture)return;
++    RecordFrame(window);++frameSequence;if(!pendingCapture)return;
+     auto state=pendingCapture;if(state->request->targetWindow&&state->request->targetWindow!=reinterpret_cast<uint64_t>(window))return;pendingCapture=nullptr;state->request->sourceWindow=reinterpret_cast<uint64_t>(window);
+     state->request->result=CaptureSurface(device,chain,*state->request);SetEvent(state->done);
+ }
+@@ -234,7 +257,15 @@ static Create9Fn alternateCreate9=nullptr;static Create9ExFn alternateCreate9Ex=
+ static IDirect3D9* WINAPI Create9(UINT version){IDirect3D9* api=nullptr;Invoke([&]{api=(alternateCreate9?alternateCreate9:realCreate9)(version);});Log(L"redirected Direct3DCreate9",api?S_OK:E_FAIL);if(api)WrapFactory(api,false);return api;}
+ static HRESULT WINAPI Create9Ex(UINT version,IDirect3D9Ex** api){HRESULT h;Invoke([&]{h=(alternateCreate9Ex?alternateCreate9Ex:realCreate9Ex)(version,api);});Log(L"redirected Direct3DCreate9Ex",h);if(SUCCEEDED(h)&&*api)WrapFactory(*api,true);return h;}
+ DWORD StartHiddenGraphics(const wchar_t* log){
+-    graphicsLog=log;workEvent=CreateEventW(nullptr,FALSE,FALSE,nullptr);readyEvent=CreateEventW(nullptr,TRUE,FALSE,nullptr);
++    graphicsLog=log;
++    wchar_t opt[4]{};
++    GetEnvironmentVariableW(L"SC2_ACCEL_LOG_BASELINE",opt,_countof(opt));
++    if(wcscmp(opt,L"1")!=0)
++        graphicsLogFile=CreateFileW(log,FILE_APPEND_DATA,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,nullptr,OPEN_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
++    opt[0]=0;
++    GetEnvironmentVariableW(L"SC2_ACCEL_FRAME_TIMING",opt,_countof(opt));
++    if(wcscmp(opt,L"1")==0)frameTiming=CreateFileW((graphicsLog+L".frames").c_str(),GENERIC_WRITE,FILE_SHARE_READ,nullptr,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
++    workEvent=CreateEventW(nullptr,FALSE,FALSE,nullptr);readyEvent=CreateEventW(nullptr,TRUE,FALSE,nullptr);
+     HANDLE thread=CreateThread(nullptr,0,RenderThread,nullptr,0,nullptr);if(!thread||WaitForSingleObject(readyEvent,15000)!=WAIT_OBJECT_0||!renderWindow)return 1;CloseHandle(thread);
+     HMODULE d3d=LoadLibraryW(L"d3d9.dll");if(!d3d)return 2;auto create=GetProcAddress(d3d,"Direct3DCreate9");auto createEx=GetProcAddress(d3d,"Direct3DCreate9Ex");
+     wchar_t backend[32]{};GetEnvironmentVariableW(L"SC2EDITOR_RENDER_BACKEND",backend,_countof(backend));
+diff --git a/src/hidden_host.cpp b/src/hidden_host.cpp
+index 2b4e1e4..d553478 100644
+--- a/src/hidden_host.cpp
++++ b/src/hidden_host.cpp
+@@ -1,3 +1,4 @@
++#include <algorithm>
+ #include "editor_identity.h"
+ #include <windows.h>
+ #include <filesystem>
+@@ -71,7 +72,8 @@ int wmain(int argc,wchar_t** argv){
+     }
+     fs::path out,document;std::wstring editor,jobName,startupModule=L"default",renderBackend=L"legacy";int timeout=90;
+     for(int i=1;i<argc;i++){if(i+1>=argc)return E("Missing argument");std::wstring k=argv[i],v=argv[++i];if(k==L"--out")out=v;else if(k==L"--editor")editor=v;else if(k==L"--document")document=v;else if(k==L"--timeout")timeout=std::stoi(v);else if(k==L"--job-name")jobName=v;else if(k==L"--module")startupModule=v;else if(k==L"--render-backend")renderBackend=v;else return E("Unknown argument");}
+-    if(startupModule!=L"default"&&startupModule!=L"triggers"&&startupModule!=L"terrain")return E("Unsupported startup module");
++    const std::vector<std::wstring> startupModules={L"default",L"triggers",L"terrain",L"data",L"cutscene",L"ui",L"text",L"ai",L"import",L"overview"};
++    if(std::find(startupModules.begin(),startupModules.end(),startupModule)==startupModules.end())return E("Unsupported startup module");
+     if(renderBackend!=L"legacy"&&renderBackend!=L"vulkan")return E("Render backend must be legacy or vulkan");
+     if(!SetEnvironmentVariableW(L"SC2EDITOR_RENDER_BACKEND",renderBackend.c_str()))return E("Cannot configure owned render backend");
+     if(!jobName.empty()){
+@@ -93,7 +95,7 @@ int wmain(int argc,wchar_t** argv){
+     fs::path temp=out/L"private-temp";fs::create_directories(temp);SetEnvironmentVariableW(L"TEMP",temp.c_str());SetEnvironmentVariableW(L"TMP",temp.c_str());
+     std::wstring command=L"\""+editor+L"\" -product SC2";if(!document.empty())command+=L" -loadfile \""+document.wstring()+L"\"";
+     if(startupModule==L"triggers")command+=L" -modtrigger";
+-    if(startupModule==L"terrain")command+=L" -modterrain";
++    else if(startupModule!=L"default")command+=L" -mod"+startupModule;
+     STARTUPINFOW si{};si.cb=sizeof(si);si.lpDesktop=fullDesktop.data();si.dwFlags=STARTF_USESHOWWINDOW;si.wShowWindow=SW_SHOWNOACTIVATE;
+     PROCESS_INFORMATION process{};
+     if(!CreateProcessW(editor.c_str(),command.data(),nullptr,nullptr,FALSE,CREATE_UNICODE_ENVIRONMENT|CREATE_NO_WINDOW|CREATE_SUSPENDED,nullptr,fs::path(editor).parent_path().c_str(),&si,&process))return E("Original Editor creation failed");
+@@ -126,7 +128,17 @@ int wmain(int argc,wchar_t** argv){
+                 if(s.find(L"Another instance of the editor")!=s.npos)singleton=true;
+                 if(s.find(L"Graphics device is not available")!=s.npos||s.find(L"0x88760868")!=s.npos)graphics=true;
+             }snapshots<<"]}";
+-            if(IsWindowVisible(w)&&IsWindowEnabled(w)&&DocumentWindow(title,document.wstring(),&readyModule)){
++            bool matchingDocument=DocumentWindow(title,document.wstring(),&readyModule);
++            // A standalone scene caption is insufficient. Verify the map portion of the compound caption.
++            const std::wstring prefix=L"Cutscenes - [", ending=L"] - StarCraft II Editor";
++            if(startupModule==L"cutscene" && title.rfind(prefix,0)==0 && title.size()>=ending.size() &&
++               title.compare(title.size()-ending.size(),ending.size(),ending)==0){
++                auto split=title.find(L" > ",prefix.size());
++                if(split!=title.npos && DocumentName(title.substr(prefix.size(),split-prefix.size()))==DocumentName(document.wstring())){
++                    matchingDocument=true;readyModule=L"Cutscenes";
++                }
++            }
++            if(IsWindowVisible(w)&&IsWindowEnabled(w)&&matchingDocument){
+                 ready=true;currentDocument=document.filename().wstring();
+                 dispatchReady=reinterpret_cast<uintptr_t>(GetPropW(w,kDispatchProperty))==kProtocolVersion;
+             }
+diff --git a/src/bridge.cpp b/src/bridge.cpp
+index 692d2a1..9a0ce54 100644
+--- a/src/bridge.cpp
++++ b/src/bridge.cpp
+@@ -411,7 +411,9 @@ static void GuardedProcess(Block* b) {
+     __try{Process(b);}__except(EXCEPTION_EXECUTE_HANDLER){b->exceptionCode=GetExceptionCode();Fail(b,99,L"SEH exception during native bridge request; no automatic retry");}
+     if(capture)EndDiagnosticCapture(b);
+ }
++#include "catalog_controls.h"
+ static void HandleBridgeMessage(const CWPSTRUCT* message) {
++    if(resident.dispatch && message) catalog::observe(*message);
+     if(resident.dispatch){
+         if(message&&message->hwnd&&!GetParent(message->hwnd)&&PrivateDesktop()&&reinterpret_cast<uintptr_t>(GetPropW(message->hwnd,kDispatchProperty))!=kProtocolVersion)
+             SetPropW(message->hwnd,kDispatchProperty,reinterpret_cast<HANDLE>(uintptr_t(kProtocolVersion)));
