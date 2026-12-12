@@ -14,12 +14,15 @@ from pathlib import Path
 
 from casc import catalog_root, relative_mod
 from core import CACHE, GAME, KIT, atomic, build, fingerprint
+from workload import budget
 
 
 def model_row(row, labels, source):
-    domain, ident, _, _, label, _, xml, _ = row
+    domain, ident, _, _, label, _, xml, _ = row[:8]
     if domain.casefold() != "model":
         return None
+    if xml is None:
+        return model_values(ident,row[5],source,labels.get(label or "Model/Name/"+ident,""))
     return catalog_model(
         ET.fromstring(xml), source, labels.get(label or "Model/Name/" + ident, "")
     )
@@ -31,6 +34,10 @@ def catalog_model(el, source, title=""):
         return None
     field = el.find("Model")
     path = field.get("value", "") if field is not None else el.get("Model", "")
+    return model_values(ident,path,source,title)
+
+
+def model_values(ident,path,source,title=""):
     if not path.lower().endswith(".m3") or "#" in path:
         path = ""
     return ("Model", ident, path.replace("/", "\\"), source, title)
@@ -87,13 +94,20 @@ def pages(request, prefix, query):
         offset = following
 
 
-def file_xml(request, item):
+def file_xml(request, item, *, project=False):
     if not item["local"] or item["size"] > 32 * 1024 * 1024:
         return None
     blob = request("read", item["path"], 0, item["size"])
     if blob["contentKey"] != item["contentKey"]:
         raise ValueError("CASC changed during indexing")
-    return ET.fromstring(base64.b64decode(blob["base64"], validate=True))
+    raw=base64.b64decode(blob["base64"],validate=True)
+    if project:
+        from native import model_fields, WORKERS
+        with budget.slots(WORKERS):
+            rows=model_fields(raw)
+        if rows is not None:
+            return rows
+    return ET.fromstring(raw)
 
 
 def find_asset_files(request, prefix, query):
@@ -149,6 +163,7 @@ def current_sources(watched):
 def batches(document, installed=False, *, priority=None, cancelled=lambda:False,
             watched=None, before_dependencies=None):
     def check():
+        budget.checkpoint(cancelled)
         if cancelled():
             raise InterruptedError("Superseded model index")
 
@@ -169,12 +184,13 @@ def batches(document, installed=False, *, priority=None, cancelled=lambda:False,
             continue
         seen.add(source)
         watch(source)
-        key = fingerprint(source, "ruRU")
+        from launch_cache import index_key
+        key = index_key(source,"ruRU")
         dest = CACHE / "model-rows-v1" / (key + ".z")
         try:
             rows, deps = json.loads(zlib.decompress(dest.read_bytes()))
         except (FileNotFoundError, ValueError, zlib.error):
-            data, _ = build(source, "ruRU", CACHE, key=key, models_only=True, cancelled=cancelled)
+            data, _ = build(source, "ruRU", CACHE, key=key, models_only=True, cancelled=cancelled, project_models=True)
             rows = [
                 r
                 for row in data["rows"]
@@ -291,10 +307,13 @@ def batches(document, installed=False, *, priority=None, cancelled=lambda:False,
                 for item in items:
                     if item["path"] != mod + "/base.sc2data/gamedata/modeldata.xml":
                         continue
-                    root = file_xml(request, item)
+                    root = file_xml(request, item, project=True)
                     if root is not None:
-                        resolved = True
-                        batch.extend(r for el in root if (r := catalog_model(el, mod)))
+                        resolved=True
+                        if isinstance(root,list):
+                            batch.extend(model_values(ident,path,mod) for ident,_,path in root)
+                        else:
+                            batch.extend(r for el in root if (r := catalog_model(el, mod)))
                 rows.extend(batch)
                 if batch:
                     yield batch

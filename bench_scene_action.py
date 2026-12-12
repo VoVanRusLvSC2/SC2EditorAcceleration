@@ -11,7 +11,37 @@ import picker_windows as ui
 import modules
 
 
-def add_model(pid, instance, model, use_picker=False):
+def compare_model_lookup(pid, frame, model, pairs=5):
+    """Time the same unique path on an already filtered catalog."""
+    tree_hwnd, = [h for h in ui.children(frame) if ui.pid_of(h)==pid and ui.visible(h)
+                  and ui.cls(h)=="SysTreeView32" and ui.control_id(h)==25]
+    tree = ui.NativeTree(tree_hwnd)
+    branch = ("Terran","Unit",model)
+    names = {model.casefold()}
+    old = lambda: ui.find_model_branch(tree,branch,lambda: False)
+    def fast():
+        hit = ui.catalog_candidate(tree,names,branch)
+        return [hit] if hit else []
+    count = ui.tree_message(tree_hwnd,0x1105)
+    results = []
+    for group in range(pairs):
+        row = {}
+        selected = []
+        order = (("old",old),("new",fast))
+        for mode,lookup in (reversed(order) if group%2 else order):
+            start = time.perf_counter()
+            match = lookup()
+            row[mode] = time.perf_counter()-start
+            if len(match)!=1 or ui.native_branch(tree,match[0][0])!=branch:
+                raise RuntimeError("Lookup did not resolve the expected path")
+            selected.append(match[0])
+        if selected[0]!=selected[1] or ui.tree_message(tree_hwnd,0x1105)!=count:
+            raise RuntimeError("Catalog changed during lookup comparison")
+        results.append(row)
+    return results
+
+
+def add_model(pid, instance, model, use_picker=False, compare_lookup=False):
     import win32service
     import win32api
 
@@ -29,8 +59,20 @@ def add_model(pid, instance, model, use_picker=False):
         timings = {}
         confirmed = ui.add_catalog_model(pid, scene, modules.map_caption(ui.caption(scene)),
                                          model, "", lambda: False, ("Terran", "Unit", model), timings=timings)
-        return {**timings, "model": model, "sceneItem": [confirmed], "method": "picker",
-                "qpcSeconds": time.perf_counter()}
+        result = {**timings, "model":model, "sceneItem":[confirmed], "method":"picker",
+                  "qpcSeconds":time.perf_counter()}
+        if compare_lookup:
+            from counters import snapshot
+            before = snapshot(pid)
+            result["lookupPairs"] = compare_model_lookup(pid, scene, model)
+            after = snapshot(pid)
+            if before and after and before["created"] == after["created"]:
+                result["editorLookupMemoryMiB"] = {
+                    "beforePairs": before["workingSetMiB"],
+                    "afterPairs": after["workingSetMiB"],
+                    "peakThroughPairs": after["peakWorkingSetMiB"],
+                }
+        return result
     filter_start=time.perf_counter()
     ui.cutscene_filter(pid, scene, model)
     filter_sent=time.perf_counter()
@@ -121,7 +163,7 @@ def add_model(pid, instance, model, use_picker=False):
     raise RuntimeError(f"Scene tree did not confirm model addition: {before[:8]} -> {after[:12]}; windows={windows}")
 
 
-def probe(receipt, directory, *, use_picker=False, module='Cutscenes', trigger_names=None):
+def probe(receipt, directory, *, use_picker=False, module='Cutscenes', trigger_names=None, compare_lookup=False):
     import win32process as wp
     import win32event
     from modules import private_desktop
@@ -145,6 +187,8 @@ def probe(receipt, directory, *, use_picker=False, module='Cutscenes', trigger_n
             (directory / "trigger-names.json").write_text(json.dumps(sorted(trigger_names)), "utf8")
     if use_picker:
         args.append("--picker")
+    if compare_lookup:
+        args.append("--compare-lookup")
     begin=time.perf_counter()
     proc, thr, *_ = wp.CreateProcess(
         sys.executable,
@@ -159,7 +203,7 @@ def probe(receipt, directory, *, use_picker=False, module='Cutscenes', trigger_n
     )
     thr.Close()
     try:
-        if win32event.WaitForSingleObject(proc, 60000) != 0:
+        if win32event.WaitForSingleObject(proc, 240000 if compare_lookup else 60000) != 0:
             import win32api
 
             win32api.TerminateProcess(proc, 1)
@@ -179,12 +223,13 @@ if __name__ == "__main__":
     parser.add_argument("instance")
     parser.add_argument("result", type=Path)
     parser.add_argument("--picker", action="store_true")
+    parser.add_argument("--compare-lookup", action="store_true")
     parser.add_argument("--module", choices=("Cutscenes","UI","Triggers"), default="Cutscenes")
     args = parser.parse_args()
     ready=time.perf_counter()
     try:
         if args.module == "Cutscenes":
-            result = add_model(args.pid, args.instance, "Marine", args.picker)
+            result = add_model(args.pid, args.instance, "Marine", args.picker, args.compare_lookup)
         else:
             import win32service
             import win32api
@@ -200,6 +245,18 @@ if __name__ == "__main__":
                 names = set(json.loads(args.result.with_name("trigger-names.json").read_text("utf8")))
             result = select_named_leaf(frame, args.pid, names, timeout=45 if names is None else 20)
             result["qpcSeconds"] = time.perf_counter()
+            import picker_windows as ui
+            tree = next((h for h in ui.children(frame) if ui.control_id(h)==result["treeControlId"]
+                         and ui.cls(h)=="SysTreeView32" and ui.visible(h)),None)
+            if tree:
+                ui.tree_message(tree,0x1105)
+            if tree and ui._catalog_prop(tree,"SC2AccelModulePathV5"):
+                started=time.perf_counter()
+                native=ui.NativeTree(tree)
+                node=ui.module_candidate(native,result["selectedPath"])
+                if not node or node!=ui.tree_message(tree,0x110A,9):
+                    raise RuntimeError("Module lookup differs from native selection")
+                result["verifiedPathLookupSeconds"]=time.perf_counter()-started
     except Exception as exc:
         result = {"error": str(exc)}
     result["helperReadyQpc"]=ready

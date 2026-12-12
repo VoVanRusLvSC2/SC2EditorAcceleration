@@ -8,6 +8,34 @@ import model_catalog as catalog
 
 
 class PerformanceChecks(unittest.TestCase):
+    def test_opening_cpu_restores_verified_worker_after_error(self):
+        import subprocess
+        import sys
+        import win32process
+        from counters import snapshot
+        from open_cpu import opening_cpu
+
+        flags = subprocess.CREATE_NO_WINDOW | subprocess.NORMAL_PRIORITY_CLASS
+        child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(20)"], creationflags=flags)
+        try:
+            created = snapshot(child.pid)["created"]
+            with self.assertRaisesRegex(RuntimeError, "PID was reused"):
+                with opening_cpu(child.pid, created + 1, True, {}):
+                    self.fail("A mismatched process must never be boosted")
+            data = {}
+            with self.assertRaisesRegex(ValueError, "interrupted"):
+                with opening_cpu(child.pid, created, True, data):
+                    self.assertEqual(win32process.GetPriorityClass(int(child._handle)),
+                                     win32process.ABOVE_NORMAL_PRIORITY_CLASS)
+                    raise ValueError("interrupted")
+            self.assertEqual(data["after"], win32process.NORMAL_PRIORITY_CLASS)
+            with opening_cpu(child.pid, created, False, data):
+                self.assertEqual(data["during"], win32process.NORMAL_PRIORITY_CLASS)
+            self.assertGreaterEqual(data["allowedCPUs"], 1)
+        finally:
+            child.terminate()
+            child.wait(timeout=5)
+
     def test_tail_and_threshold_count_per_frame(self):
         ticks = [0, 5, 10, 75, 125]
         data = summarize(ticks, 1000)
@@ -39,6 +67,43 @@ class PerformanceChecks(unittest.TestCase):
             source.write_bytes(b"map")
             receipt.write_text(json.dumps({**state, "currentDocument": "Different.SC2Map"}), "utf8")
             self.assertFalse(editor.current_copy_matches())
+
+    def test_catalog_candidate_checks_the_live_leaf_before_accepting_it(self):
+        import ctypes
+        from unittest.mock import Mock
+        import picker_windows as ui
+
+        tree = Mock()
+        tree.tree = 25
+        tree.label.return_value = "Marine "
+        tree.children.return_value = []
+        branch = ("Terran", "Unit", "Marine")
+        names = {"marine"}
+
+        def reply(hwnd, message, sender, payload, flags, timeout, result):
+            request = ctypes.cast(payload, ctypes.POINTER(ui.CatalogRequest)).contents
+            fields = ctypes.string_at(request.data, request.size).decode("utf-16-le").split(chr(0))
+            self.assertEqual((hwnd, message, request.tag), (25, 0x004A, 0x5343324D))
+            self.assertEqual(fields, ["P", *branch, ""])
+            ctypes.cast(result, ctypes.POINTER(ctypes.c_size_t))[0] = 7
+            return 1
+
+        with (patch.object(ui, "_catalog_prop", return_value=1),
+              patch.object(ui, "send", side_effect=reply) as send,
+              patch.object(ui, "native_branch", return_value=branch) as read_path):
+            self.assertEqual(ui.catalog_candidate(tree, names, branch), (7, "Marine "))
+            read_path.return_value = ("Other", "Marine")
+            self.assertIsNone(ui.catalog_candidate(tree, names, branch))
+            read_path.return_value = branch
+            tree.children.return_value = [12]
+            self.assertIsNone(ui.catalog_candidate(tree, names, branch))
+            tree.children.return_value = []
+            tree.label.return_value = "Marauder"
+            self.assertIsNone(ui.catalog_candidate(tree, names, branch))
+            send.reset_mock()
+            self.assertIsNone(ui.catalog_candidate(tree, {"морпех"}, None))
+            self.assertIsNone(ui.catalog_candidate(tree, names, ("X" * 2048,)))
+            send.assert_not_called()
 
     def test_duplicate_model_names_require_a_native_branch(self):
         from contextlib import ExitStack
@@ -95,6 +160,14 @@ class PerformanceChecks(unittest.TestCase):
             self.assertEqual(ui.add_catalog_model(*args, branch=("Terran", "Unit", "Marine")), "Marine ")
             self.assertEqual(selected[25], 3)
             self.assertEqual(nodes[44][0], [6])
+            labels[7] = "Marine "
+            def add_two(*_):
+                nodes[44][0].extend([6, 7])
+                return True
+            with patch.object(ui, "post", side_effect=add_two) as command:
+                with self.assertRaisesRegex(ValueError, "несколько объектов"):
+                    ui.add_catalog_model(*args, branch=("Terran", "Unit", "Marine"))
+                command.assert_called_once()
 
     def test_model_only_build_matches_full_model_rows(self):
         from core import build

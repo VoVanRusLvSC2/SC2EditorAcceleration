@@ -4,6 +4,8 @@ import queue
 import threading
 import tkinter as tk
 from concurrent.futures import ThreadPoolExecutor
+from workload import budget
+from document_index import NON_DATA
 from pathlib import Path
 from tkinter import filedialog, ttk
 from PIL import Image, ImageTk
@@ -18,6 +20,7 @@ class Panel:
         self.root = root
         root.title("SC2 Editor Accelerator")
         root.geometry("1080x680")
+        self.editor_pid = None
         self.pool = ThreadPoolExecutor(max_workers=3, thread_name_prefix="accelerator")
         self.editor_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix='hidden-editor')
         self.events = queue.SimpleQueue()
@@ -83,7 +86,7 @@ class Panel:
         text.pack(side="left", fill="x", expand=True, padx=6)
         root.bind("<Control-f>", lambda _: text.focus_set())
         ttk.Combobox(search, textvariable=self.group, state="readonly",
-                     values=("Все","Модели","Data","Триггеры","Модели и иконки")).pack(side="left")
+                     values=("Все","Модели","Data","UI","Триггеры","Модели и иконки")).pack(side="left")
         pane = ttk.Panedwindow(root, orient="horizontal")
         pane.pack(fill="both", expand=True, padx=8)
         left = ttk.Frame(pane)
@@ -141,6 +144,7 @@ class Panel:
                 module = self.module_name.get()
                 self.direct_stop.set()
                 process = launch(path,module)
+                self.editor_pid = process.pid
                 self.status.set(f"Редактору передана карта {Path(path).name}, стартовый модуль {module}.")
                 if warm:
                     self.direct_stop = stop = threading.Event()
@@ -170,6 +174,10 @@ class Panel:
         future.add_done_callback(lambda f: self.events.put((name, version, token, f, callback)))
 
     def poll(self):
+        if isinstance(getattr(self,"editor_pid",None), int):
+            from workload import editor_activity
+            if editor_activity(self.editor_pid):
+                budget.interact()
         while not self.events.empty():
             name, version, token, future, cb = self.events.get()
             if self.pending.get(name) is not future:
@@ -198,7 +206,8 @@ class Panel:
         self.table.delete(*self.table.get_children())
         self.clear()
         self.status.set(f"Индексация · {path}")
-        self.task("load", lambda: Library(path), self.loaded)
+        version = self.version
+        self.task("load", lambda: Library(path,cancelled=lambda: version!=self.version), self.loaded)
         document = Path(path)
         if self.auto_module.get() and document.is_file() and document.suffix.lower() in (".sc2map",".sc2mod"):
             backend, module = self.backend.get(), self.module_name.get()
@@ -224,6 +233,7 @@ class Panel:
         self.search()
 
     def schedule_search(self, *_):
+        budget.interact(.075)
         if self.after:
             self.root.after_cancel(self.after)
         self.after = self.root.after_idle(self.search)
@@ -253,6 +263,9 @@ class Panel:
                         f" · замечаний к источникам {len(self.lib.warnings)}")
 
     def clear(self):
+        preview=self.pending.pop("preview",None)
+        if preview:
+            preview.cancel()
         self.selection += 1
         self.picture.configure(image="")
         self.picture.image = None
@@ -272,7 +285,8 @@ class Panel:
         self.clear()
         row = self.selected()
         if row:
-            self.show_text("\n".join([row[1],row[2],row[3],row[4],row[7],row[5],"",row[6]]))
+            fields = ", ".join(self.lib.properties.get(row[:2],()))
+            self.show_text("\n".join([row[1],row[2],row[3],row[4],row[7],row[5],fields,row[6]]))
             if row[5]:
                 lib = self.lib
                 self.task("preview",lambda: lib.preview(row[5]),self.show_image,self.selection)
@@ -288,9 +302,9 @@ class Panel:
     def uses(self):
         row = self.selected()
         if row:
-            hits = self.lib.references.get(row[1], [])
+            hits = self.lib.usages(row)
             self.results(hits[:400])
-            self.status.set(f"Точные совпадения ID {row[1]} в значениях XML: {len(hits)}")
+            self.status.set(f"Ссылки на {row[0]}/{row[1]} в сохранённых данных: {len(hits)}")
 
     def prepare_catalogs(self):
         if self.lib:
@@ -324,7 +338,7 @@ class Panel:
         if not path.is_file():
             self.status.set("Toolkit принимает сохранённый архив SC2Map или SC2Mod.")
             return
-        if operation=="data" and (not row or row[0] in ("Asset","Trigger")):
+        if operation=="data" and (not row or row[0] in NON_DATA):
             self.status.set("Выберите объект каталога Data.")
             return
         camera, time_ms = self.camera.get(), self.frame_time.get()
@@ -344,6 +358,14 @@ class Panel:
             if operation == "modules":
                 self.module_box.configure(values=result["modules"])
                 self.status.set("Список обновлён из меню Modules фонового редактора.")
+                return
+            if operation=="triggers":
+                # Keep the generated script out of the Tk text widget. Big maps
+                # can produce megabytes of output on each explicit compile.
+                shown={k:v for k,v in result.items() if k not in ("galaxy","operationDiagnostics","steps")}
+                self.show_text(json.dumps(shown,ensure_ascii=False,indent=2))
+                self.status.set("Штатная компиляция подтверждена." if result.get("verifiedCompilation")
+                                else "Компиляция не подтверждена. Проверьте диагностику.")
                 return
             if isinstance(result,Path):
                 self.show_image(result)

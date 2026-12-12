@@ -50,9 +50,9 @@ def presentation(hwnd):
 def configuration(mode, build, document, module, folder):
     args = command(document, module)
     env = os.environ.copy()
-    for key in ("SC2_ACCEL_CATALOG_HOST", "SC2_ACCEL_CATALOG", "SC2_CATALOG_LOG",
-                "SC2_ACCEL_LAUNCH_LOG", "SC2_ACCEL_LAUNCH_TICKS", "SC2_ACCEL_LAUNCH_HZ"):
-        env.pop(key, None)
+    for key in list(env):
+        if key.startswith(("SC2_ACCEL_","SC2_CATALOG_")):
+            env.pop(key)
     if mode == "V0":
         return args, env
     exe = build / "SC2 Editor Acceleration.exe"
@@ -74,7 +74,9 @@ def run(args):
     folder.mkdir(parents=True)
     print(folder, flush=True)
     copy = folder / ("Check-" + folder.name + source.suffix)
-    build = args.build.resolve(strict=True)
+    baseline = Path(__file__).parent/".work/open-cpu-01/V4"
+    build = (args.build or (baseline if args.variant=="V4" else Path(__file__).parent)).resolve(strict=True)
+    save_path=folder/("Edited-"+folder.name+source.suffix) if args.save_as else None
     editor = GAME / "Support64/SC2Editor_x64.exe"
     report = dict(variant=args.variant, module=args.module, action=args.action, source=digest(source),
                   renderer="native requested, adapter not verified", editor=digest(editor),
@@ -83,7 +85,9 @@ def run(args):
                   verified=False, fps=None, pairsEligible=False)
     if args.variant != "V0":
         for name in ("SC2 Editor Acceleration.exe", "editor_start.py", "catalog_launch.py",
-                     "bin/SC2EditorCatalog.dll", "bin/SC2EditorAccelerator.dll", "model_picker.py"):
+                     "bin/SC2EditorCatalog.dll", "bin/SC2EditorAccelerator.dll", "model_picker.py",
+                     "native.py", "workload.py", "document_index.py", "core.py", "model_catalog.py",
+                     "picker_windows.py"):
             report["build"][name] = digest(build/name) if (build/name).is_file() else None
 
     def save():
@@ -94,6 +98,12 @@ def run(args):
         if digest(copy) != report["source"]:
             raise ValueError("Copy mismatch")
         cmd, env = configuration(args.variant, build, copy, args.module, folder)
+        if args.variant!="V0":
+            env["SC2_ACCEL_CACHE"]=str(folder/"cache" if args.cache=="empty" else build/".work/cache")
+            if args.variant=="V5":
+                env["SC2_ACCEL_INDEX"]=args.index
+                env["SC2_ACCEL_THREADS"]=str(args.threads)
+        report["acceleratorSettings"]={k:v for k,v in env.items() if k.startswith("SC2_ACCEL_")}
         report["command"] = cmd
         save()
         if editors():
@@ -117,6 +127,7 @@ def run(args):
                     if editors() != {pid}:
                         raise RuntimeError("Unexpected editor during startup")
                     frame, = matches
+                    frame_caption=next(t for h,t in modules.frames(desk,pid) if h==frame)
                     break
                 if not snapshot(pid):
                     raise RuntimeError("Editor ended before opening test document")
@@ -130,6 +141,15 @@ def run(args):
         report.update(pid=pid, created=info["created"], captionSeconds=time.perf_counter()-start,
                       presentation=presentation(frame), conditions=args.conditions)
         save()
+        until=time.perf_counter()+180
+        while not modules.responsive_document(frame,frame_caption):
+            if time.perf_counter()>until:
+                raise TimeoutError("Editor did not become responsive")
+            time.sleep(.025)
+        report["responsiveSeconds"]=time.perf_counter()-start
+        save()
+        if save_path:
+            print("Save As into this new path only:",save_path,flush=True)
         print("Confirm the action in the test window. Use the same start event and pauses in every trial.")
         if args.action == "startup":
             action = start
@@ -138,9 +158,16 @@ def run(args):
             action = time.perf_counter()
         result = input("After checking the result, enter 'ok' or a failure reason: ")
         end = time.perf_counter()
+        expected=copy
+        if save_path:
+            if not save_path.is_file():
+                raise RuntimeError("Missing new Save As archive")
+            report["editedSha256"]=digest(save_path)
+            report["editedPath"]=str(save_path)
+            expected=save_path
         check = snapshot(pid)
         if not check or check["created"] != info["created"] or not any(
-                modules.map_caption(t) == copy.name.casefold() for _, t in modules.frames(desk, pid)):
+                modules.map_caption(t) == expected.name.casefold() for _, t in modules.frames(desk, pid)):
             raise RuntimeError("Document or process changed")
         created = info["created"] / 1e7 - 11644473600
         seconds = time.time() - created - (time.perf_counter() - end)
@@ -154,16 +181,23 @@ def run(args):
             raise RuntimeError("Launcher evidence mismatch")
         log = folder/"catalog.log"
         lines = log.read_text("utf8").splitlines() if log.exists() else []
-        if args.variant=="V2":
+        if args.variant in ("V2","V4","V5"):
             lines = [line for line in lines if f"pid={pid}" in line.split()]
         report["catalogEvents"] = [s for s in lines if any(m in s for m in
-                                    ("extension-ready","attached-tree","attached-list","fallback","failed"))]
+                                    ("extension-ready","attached-","fallback","failed","module-deferred","width-hits"))]
         report["catalogObserved"] = any("attached-" in s for s in lines)
-        if args.variant == "V2":
+        expected_attachment={"Terrain":"attached-tree","Cutscenes":"attached-tree","UI":"attached-ui",
+                             "Triggers":"attached-triggers","Data":"attached-widths"}.get(args.module)
+        report["moduleAttached"]=any(expected_attachment in s for s in lines) if expected_attachment else None
+        if args.variant in ("V2","V4","V5"):
+            # Earlier builds did not attach controls in every module.
+            if args.variant!="V5" and args.module in ("UI","Triggers","Data"):
+                expected_attachment=None
+                report["moduleAttached"]=None
             report["observerVerified"] = (
                 any(e["event"]=="hook-registered" for e in events)
                 and any("extension-ready" in s for s in lines)
-                and report["catalogObserved"]
+                and (not expected_attachment or report["moduleAttached"])
             )
         if args.variant in ("off","V0") and report["catalogObserved"]:
             raise RuntimeError("Unexpected catalog activity on control")
@@ -181,9 +215,12 @@ def run(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("variant", choices=("V0","V1","V2","off"))
+    parser.add_argument("variant", choices=("V0","V1","V2","V4","V5","off"))
     parser.add_argument("map", type=Path)
-    parser.add_argument("--build", type=Path, default=Path(__file__).parent)
+    parser.add_argument("--build", type=Path)
+    parser.add_argument("--index",choices=("auto","early","ready","idle","off"),default="auto")
+    parser.add_argument("--threads",type=int,choices=range(1,17),default=8)
+    parser.add_argument("--save-as",action="store_true")
     parser.add_argument("--module", choices=FLAGS, default="Triggers")
     parser.add_argument("--action", required=True)
     parser.add_argument("--cache", required=True)

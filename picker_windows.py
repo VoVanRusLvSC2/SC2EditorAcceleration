@@ -417,6 +417,41 @@ def find_model_branch(tree, branch, cancelled):
     return [] if not parent or next(iter(tree.children(parent)), None) else [(parent, label)]
 
 
+class CatalogRequest(c.Structure):
+    _fields_ = [("tag", c.c_size_t), ("size", w.DWORD), ("data", c.c_void_p)]
+
+
+_catalog_prop = api("GetPropW", w.HANDLE, w.HWND, w.LPCWSTR)
+
+
+def catalog_candidate(tree, names, branch):
+    """Ask the attached catalog for one leaf. Verify its live label and path."""
+    if not _catalog_prop(tree.tree, "SC2AccelCatalogLookupV1"):
+        return None
+    fields = tuple(branch) if branch is not None else tuple(sorted(names))
+    if not fields or any(not part or "\0" in part for part in fields):
+        return None
+    if branch is None and not all(part.isascii() for part in fields):
+        return None
+    payload = (("P" if branch is not None else "N") + "\0" + "\0".join(fields) + "\0").encode("utf-16-le")
+    if len(payload) > 4096:
+        return None
+    buffer = c.create_string_buffer(payload)
+    request = CatalogRequest(0x5343324D, len(payload), c.addressof(buffer))
+    result = c.c_size_t()
+    if not send(tree.tree, 0x004A, 0, c.addressof(request), 2, 2000, c.byref(result)):
+        return None
+    node = result.value
+    if not node:
+        return None
+    label = tree.label(node)
+    if label.strip().casefold() not in names or next(iter(tree.children(node)), None):
+        return None
+    if branch is not None and native_branch(tree,node) != fields:
+        return None
+    return (node, label)
+
+
 def add_catalog_model(pid, scene, filename, ident, display_name, cancelled, branch=None, *, timings=None):
     """Match an exact native leaf and confirm the new object on the scene timeline."""
     if timings is not None:
@@ -463,7 +498,12 @@ def add_catalog_model(pid, scene, filename, ident, display_name, cancelled, bran
             count = tree_message(assets, 0x1105)
             if count and (branch is not None or count <= 600):
                 try:
-                    if branch is not None:
+                    candidate = catalog_candidate(asset_tree, names, branch) if count <= 600 else None
+                    if candidate:
+                        matches = [candidate]
+                        if timings is not None:
+                            timings["catalogLookup"] = True
+                    elif branch is not None:
                         matches = find_model_branch(asset_tree, branch, changed)
                         matches = [(node, label) for node, label in matches if label.strip().casefold() in names]
                     else:
@@ -511,7 +551,10 @@ def add_catalog_model(pid, scene, filename, ident, display_name, cancelled, bran
     if timings is not None:
         command=time.perf_counter()
         timings.update(selectAndReadTimelineSeconds=command-matched,before=before)
-    if changed() or not post(add, 0xF5, 0, 0):
+    if (changed() or tree_message(assets, 0x110A, 9) != node
+            or asset_tree.label(node) != label or not enabled(add)):
+        raise ValueError("Выбранная модель изменилась.")
+    if not post(add, 0xF5, 0, 0):
         raise ValueError("Команда Add недоступна.")
     deadline = time.monotonic() + 15
     while not cancelled() and pid_of(timeline) == pid and time.monotonic() < deadline:
@@ -520,8 +563,56 @@ def add_catalog_model(pid, scene, filename, ident, display_name, cancelled, bran
             if after > before:
                 if timings is not None:
                     timings.update(addToConfirmationSeconds=time.perf_counter()-command,after=after)
-                    if after != before+1:
-                        raise ValueError("Unexpected number of additions")
+                if after != before + 1:
+                    raise ValueError("В сцене появилось несколько объектов с этим именем. Проверьте временную шкалу.")
                 return label
         time.sleep(0.1)
     raise ValueError("Команда Add отправлена. Проверьте временную шкалу сцены.")
+
+
+def module_candidate(tree, parts):
+    """Match an exact path in a V5 control. Validate independently through Accessibility."""
+    parts=tuple(parts)
+    if not _catalog_prop(tree.tree,"SC2AccelModulePathV5"):
+        return None
+    if not 0 < len(parts) <= 48 or any(not p or "\0" in p for p in parts):
+        return None
+    raw=("\0".join(parts)+"\0").encode("utf-16-le")
+    if len(raw)>4096:
+        return None
+    buf=c.create_string_buffer(raw)
+    req=CatalogRequest(0x53433550,len(raw),c.addressof(buf))
+    reply=c.c_size_t()
+    if not send(tree.tree,0x4A,0,c.addressof(req),2,2000,c.byref(reply)):
+        return None
+    node=reply.value
+    if node and native_branch(tree,node)==parts:
+        return node
+    return None
+
+
+def navigate_module(pid,frame,filename,parts,cancelled):
+    """Select a uniquely resolved branch of the currently displayed document."""
+    def valid():
+        return (not cancelled() and pid_of(frame)==pid and visible(frame)
+                and map_caption(caption(frame))==filename.casefold())
+    if not valid():
+        raise ValueError("Документ изменился.")
+    module=caption(frame).partition(" - [")[0]
+    required={"UI":18,"Triggers":28}.get(module)
+    trees=[h for h in children(frame) if control_id(h)==required and cls(h)=="SysTreeView32"
+           and pid_of(h)==pid and visible(h) and enabled(h)]
+    if len(trees)!=1:
+        raise ValueError("Штатное дерево недоступно.")
+    tree=NativeTree(trees[0])
+    tree_message(tree.tree,0x1105)  # Retry late-created controls after the title is available.
+    node=module_candidate(tree,parts)
+    if not node:
+        raise ValueError("Полный путь не найден или неоднозначен. Проверьте ветвь в редакторе.")
+    if not valid() or ancestor(tree.tree,2)!=frame or pid_of(tree.tree)!=pid:
+        raise ValueError("Окно изменилось.")
+    tree_message(tree.tree,0x110B,9,node)
+    if (not valid() or tree_message(tree.tree,0x110A,9)!=node or
+            native_branch(tree,node)!=tuple(parts)):
+        raise ValueError("Редактор не подтвердил выбор.")
+    return node

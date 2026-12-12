@@ -43,7 +43,7 @@ def control_counts(root):
     return sorted(counts)
 
 
-def run(path, module, label, trace=False, *, baseline=False, add_model=False, profile_controls=False, reserve_list=False, picker_add=False, baseline_data=False, switch_catalog=False, backend="vulkan"):
+def run(path, module, label, trace=False, *, baseline=False, add_model=False, profile_controls=False, reserve_list=False, picker_add=False, baseline_data=False, switch_catalog=False, backend="vulkan", compare_lookup=False, boost_open_cpu=False, profile_opening_cpu=False):
     if not re.fullmatch(r"[a-zA-Z0-9_-]+", label):
         raise ValueError("Use a single report label containing letters, digits, hyphens or underscores.")
     out = ROOT/".work/cold-profiles"/label
@@ -110,23 +110,37 @@ def run(path, module, label, trace=False, *, baseline=False, add_model=False, pr
             layout = patch("cutscene_layout.CutsceneLayout.observe",return_value=None) if baseline else nullcontext()
             from bench_controls import control_population
             population = control_population(receipt,module,start,report.setdefault("controlSamples",[]),reserve_list) if profile_controls or reserve_list else nullcontext()
-            with population, layout, patch.object(modules, "frames", observe):
-                report["window"] = modules.modules(editor.session, receipt, module, timeout=240)
-            marks["active"] = time.perf_counter()-start
-            with modules.private_desktop(receipt) as desk:
-                hwnd, = [h for h,t in original(desk,pid)
-                         if t.partition(" - ")[0]==module and modules.map_caption(t)=="seed.sc2map"]
-                reply = ctypes.c_size_t()
-                if not send(hwnd, 0, 0, 0, 2, 15000, ctypes.byref(reply)):
-                    raise RuntimeError("UI response timeout")
-                marks["responsive"] = time.perf_counter()-start
+            from open_cpu import opening_cpu
+            schedule = report["openingSchedule"] = {}
+            with opening_cpu(pid, report["created"], boost_open_cpu, schedule) as owned_handle:
+                cpu_profile = nullcontext()
+                if profile_opening_cpu:
+                    from bench_cpu_threads import profile_open_cpu
+                    cpu_profile = profile_open_cpu(pid, int(owned_handle), report.setdefault("threadProfile", {}))
+                with cpu_profile:
+                    with population, layout, patch.object(modules, "frames", observe):
+                        report["window"] = modules.modules(editor.session, receipt, module, timeout=240)
+                    marks["active"] = time.perf_counter()-start
+                    with modules.private_desktop(receipt) as desk:
+                        hwnd, = [h for h,t in original(desk,pid)
+                                 if t.partition(" - ")[0]==module and modules.map_caption(t)=="seed.sc2map"]
+                        reply = ctypes.c_size_t()
+                        if not send(hwnd, 0, 0, 0, 2, 15000, ctypes.byref(reply)):
+                            raise RuntimeError("UI response timeout")
+                        marks["responsive"] = time.perf_counter()-start
             end = snapshot(pid)
             if begin and end:
                 report["cpuSeconds"] = end["cpuSeconds"]-begin["cpuSeconds"]
+                report["averageCoresToResponsive"] = report["cpuSeconds"] / marks["responsive"]
+                report["editorMemoryMiB"] = {
+                    "beforeOpen": begin["workingSetMiB"],
+                    "responsive": end["workingSetMiB"],
+                    "peakThroughResponsive": end["peakWorkingSetMiB"],
+                }
                 report["processIO"]={key:value-begin["io"][key] for key,value in end["io"].items() if key in begin["io"]}
             if module=="Cutscenes" and add_model:
                 from bench_scene_action import probe
-                result=probe(receipt,out,use_picker=picker_add)
+                result=probe(receipt,out,use_picker=picker_add,compare_lookup=compare_lookup)
                 marks["firstModelAdded"]=result.pop("qpcSeconds")-start
                 report["action"]=result
             elif module == "Data":
@@ -219,12 +233,18 @@ if __name__ == "__main__":
     parser.add_argument("--map",type=Path,default=ROOT/".work/fixtures/DangerZone.SC2Map")
     parser.add_argument("--trace",action="store_true")
     parser.add_argument("--baseline-layout",action="store_true")
+    parser.add_argument("--profile-opening-cpu", action="store_true", help="Sample CPU of the owned process and account for its threads")
+    parser.add_argument("--parallel-catalog", action="store_true", help="Release retired catalog labels on a background worker")
+    parser.add_argument("--boost-open-cpu", action="store_true", help="Raise only the owned worker to Above Normal until its module responds")
     parser.add_argument("--add-model",action="store_true")
     parser.add_argument("--profile-controls",action="store_true")
     parser.add_argument("--reserve-list",action="store_true")
     parser.add_argument("--baseline-data-reopen",action="store_true")
     parser.add_argument("--switch-catalog",action="store_true",help="Verify table and tree after the measured action")
     parser.add_argument("--picker-add",action="store_true",help="Verify the picker selection for Terran/Unit/Marine")
+    parser.add_argument("--compare-lookup", action="store_true", help="After adding Marine, verify and time five paired lookups on the same tree")
     parser.add_argument("--backend", choices=("vulkan","legacy"), default="vulkan")
     args = parser.parse_args()
-    run(args.map.resolve(strict=True),args.module,args.label,args.trace, baseline=args.baseline_layout,add_model=args.add_model or args.picker_add,profile_controls=args.profile_controls,reserve_list=args.reserve_list,picker_add=args.picker_add,baseline_data=args.baseline_data_reopen,switch_catalog=args.switch_catalog,backend=args.backend)
+    if args.parallel_catalog:
+        os.environ["SC2_ACCEL_PARALLEL_CATALOG"] = "1"
+    run(args.map.resolve(strict=True),args.module,args.label,args.trace, baseline=args.baseline_layout,add_model=args.add_model or args.picker_add or args.compare_lookup,profile_controls=args.profile_controls,reserve_list=args.reserve_list,picker_add=args.picker_add or args.compare_lookup,baseline_data=args.baseline_data_reopen,switch_catalog=args.switch_catalog,backend=args.backend,compare_lookup=args.compare_lookup,boost_open_cpu=args.boost_open_cpu,profile_opening_cpu=args.profile_opening_cpu)

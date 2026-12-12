@@ -9,7 +9,7 @@ import os
 from pathlib import Path
 import subprocess
 
-from core import GAME
+from project_paths import GAME
 
 LIBRARY = Path(__file__).with_name("bin") / "SC2EditorCatalog.dll"
 # Native control IDs and population order were verified on 5.0.17.98745.

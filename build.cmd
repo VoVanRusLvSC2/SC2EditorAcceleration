@@ -13,3 +13,4 @@ cl /nologo /std:c++17 /EHsc /O2 /openmp /MT /LD accelerator.cpp /Fobin\accelerat
 
 "%SystemRoot%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /reference:System.Windows.Forms.dll /out:SC2EditorAccelerator.exe Launcher.cs || exit /b 1
 "%SystemRoot%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /reference:System.Windows.Forms.dll /define:FAST_EDITOR /out:"SC2 Editor Acceleration.exe" Launcher.cs || exit /b 1
+"%SystemRoot%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /reference:System.Windows.Forms.dll /define:FAST_EDITOR,WARM_START /out:"SC2 Editor Warm Start.exe" Launcher.cs || exit /b 1

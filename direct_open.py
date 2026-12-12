@@ -4,7 +4,7 @@ import os
 import subprocess
 import sys
 import time
-from core import GAME
+from project_paths import GAME
 
 FLAGS = {"Terrain":"modterrain", "Triggers":"modtrigger", "Data":"moddata",
          "Text":"modtext", "Import":"modimport", "AI":"modai", "UI":"modui",

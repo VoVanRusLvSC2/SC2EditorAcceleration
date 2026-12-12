@@ -35,6 +35,51 @@ if($graphics -ne '0ac2eb56ba61c13aa8377c336dc45cfaf71c64d22f5927964003fa5a94a2dd
 git -C "$check/clean" apply --reverse --check "$root/toolkit-window-start.patch"
 if($LASTEXITCODE -or (Get-FileHash "$check/clean/src/graphics_bridge.cpp").Hash -ne $graphics){throw "Second run failed"}
 Write-Output "clean and repeated patch OK"
+@'
+import ctypes, json, sys, tempfile
+from pathlib import Path
+from unittest.mock import patch
+
+sdk = Path(sys.argv[1])
+sys.path.insert(0, str(sdk / "app"))
+from sc2native.jobs import JobQueue
+
+with tempfile.TemporaryDirectory(dir=sdk.parent) as temp:
+    queue = JobQueue.__new__(JobQueue)
+    queue.root = Path(temp)
+    old = {"jobId": "example", "status": "RUNNING"}
+    new = {**old, "status": "SUCCEEDED"}
+    queue._save(old)
+    original_replace = Path.replace
+    calls = []
+
+    def busy_once(source, target):
+        calls.append(source.read_bytes())
+        assert json.loads(target.read_text("utf8")) == old
+        if len(calls) == 1:
+            raise ctypes.WinError(32)
+        return original_replace(source, target)
+
+    with patch.object(Path, "replace", busy_once), patch("sc2native.jobs.time.sleep") as wait:
+        queue._save(new)
+        wait.assert_called_once_with(0.02)
+    assert len(calls) == 2 and calls[0] == calls[1]
+    result = queue.root / "example.json"
+    assert json.loads(result.read_text("utf8")) == new
+
+    for code, expected in ((5, 6), (112, 1)):
+        with patch.object(Path, "replace", side_effect=ctypes.WinError(code)) as write, patch("sc2native.jobs.time.sleep") as wait:
+            try:
+                queue._save(old)
+            except OSError as exc:
+                assert exc.winerror == code
+            else:
+                raise AssertionError("A failed journal commit must be reported")
+            assert write.call_count == expected and wait.call_count == expected - 1
+            assert json.loads(result.read_text("utf8")) == new
+'@ | py -3.11 - "$check/clean"
+if($LASTEXITCODE){throw "Toolkit job journal tests failed"}
+Write-Output "job journal OK"
 Test-ToolkitRefusal clean "src/catalog_controls.h" "Existing catalog header differs"
 New-ToolkitFixture wrong $revision
 # A private commit using the complete local tree works even for a filtered SDK clone.

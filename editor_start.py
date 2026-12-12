@@ -12,8 +12,12 @@ def main():
     record("python-entry", ticks=os.getenv("SC2_ACCEL_LAUNCH_TICKS"), hz=os.getenv("SC2_ACCEL_LAUNCH_HZ"))
     parser = argparse.ArgumentParser(exit_on_error=False)
     parser.add_argument("--module", choices=FLAGS, default="Terrain")
+    parser.add_argument("--warm",action="store_true")
     parser.add_argument("map", type=Path, nargs="?")
     args = parser.parse_args()
+    if args.warm:
+        from warm_windows import warm_order
+        warm_order(args.module,os.getenv("SC2_ACCEL_WARM_MODULES"))
     document = args.map
     if document is None:
         import tkinter as tk
@@ -38,6 +42,14 @@ def main():
     document = Path(editor[editor.index("-loadfile")+1])
     record("command-ready", module=args.module)
 
+    os.environ["SC2_ACCEL_START_MODULE"]=args.module
+    # Overlap the local map read with Editor verification and process creation.
+    # Do not wait for the index or skip the executable identity check.
+    try:
+        from launch_cache import prime
+        prime(document,log=record)
+    except (OSError,ImportError) as exc:
+        record("archive-prime-skipped",reason=type(exc).__name__)
     with start_editor(editor) as pid:
         import win32api
         import win32process
@@ -45,9 +57,12 @@ def main():
             win32api.GetCurrentProcess(), win32process.BELOW_NORMAL_PRIORITY_CLASS
         )
         try:
-            from model_picker import run_picker
-            record("picker-imported", pid=pid)
-            run_picker(pid, document, early_index=True)
+            from opening_burst import temporary_priority
+            with temporary_priority(pid,args.module) as priority:
+                from model_picker import run_picker
+                record("picker-imported", pid=pid)
+                run_picker(pid, document, early_index=True, warm=args.module if args.warm else None,
+                           priority=priority)
         except (OSError, ImportError) as exc:
             # One launch only. Keep the existing UI observer alive if an optional
             # dependency is missing, without controlling an existing Editor.

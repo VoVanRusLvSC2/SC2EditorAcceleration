@@ -46,7 +46,7 @@ def sample(build,desktop):
     with ThreadPoolExecutor(1) as finder:
         picker=m.Picker.__new__(m.Picker)
         process=win32api.OpenProcess(0x100000,False,os.getpid())
-        picker.__dict__.update(root=root,window=True,process=int(process),events=Events(),
+        picker.__dict__.update(root=root,private=True,warm=None,window=True,process=int(process),events=Events(),
             next_source_check=float("inf"),next_scene_check=float("inf"),diagnostic=False,
             refresh_scene=lambda:None,table=ttk.Treeview(root,columns=("a","b","c","d")),
             feedback=tk.StringVar(),query=tk.StringVar(),scope=tk.StringVar(value="Модели"),

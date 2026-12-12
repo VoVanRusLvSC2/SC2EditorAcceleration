@@ -112,3 +112,81 @@ API int DrawTerrain(Renderer* r, const unsigned* heights, unsigned w, unsigned h
     ctx->Unmap(staging.Get(),0);
     return 1;
 }
+
+
+// Streaming model projection. Each component worker owns its reader and stream.
+// No global XML state or borrowed strings survive this call.
+#include <xmllite.h>
+#include <shlwapi.h>
+#include <string>
+#pragma comment(lib,"xmllite.lib")
+#pragma comment(lib,"shlwapi.lib")
+
+API int ProjectModelXml(const unsigned char* input, unsigned bytes, wchar_t* output,
+                        unsigned capacity) noexcept {
+    if(!input || !bytes || bytes>32*1024*1024 || !output || !capacity) return -1;
+    try {
+        ComPtr<IStream> stream;
+        stream.Attach(SHCreateMemStream(input,bytes));
+        ComPtr<IXmlReader> reader;
+        if(!stream || FAILED(CreateXmlReader(__uuidof(IXmlReader),
+                reinterpret_cast<void**>(reader.GetAddressOf()),nullptr)) ||
+           FAILED(reader->SetProperty(XmlReaderProperty_DtdProcessing,DtdProcessing_Prohibit)) ||
+           FAILED(reader->SetInput(stream.Get()))) return -1;
+        auto attribute=[&](LPCWSTR name,std::wstring& target) {
+            target.clear();
+            auto rc=reader->MoveToAttributeByName(name,nullptr);
+            if(rc==S_FALSE) return true;
+            if(rc!=S_OK) return false;
+            const wchar_t* value=nullptr;
+            UINT size=0;
+            if(reader->GetValue(&value,&size)!=S_OK || !value) return false;
+            target.assign(value,size);
+            return reader->MoveToElement()==S_OK;
+        };
+        std::wstring id,label,asset;
+        size_t used=0;
+        bool gotName=false,gotPath=false;
+        auto finish=[&]() {
+            if(id.empty()) return;
+            for(const auto* field:{&id,&label,&asset}) {
+                auto length=field->size()+1;
+                if(used+length<=capacity) memcpy(output+used,field->c_str(),length*sizeof(wchar_t));
+                used+=length;
+            }
+            id.clear();
+        };
+        XmlNodeType type;
+        HRESULT hr;
+        while((hr=reader->Read(&type))==S_OK) {
+            if(type!=XmlNodeType_Element) continue;
+            UINT depth=0;
+            if(FAILED(reader->GetDepth(&depth))) return -1;
+            LPCWSTR raw=nullptr,ns=nullptr;
+            UINT len=0,nlen=0;
+            if(FAILED(reader->GetNamespaceUri(&ns,&nlen)) || nlen ||
+               FAILED(reader->GetLocalName(&raw,&len)) || !raw) return -1;
+            const std::wstring tag(raw,len);
+            if(depth==0 && tag!=L"Catalog") return -1;
+            if(depth==1) {
+                // Flush on sibling boundaries. XmlLite reports a different
+                // depth for closing tags and omits the close of empty nodes.
+                finish();
+                label.clear();asset.clear();gotName=gotPath=false;
+                if(tag.compare(0,6,L"CModel")==0 &&
+                   (!attribute(L"id",id) || !attribute(L"Model",asset))) return -1;
+            } else if(depth==2 && !id.empty()) {
+                if(tag==L"Name" && !gotName) {
+                    if(!attribute(L"value",label)) return -1;
+                    gotName=true;
+                } else if(tag==L"Model" && !gotPath) {
+                    if(!attribute(L"value",asset)) return -1;
+                    gotPath=true;
+                }
+            }
+        }
+        finish();
+        // A short output buffer requests a bounded retry. Errors use the reference parser.
+        return hr==S_FALSE && used<=32*1024*1024 ? static_cast<int>(used) : -1;
+    } catch(...) {return -1;}
+}

@@ -290,12 +290,19 @@ class MoreChecks(unittest.TestCase):
             import direct_open
             (Path(temp)/"Support64").mkdir()
             (Path(temp)/"Support64/SC2Editor_x64.exe").touch()
+            calls=[]
+            def launch(command):
+                calls.append("launch")
+                return contextlib.nullcontext(123)
             with patch.object(direct_open,"GAME",Path(temp)), \
+                 patch("launch_cache.prime",side_effect=lambda *a,**kw:calls.append("prime")), \
                  patch.object(sys,"argv",["editor_start.py","--module","Data",str(path)]), \
-                 patch.object(editor_start,"start_editor",return_value=contextlib.nullcontext(123)) as start, \
+                 patch.object(editor_start,"start_editor",side_effect=launch) as start, \
                  patch("win32process.SetPriorityClass"),patch("win32event.WaitForSingleObject") as wait, \
-                 patch("win32api.OpenProcess",return_value=Mock()),patch.dict(sys.modules,model_picker=None):
+                 patch("win32api.OpenProcess",return_value=Mock()),patch("opening_burst.snapshot",return_value=None), \
+                 patch.dict(sys.modules,model_picker=None):
                 editor_start.main()
+            self.assertEqual(calls,["prime","launch"])
             start.assert_called_once()
             command,=start.call_args.args
             self.assertEqual(command[-2:],[str(path),"-moddata"])

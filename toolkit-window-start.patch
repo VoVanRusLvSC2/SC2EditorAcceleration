@@ -38,10 +38,9 @@ index 2637ee3..bdc5f57 100644
          config=Path(directory)/'renderer.conf';config.write_text('# Private owned Editor renderer; DXVK defaults.\n',encoding='ascii')
          environment.pop('DXVK_CONFIG',None)
 diff --git a/app/sc2native/session.py b/app/sc2native/session.py
-index fbc91ab..3cb1982 100644
 --- a/app/sc2native/session.py
 +++ b/app/sc2native/session.py
-@@ -67,7 +67,7 @@ class Worker:
+@@ -67,7 +67,7 @@
                  kernel.CloseHandle(handle)
      def ensure(self,template,startup_module='triggers',render_backend=None,editor_path=None):
          self._check_abort()
@@ -50,7 +49,40 @@ index fbc91ab..3cb1982 100644
          requested=requested_backend(render_backend)
          if self.alive():
              if editor_path is not None and not resolve_editor(editor_path).samefile(self.state['editorPath']):
-@@ -237,6 +237,10 @@ class Worker:
+@@ -127,7 +127,7 @@
+         if self.job_handle:kernel.CloseHandle(self.job_handle);self.job_handle=None
+         handle=getattr(self,'_work_lock',None)
+         if handle and not handle.closed:handle.close()
+-    def execute(self,request,_locked=False):
++    def execute(self,request,_locked=False,_owned_xml=None,_owned_hash=None):
+         if not _locked and not self.lock.acquire(blocking=False):raise RuntimeError('Worker busy; serialize requests')
+         try:
+             self.last_result=None
+@@ -136,7 +136,9 @@
+             if not template.is_file() or template.suffix.lower() not in ('.sc2map','.sc2mod'):raise ValueError('template must be an existing .SC2Map or .SC2Mod archive')
+             request_dir=self.work/'requests'/uuid.uuid4().hex;request_dir.mkdir(parents=True)
+             xml_path=request_dir/'Triggers.xml'
+-            if 'triggers_xml' in request:
++            if _locked and _owned_xml is not None:
++                xml_path.write_bytes(_owned_xml)
++            elif 'triggers_xml' in request:
+                 text=request['triggers_xml']
+                 if not isinstance(text,str):raise ValueError('triggers_xml must be a string')
+                 xml_path.write_bytes(text.encode('utf-8'))
+@@ -153,6 +155,12 @@
+                 scope=request.get('scope','mapRoot'),context_label=request.get('context_label'),editor=self.state['editorPath'],mpqcli=None,
+                 pid=self.state['pid'],current_document=self.state['currentDocument'],marker=request.get('marker',''),
+                 expect_text=request.get('expect_text',[]),compile=bool(request.get('compile',True)))
++            if (_locked and _owned_hash and _owned_xml is not None
++                    and template.is_relative_to(self.work.resolve())
++                    and template.name==self.state['currentDocument']
++                    and template==Path(self.state['documentPath']).resolve()
++                    and not args.game_strings and not args.trigger_strings):
++                args.owned_document_sha=_owned_hash
+             args.check_abort=self._check_abort
+             args.progress=lambda phase,directory:setattr(self,'operation_progress',{'phase':phase,'evidenceDirectory':directory})
+             result=oracle.convert(args)
+@@ -237,6 +245,10 @@
              template=Path(request.get('template') or request.get('map','')).resolve(strict=True)
              if not template.is_file() or template.suffix.lower() not in ('.sc2map','.sc2mod'):raise ValueError('Existing .SC2Map/.SC2Mod template required')
              self.ensure(template,request.get('startup_module','triggers'),request.get('render_backend'),editor_path=request.get('editor_path'))
@@ -61,6 +93,49 @@ index fbc91ab..3cb1982 100644
              directory=self.work/'editor-actions'/uuid.uuid4().hex;directory.mkdir(parents=True)
              try:native=self._native(directory,'inspect')
              except oracle.NativeStepError as error:
+@@ -266,18 +278,38 @@
+             strings=read_string_table(self.state['documentPath'],files.mpq_tool(),locale+'.SC2Data/LocalizedData/TriggerStrings.txt',self.work)
+             name=files.context_label(root,scope,strings)
+         if not name:raise ValueError('Supply context_label for the authored root/library')
+-        return scope,name
++        return scope,name,p.stdout
+ 
+     def compile_current(self,request):
+         if not self.lock.acquire(blocking=False):raise RuntimeError('Worker busy')
+         try:
+             self.last_result=None
+             if not self.alive():raise RuntimeError('Start/open a document first')
+-            scope,context=self._context(request)
+-            # Reuse the proven native pipeline with the document's own XML.
++            # Cache input bytes, never generation, native compilation or diagnostics.
++            import hashlib, time
++            t0=time.perf_counter()
++            document=Path(self.state['documentPath'])
++            def identity():
++                with document.open('rb') as stream:
++                    digest=hashlib.sha256()
++                    for block in iter(lambda:stream.read(1024*1024),b''):digest.update(block)
++                return (digest.digest(),request.get('scope'),request.get('context_label'),request.get('locale','enUS'))
++            key=identity()
++            cached=getattr(self,'_compile_input',None)
++            hit=cached is not None and cached[0]==key
++            if hit:
++                scope,context,xml=cached[1:]
++            else:
++                scope,context,xml=self._context(request)
++                if identity()!=key:raise RuntimeError('Private document changed during trigger preparation')
++                self._compile_input=(key,scope,context,xml) if len(xml)<=16*1024*1024 else None
++            prepared=time.perf_counter()
+             options=dict(request,template=self.state['documentPath'],scope=scope,context_label=context,compile=True)
+             options.pop('triggers_xml',None);options.pop('triggers_file',None)
+-            return self.execute(options,_locked=True)
++            result=self.execute(options,_locked=True,_owned_xml=xml,_owned_hash=key[0].hex())
++            result['triggerPreparation']={'seconds':prepared-t0,'cacheHit':hit,
++                'pipelineSeconds':time.perf_counter()-prepared,'sourceSha256':key[0].hex()}
++            return result
+         finally:self.lock.release()
+ 
+     def export_galaxy(self,request):
 diff --git a/src/bridge.cpp b/src/bridge.cpp
 index 692d2a1..9a0ce54 100644
 --- a/src/bridge.cpp
@@ -323,3 +398,78 @@ index 2b4e1e4..d553478 100644
                  ready=true;currentDocument=document.filename().wstring();
                  dispatchReady=reinterpret_cast<uintptr_t>(GetPropW(w,kDispatchProperty))==kProtocolVersion;
              }
+diff --git a/app/sc2native/jobs.py b/app/sc2native/jobs.py
+--- a/app/sc2native/jobs.py
++++ b/app/sc2native/jobs.py
+@@ -35,7 +35,17 @@
+ 
+     def _save(self,job):
+         path=self.root/(job['jobId']+'.json');temporary=path.with_suffix('.tmp')
+-        temporary.write_text(json.dumps(job,ensure_ascii=False,indent=2),encoding='utf8');temporary.replace(path)
++        temporary.write_text(json.dumps(job,ensure_ascii=False,indent=2),encoding='utf8')
++        # A Windows reader can briefly block replacement of the journal.
++        # Retry only the commit of these bytes. The Editor operation runs once.
++        for attempt in range(6):
++            try:
++                temporary.replace(path)
++                return
++            except OSError as error:
++                if getattr(error, 'winerror', None) not in (5, 32, 33) or attempt == 5:
++                    raise
++                time.sleep(0.02 * 2**attempt)
+ 
+     def submit(self,request):
+         operation=request.get('operation');arguments=request.get('arguments',{})
+diff --git a/app/native_xml_oracle.py b/app/native_xml_oracle.py
+--- a/app/native_xml_oracle.py
++++ b/app/native_xml_oracle.py
+@@ -96,10 +96,13 @@
+             if getattr(args,'check_abort',None):args.check_abort()
+             if getattr(args,'progress',None):args.progress(name,str(job/directory))
+             current_step=name;stage=directory;result['stepEvidence'][name]=directory
++            started=time.perf_counter()
+             try:value=native_step(job,directory,args.pid,document,editor=manifest['editor'],**options)
+             except NativeStepError as error:
+                 if error.native_result:result['steps'][name]=error.native_result
+                 raise
++            finally:
++                result.setdefault('stageSeconds',{})[name]=time.perf_counter()-started
+             result['steps'][name]=value;save(job/'conversion.json',result);return value
+         save(job/'conversion.json',result)
+         try:
+@@ -113,10 +116,23 @@
+                 previous_path=previous/('NativePrevious-'+manifest['jobId'].replace('-','')[:12]+Path(args.current_document).suffix)
+                 step('savePrevious','00-save-document',args.current_document,map_path=previous_path)
+                 args.current_document=previous_path.name
+-            loaded=step('load','01-load',args.current_document,map_path=path)
+-            if not loaded['mapLoaded']:raise RuntimeError('Original document loader did not confirm the new archive')
++            # Only compile_current can supply the verified private document digest.
++            # General XML conversions still require the original native load.
++            owned=getattr(args,'owned_document_sha',None)
++            reusable=(owned and os.environ.get('SC2_ACCEL_REUSE_COMPILE','1')!='0'
++                and inspected.get('documentDirty') is False
++                and Path(args.template).name==args.current_document
++                and files.sha(args.template)==owned)
++            if reusable:
++                path=Path(args.template)
++                result['reusedVerifiedDocument']=True
++                manifest.update(compileDocument=str(path),compileDocumentSha256=owned)
++                save(job/'manifest.json',manifest)
++            else:
++                loaded=step('load','01-load',args.current_document,map_path=path)
++                if not loaded['mapLoaded']:raise RuntimeError('Original document loader did not confirm the new archive')
++                inspected=step('inspectLoaded','01-inspect',path.name)
+             result['currentDocumentPath']=str(path)
+-            inspected=step('inspectLoaded','01-inspect',path.name)
+             if inspected.get('documentDirty'):
+                 original_path=path;normalized=job/'native-saved';normalized.mkdir()
+                 path=normalized/('NativeSaved-'+manifest['jobId'].replace('-','')[:12]+path.suffix)
+@@ -146,6 +162,8 @@
+                     result['failureKind']='NATIVE_COMPILE_ERRORS' if compiled.get('compilerErrors',-1)>0 else 'NATIVE_COMPILE_UNCONFIRMED'
+                     raise RuntimeError('Fresh native compilation not proven')
+                 result['nativeCompilePassed']=True
++            if reusable and files.sha(args.template)!=owned:
++                raise RuntimeError('Private source changed during compilation')
+             if Path(args.triggers).read_bytes()!=expected_xml(job):raise RuntimeError('Original XML source changed during conversion')
+             result['status']='NATIVE_XML_TO_GALAXY_BACKGROUND_PASSED'
+             result['allNativeStepsHadZeroEditorForegroundEvents']=all(v['editorForegroundEvents']==0 for v in result['steps'].values())

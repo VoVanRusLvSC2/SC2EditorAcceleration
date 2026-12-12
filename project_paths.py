@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+GAME = Path(os.getenv("SC2_INSTALL", r"C:\Program Files (x86)\StarCraft II"))
 
 
 def dependency_path(name, default):

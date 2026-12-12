@@ -1,6 +1,7 @@
 """Private SC2EditorToolkit API instance. No requests to an existing worker."""
 import argparse
 import contextlib
+from functools import lru_cache
 from collections import OrderedDict
 import json
 import hashlib
@@ -21,7 +22,24 @@ DEFAULT = ROOT / ".work/SC2EditorToolkit"
 TOOL = dependency_path("SC2_NATIVE_TOOLKIT", DEFAULT) / "SC2NativeAPI.exe"
 
 
-SDK = Path(__file__).resolve().parent/".work/sdk"
+SDK = ROOT / ".work/sdk-launch-v7"
+if not (SDK/"bin-release/HiddenEditorHost.exe").is_file() or not (SDK/"app/hidden_api.py").is_file():
+    SDK = ROOT / ".work/sdk-v5"
+if not (SDK/"bin-release/HiddenEditorHost.exe").is_file() or not (SDK/"app/hidden_api.py").is_file():
+    SDK = ROOT / ".work/sdk"
+
+@lru_cache(maxsize=16)
+def compile_locale(path, source_digest):
+    """Match the saved index's Russian locale, including maps with no enUS category labels."""
+    from archive import read_entry
+    try:
+        table=read_entry(path,"ruRU.SC2Data/LocalizedData/TriggerStrings.txt")
+        if table.decode("utf-8-sig").strip():
+            return "ruRU"
+    except (OSError,ValueError):
+        pass
+    return "enUS"
+
 
 def local_sdk():
     return not os.getenv("SC2_NATIVE_TOOLKIT") and (SDK/"bin-release/HiddenEditorHost.exe").is_file() and (SDK/"app/hidden_api.py").is_file()
@@ -64,6 +82,22 @@ def worker():
             yield connection
 
 
+def failure_response(error,route,args):
+    raw=error.read()
+    # Toolkit sends a completed negative compilation as HTTP 422. Preserve
+    # only a matching failed job, never a transport or validation failure.
+    if error.code==422 and route=="/jobs/wait" and args and args.get("job_id"):
+        try:
+            job=json.loads(raw)
+        except (ValueError,UnicodeError):
+            job=None
+        if (isinstance(job,dict) and job.get("jobId")==args["job_id"]
+                and job.get("operation")=="compile_current" and job.get("status")=="FAILED"
+                and isinstance(job.get("result"),dict) and job["result"].get("status")=="FAILED"):
+            return job
+    raise RuntimeError(raw.decode("utf8","replace")[:2000]) from error
+
+
 @contextlib.contextmanager
 def serve(args,session,env):
     proc = subprocess.Popen([*args, "serve", "--port", "0", "--work", session, "--editor", GAME],env=env,
@@ -77,7 +111,7 @@ def serve(args,session,env):
             with urllib.request.urlopen(request, timeout=timeout) as response:
                 result = json.load(response)
         except urllib.error.HTTPError as error:
-            raise RuntimeError(error.read().decode("utf8", "replace")[:2000]) from error
+            return failure_response(error,route,args)
         if result.get("ok") is False or result.get("error"):
             raise RuntimeError(str(result)[:2000])
         return result
@@ -221,6 +255,11 @@ class WarmEditor:
                 job = status.get("job",status)
                 if job["status"] == "SUCCEEDED":
                     return job["result"]
+                if name=="compile_current" and job["status"]=="FAILED":
+                    # Preserve compiler error counts and stages without treating the job as passed.
+                    error_result=job.get("result")
+                    if isinstance(error_result,dict) and error_result.get("status")=="FAILED":
+                        return error_result
                 if job["status"] not in ("QUEUED","RUNNING"):
                     raise RuntimeError(f'{name}: {job["status"]} · {str(job.get("error",""))[:300]}')
 
@@ -255,7 +294,8 @@ class WarmEditor:
 
     def execute(self, path, backend, operation, row=None, module=None, scene=None, camera=None, time_ms=0):
         with self.lock:
-            initial = module if operation=="module" else {"prewarm":"Data"}.get(operation)
+            began=time.perf_counter()
+            initial = module if operation=="module" else {"prewarm":"Data","data":"Data","triggers":"Triggers"}.get(operation)
             if initial == "Overview Manager" or (initial == "Cutscenes" and backend == "vulkan"):
                 initial = "Triggers"
             self.prepare(path,backend,initial)
@@ -310,12 +350,13 @@ class WarmEditor:
                 return target
             if operation == "data":
                 anchor = tuple(row[:2])
-                if anchor in self.data_snapshots and self.current_copy_matches():
+                confirmed = local_sdk() and self.current_copy_matches()
+                if anchor in self.data_snapshots and confirmed:
                     self.data_snapshots.move_to_end(anchor)
                     return {**self.data_snapshots[anchor], "acceleratorCacheHit":True}
                 self.clear_scene()
                 request = {"catalog": row[0], "object_id": row[1], "field_limit": 100}
-                if not local_sdk() or not self.current_copy_matches():
+                if not confirmed:
                     request["map"] = str(path)
                 result = self.job("read_data", request, 90)
                 if "map" not in request:
@@ -333,8 +374,33 @@ class WarmEditor:
                             self.data_snapshots.popitem(last=False)
                 return {**result,"acceleratorCacheHit":False}
             if operation == "triggers":
-                self.clear_scene()
-                return self.job("compile_current", {}, 90)
+                self.invalidate()
+                if not self.current_copy_matches():
+                    # A previous conversion may have changed the worker's active document.
+                    self.close()
+                    self.prepare(path,backend,"Triggers")
+                    if not self.current_copy_matches():
+                        raise RuntimeError("Невозможно подтвердить копию карты для компиляции.")
+                submitted=time.perf_counter()
+                locale=compile_locale(*self.key[:2])
+                result=self.job("compile_current", {"locale":locale}, 180)
+                with self.key[0].open("rb") as stream:
+                    original=hashlib.file_digest(stream,"sha256").digest()
+                if original!=self.key[1]:
+                    self.invalidate()
+                    raise RuntimeError("Карта изменилась во время компиляции. Результат устарел.")
+                result={**result, "prepareEditorSeconds":submitted-began,
+                        "compileJobSeconds":time.perf_counter()-submitted}
+                # Keep compiler status independent of generation and Messages.
+                steps = result.get("steps")
+                compiled = steps.get("compile") if isinstance(steps,dict) else None
+                result["verifiedCompilation"] = bool(
+                    result.get("status")=="NATIVE_XML_TO_GALAXY_BACKGROUND_PASSED"
+                    and result.get("nativeGenerationVerified") is True
+                    and result.get("nativeCompilePassed") is True and result.get("compilerErrors")==0
+                    and isinstance(compiled,dict) and compiled.get("nativeCompilePassed") is True
+                    and compiled.get("compilerErrors")==0)
+                return result
             raise ValueError(operation)
 
 

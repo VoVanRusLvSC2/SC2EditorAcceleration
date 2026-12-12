@@ -15,6 +15,7 @@ from pathlib import Path
 from tkinter import ttk
 
 import native
+from workload import budget, editor_activity
 from cutscene_layout import CutsceneLayout
 from catalog_launch import record
 import picker_windows as ui
@@ -42,7 +43,10 @@ class Picker:
         private=False,
         session=None,
         instance=None,
+        warm=None,
+        priority=None,
     ):
+        self.priority=priority if not private else None
         self.root, self.pid, self.document = root, pid, document
         self.filename = caption_name
         self.layout = None if private else CutsceneLayout(pid)
@@ -58,6 +62,7 @@ class Picker:
         self.version = self.generation = 0
         self.map_library = None
         self.map_key = None
+        self.prepared_for = None
         self.search_job = None
         self.module_ready = threading.Event()
         self.indexer = ThreadPoolExecutor(1)
@@ -72,15 +77,24 @@ class Picker:
         self.asset_query = ""
         self.asset_query_since = 0.0
         self.index_stop = threading.Event()
+        self.warm = None
+        if warm and not private:
+            from warm_windows import WarmWindows
+            self.warm=WarmWindows(pid,document,warm,os.getenv("SC2_ACCEL_WARM_MODULES"),
+                                  log=self.priority.log if self.priority else record)
+        self.plan = os.getenv("SC2_ACCEL_INDEX","early" if self.warm else "auto")
+        self.deferred_until = 0.0
+        self.module_paths = {}
         self.finder = ThreadPoolExecutor(1)
         self.scenes = ThreadPoolExecutor(1, initializer=init_accessibility)
         self.desk = thread_desk(kernel.GetCurrentThreadId())
         self.status = "Индекс строится…"
         root.withdraw()
         root.overrideredirect(True)
-        ttk.Button(root, text="Поиск…", command=self.open).pack(
-            fill="both", expand=True
-        )
+        self.button=ttk.Button(root, text="Поиск…", command=self.open)
+        self.button.pack(fill="both",expand=True)
+        if self.warm:
+            self.button.configure(text="Стоп",command=self.stop_warm)
         root.update_idletasks()
         self.tool = ui.ancestor(root.winfo_id(), 2)
         ui.set_long(self.tool, -20, ui.get_long(self.tool, -20) | 0x08000000 | 0x80)
@@ -165,7 +179,11 @@ class Picker:
         for hwnd, title in windows:
             if not self.private and not active_frame(hwnd):
                 continue
-            if not self.valid_doc(hwnd):
+            document_matches = self.valid_doc(hwnd)
+            if (self.priority and not self.warm and title.endswith(" - StarCraft II Editor")
+                    and (title.count(" - ")==1 or document_matches)):
+                self.priority.observe(title)
+            if not document_matches:
                 continue
             field = (
                 ui.field_context(self.pid, hwnd) if not ui.map_caption(title) else None
@@ -177,6 +195,33 @@ class Picker:
             if ui.map_caption(title):
                 return hwnd, None
         return None
+
+    def stop_warm(self,reason="cancelled"):
+        if self.warm:
+            self.warm.stop(reason)
+            self.warm=None
+            self.button.configure(text="Поиск…",command=self.open)
+
+    def advance_warm(self,interacting):
+        route=self.warm
+        if not route:
+            return
+        if (self.window or interacting or (route.completed and ui.pid_of(ui.foreground())!=self.pid)):
+            self.stop_warm("interrupted")
+            return
+        def guard(frame):
+            return (ui.foreground()==frame and self.valid_doc(frame)
+                    and not editor_activity(self.pid))
+        try:
+            route.tick(self.desk,guard)
+        except (OSError,ValueError):
+            self.stop_warm("unavailable")
+            return
+        if route.reason:
+            self.stop_warm(route.reason)
+        elif route.completed:
+            index=len(route.completed)
+            self.button.configure(text=f"Стоп {index}/{index+len(route.todo)}")
 
     def poll(self):
         if self.diagnostic:
@@ -190,9 +235,14 @@ class Picker:
         if kernel.WaitForSingleObject(self.process, 0) != 258:
             self.close()
             return
-        # Only the pending-query path needs prompt completion dispatch.
+        # Poll more closely only during a pending query or active preparation.
         active = self.window and self.search_job and not self.search_job.done()
-        self.timer = self.root.after(25 if active else 150, self.poll)
+        self.timer = self.root.after(25 if active else 75 if self.warm else 150, self.poll)
+        interacting = not self.private and editor_activity(self.pid)
+        if interacting:
+            budget.interact()
+        if self.warm:
+            self.advance_warm(interacting)
         if not self.window:
             try:
                 self.refresh_anchor()
@@ -226,7 +276,10 @@ class Picker:
                         self.table.delete(*self.table.get_children())
                         self.feedback.set("Источник временно недоступен")
             elif kind == "sources":
-                self.watched = payload
+                # Both the model catalog and the saved document may resolve
+                # dependencies. Keep the oldest stamp until the next generation.
+                for path, stamp in payload.items():
+                    self.watched.setdefault(path,stamp)
             elif kind == "block":
                 self.blocks.append(payload)
                 dirty = True
@@ -246,6 +299,8 @@ class Picker:
             ):
                 self.scene_rows, self.targets = payload
                 dirty = True
+            elif kind == "module_paths" and self.window and version == self.generation:
+                self.module_paths=payload
             elif kind == "search_error" and self.window and version == self.generation:
                 self.feedback.set(payload)
             elif kind == "results" and self.window and version == self.generation:
@@ -275,7 +330,7 @@ class Picker:
                     if selected is not None and selected in payload:
                         self.table.selection_set(str(payload.index(selected)))
                 summary = (
-                    self.status if self.scope.get() == "Модели" else self.scope.get()
+                    self.status if self.scope.get() == "Модели" else self.scope.get()+" · по сохранению"
                 )
                 self.feedback.set(f"{summary} Показано: {len(payload)}")
                 if self.diagnostic and payload and self.last_input is not None:
@@ -310,12 +365,30 @@ class Picker:
         context = self.locate()
         if context:
             hwnd, field = context
+            expected=self.priority.expected if self.priority else None
+            if expected and not self.warm and not field:
+                from modules import responsive_document
+                title=ui.caption(hwnd)
+                if title.startswith(expected+" - [") and responsive_document(hwnd,title):
+                    self.priority.observe(title,ready=True)
             if not self.module_ready.is_set():
                 record("anchor-ready", pid=self.pid)
                 self.module_ready.set()
-            if self.signature is None:
-                self.index()
+                self.deferred_until=time.monotonic()+1
+            if self.signature is None and self.plan!="off":
+                if self.plan=="idle" and time.monotonic()<self.deferred_until:
+                    if not self.private and editor_activity(self.pid):
+                        self.deferred_until=time.monotonic()+1
+                else:
+                    self.index()
             self.context = context
+            if (self.signature and self.plan!="off" and not field
+                    and ui.caption(hwnd).split(" - [",1)[0] in ("UI","Data","Triggers")
+                    and self.prepared_for!=self.version):
+                self.prepared_for=self.version
+                # One queue owns creation and reuse. Interactive searches can
+                # consume the same completed index instead of starting another.
+                self.finder.submit(self.prepare_saved,(self.signature,self.version))
             x, y, width, height = ui.bounds(field[1] if field else hwnd)
             if field:
                 button_box = (x, y, width, height)
@@ -336,6 +409,25 @@ class Picker:
             if self.anchor is not None:
                 self.root.withdraw()
             self.anchor = None
+
+    def prepare_saved(self,key):
+        if self.map_library is not None and self.map_key==key:
+            return self.map_library
+        from core import Library
+        def cancelled():
+            return self.closed or key[1]!=self.version
+        budget.checkpoint(cancelled)
+        watched={}
+        def watch(path):
+            if path!=self.document and path not in watched:
+                watched[path]=source_stamp(path)
+        loaded=Library(self.document,cancelled=cancelled,watch=watch)
+        if cancelled():
+            raise InterruptedError("Document changed")
+        self.events.put(("sources",key[1],watched))
+        self.map_library=loaded
+        self.map_key=key
+        return loaded
 
     def check_sources(self):
         # A component directory can require walking thousands of files.
@@ -364,6 +456,9 @@ class Picker:
         return str(self.document), stamp, self.installed.get()
 
     def index(self):
+        if self.plan=="off":
+            self.status="Индекс отключён для замеров"
+            return
         signature = self.source_signature()
         installed = signature[2]
         if self.signature == signature and current_sources(self.watched):
@@ -377,6 +472,7 @@ class Picker:
         self.version += 1
         version = self.version
         self.blocks = []
+        self.module_paths = {}
         self.status = "Индекс строится…"
         if self.window:
             self.search()
@@ -449,7 +545,7 @@ class Picker:
         win.protocol("WM_DELETE_WINDOW", self.dismiss)
         win.bind("<Escape>", lambda _: self.dismiss())
         module = ui.caption(hwnd).partition(" - [")[0]
-        scope = {"Data": "Data", "Triggers": "Триггеры"}.get(module, "Модели")
+        scope = {"Data": "Data", "Triggers": "Триггеры", "UI":"UI"}.get(module, "Модели")
         self.scope = tk.StringVar(
             value="Модели" if field or ui.archive_context(self.pid, hwnd) else scope
         )
@@ -458,7 +554,7 @@ class Picker:
                 win,
                 textvariable=self.scope,
                 state="readonly",
-                values=("Модели", "Все", "Data", "Триггеры"),
+                values=("Модели", "Все", "Data", "UI", "Триггеры"),
             )
             modes.pack(anchor="w", padx=8, pady=(8, 0))
             modes.bind("<<ComboboxSelected>>", lambda _: self.change_scope())
@@ -502,6 +598,8 @@ class Picker:
             else "Выделить объект / скопировать значение",
             command=self.apply,
         ).pack(side="left")
+        if module in ("UI","Triggers") and not field:
+            ttk.Button(buttons,text="Перейти по пути",command=self.navigate).pack(side="left",padx=4)
         if ui.caption(hwnd).startswith("Cutscenes - ["):
             ttk.Button(
                 buttons, text="Найти в дереве моделей", command=self.filter_cutscene
@@ -567,6 +665,7 @@ class Picker:
         generation = self.generation
         if not preserve:
             self.last_input = time.perf_counter()
+            budget.interact(.055)
             self.results = []
             self.table.delete(*self.table.get_children())
         terms = self.query.get().casefold().replace("\\", "/").split()
@@ -585,25 +684,26 @@ class Picker:
         key = (self.signature, self.version)
 
         def find():
+            if getattr(self,"plan","auto")=="off":
+                self.events.put(("search_error",generation,"Индекс отключён для замеров"))
+                return
             if scope != "Модели":
                 try:
-                    if self.map_library is None or self.map_key != key:
-                        from core import Library
-
-                        loaded = Library(self.document)
-                        if generation != self.generation:
-                            return
-                        self.map_library = loaded
-                        self.map_key = key
+                    library=self.prepare_saved(key)
                     if generation != self.generation:
                         return
-                    library = self.map_library
                     hits = []
+                    paths = {}
                     for i in library.search(query, scope):
                         domain, ident, title, _, source, asset, _, component = (
                             library.rows[i]
                         )
-                        hits.append((domain, ident, asset or component, source, title))
+                        path = library.paths.get(i)
+                        hit = (domain,ident," > ".join(path) if path else asset or component,source,title)
+                        hits.append(hit)
+                        if path:
+                            paths[hit]=path if hit not in paths else None
+                    self.events.put(("module_paths",generation,paths))
                     self.events.put(("results", generation, hits))
                 except Exception as exc:
                     self.events.put(("search_error", generation, str(exc)))
@@ -643,6 +743,51 @@ class Picker:
         # waiting up to 150 ms for an already completed short search.
         self.root.after_cancel(self.timer)
         self.timer = self.root.after(15, self.poll)
+
+    def navigate(self):
+        if self.busy or not self.window:
+            return
+        sel=self.table.selection()
+        row=self.results[int(sel[0])] if sel and self.results else None
+        parts=self.module_paths.get(row) if row else None
+        if row and not parts:
+            self.feedback.set("Для этой записи нет однозначного пути.")
+            return
+        if not parts:
+            parts=tuple(v.strip() for v in self.query.get().split(">"))
+        if not parts or not all(parts):
+            self.feedback.set("Выберите строку или введите полный путь через >")
+            return
+        frame=self.context[0]
+        if not self.valid_doc(frame):
+            self.feedback.set("Документ изменился.")
+            return
+        document,signature=self.document,self.signature
+        watched,installed=self.watched.copy(),self.installed.get()
+        token,version,generation=self.open_id,self.version,self.generation
+        filename=self.filename
+        def cancelled():
+            return (self.closed or not self.window or token!=self.open_id or
+                    generation!=self.generation or version!=self.version)
+        def select():
+            try:
+                try:
+                    valid=(signature is not None and
+                           (str(document),source_stamp(document),installed)==signature and
+                           current_sources({p:v for p,v in watched.items() if p!=document}))
+                except OSError:
+                    valid=False
+                if not valid:
+                    self.events.put(("outdated",version,None))
+                    raise ValueError("Файл изменился. Повторите выбор после обновления.")
+                if cancelled():
+                    raise InterruptedError("Выбор изменился.")
+                ui.navigate_module(self.pid,frame,filename,parts,cancelled)
+                self.events.put(("applied",token,None))
+            except Exception as exc:
+                self.events.put(("applied",token,str(exc)[:180]))
+        self.busy=True
+        self.scenes.submit(select)
 
     def apply(self):
         if self.busy:
@@ -863,6 +1008,8 @@ def run_picker(
     session=None,
     instance=None,
     early_index=False,
+    warm=None,
+    priority=None,
 ):
     kernel.OpenProcess.argtypes = [w.DWORD, w.BOOL, w.DWORD]
     kernel.OpenProcess.restype = w.HANDLE
@@ -898,11 +1045,14 @@ def run_picker(
             private,
             session,
             instance,
+            warm,
+            priority,
         )
         picker.process = handle
         try:
-            if early_index:
-                picker.index()
+            if early_index and picker.plan not in ("ready","idle","off"):
+                if picker.plan!="auto" or os.getenv("SC2_ACCEL_START_MODULE")!="Terrain":
+                    picker.index()
             root.mainloop()
         finally:
             picker.close()
