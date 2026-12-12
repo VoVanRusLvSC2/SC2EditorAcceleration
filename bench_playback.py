@@ -17,6 +17,8 @@ from bench_load import process_load
 
 
 def summarize(ticks, frequency):
+    if frequency <= 0:
+        raise ValueError("Invalid QPC frequency")
     intervals = [(b - a) * 1000 / frequency for a, b in zip(ticks, ticks[1:])]
     if not intervals or min(intervals) <= 0:
         raise ValueError("Missing or non-monotonic viewport frames")
@@ -24,6 +26,13 @@ def summarize(ticks, frequency):
     tail = ordered[-math.ceil(len(ordered) / 100) :]
     return {
         "frames": len(ticks),
+        "intervals": len(intervals),
+        "durationSeconds": (ticks[-1]-ticks[0])/frequency,
+        "meanFrameMs": sum(intervals)/len(intervals),
+        "p50FrameMs": ordered[math.ceil(.50*len(ordered))-1],
+        "p95FrameMs": ordered[math.ceil(.95*len(ordered))-1],
+        "fractionsOverMs": {str(limit):sum(i>limit for i in intervals)/len(intervals)
+                            for limit in (33.3,50,100)},
         "averageFps": 1000 * len(intervals) / sum(intervals),
         "p99FrameMs": ordered[math.ceil(0.99 * len(ordered)) - 1],
         "slowestOnePercentMeanMs": sum(tail) / len(tail),
@@ -66,7 +75,36 @@ def qpc(function):
     return value.value
 
 
-def run(document, backend, destination):
+def scene_progress(initial, samples):
+    # Scene time can loop many times in 30 s. The exact length of an
+    # Editor playback range is not implied by the duration of a scene file.
+    deltas = [v-u for u,v in zip([initial]+samples,samples)]
+    forward = [d for d in deltas if d >= 0]
+    return {"wraps":len(deltas)-len(forward), "positiveSeconds":sum(forward),
+            "meanStepWithoutWrap":sum(forward)/len(forward) if forward else None,
+            "stationarySamples":forward.count(0)}
+
+
+def worker_identity(editor, backend):
+    from counters import snapshot
+    state = json.loads((editor.session/"worker.json").read_text("utf-8-sig"))
+    receipt = editor.receipt
+    info = snapshot(receipt["pid"])
+    isolation = receipt.get("desktopObservation", {})
+    if (not info or info["created"] != state.get("createTimeFiletime")
+            or state.get("pid") != receipt["pid"]
+            or state.get("instanceId") != receipt["instanceId"]
+            or state.get("renderBackend") != backend
+            or receipt.get("renderBackend") != backend
+            or isolation.get("visibleWindowsOnUserDesktopPeak") != 0
+            or isolation.get("editorForegroundSamples") != 0
+            or not editor.current_copy_matches()):
+        raise RuntimeError("Private worker or document not confirmed")
+    return dict(pid=receipt["pid"],instance=receipt["instanceId"],actualBackend=backend,
+                created=info["created"],isolation=isolation)
+
+
+def run(document, backend, destination, scene=None, *, seek=False):
     destination.mkdir(parents=True, exist_ok=False)
     frequency = qpc(ctypes.windll.kernel32.QueryPerformanceFrequency)
     counter = ctypes.windll.kernel32.QueryPerformanceCounter
@@ -81,11 +119,12 @@ def run(document, backend, destination):
     os.environ["SC2_ACCEL_FRAME_TIMING"] = "1"
     try:
         editor.prepare(document, backend, "Triggers")
+        report.update(worker_identity(editor,backend))
         editor.execute(
             document,
             backend,
             "scene",
-            scene=GAME / "GameCinematicFinalBoss.SC2Cutscene",
+            scene=scene or GAME / "GameCinematicFinalBoss.SC2Cutscene",
         )
         for number in (1, 2):
             editor.scene_frames.clear()
@@ -98,13 +137,14 @@ def run(document, backend, destination):
                 (hwnd,) = [
                     h
                     for h, t in modules.frames(desk, editor.receipt["pid"])
-                    if t.startswith("Cutscenes - [")
+                    if t.startswith("Cutscenes - [") and modules.map_caption(t)=="seed.sc2map"
                 ]
                 (viewport,) = [
                     h
                     for h in ui.children(hwnd)
                     if ui.cls(h) == "GfxViewClass" and ui.control_id(h) == 22
                 ]
+                view_size = ui.bounds(viewport)[2:]
                 command = play_command(hwnd)
                 initial = scene_time(hwnd)
                 if not modules.post(hwnd, 0x111, command, 0):
@@ -139,14 +179,41 @@ def run(document, backend, destination):
                     raise RuntimeError("Incomplete 30 second frame stream")
                 stats.update(
                     passNumber=number,
-                    sceneTimes=samples,
+                    sceneTimes=samples, initialSceneTime=initial,
+                    sceneProgress=scene_progress(initial,samples),
+                    startTick=start, endTick=end, viewport=viewport, root=hwnd, frequency=frequency,
+                    firstTick=ticks[0],lastTick=ticks[-1],
                     viewportSize=ui.bounds(viewport)[2:],
                     pngBytes=reference.stat().st_size,
                     referenceFrame=reference.name,
                 )
+                if stats["viewportSize"] != view_size or ui.pid_of(viewport)!=editor.receipt["pid"] or ui.ancestor(viewport,2)!=hwnd:
+                    raise RuntimeError("Viewport changed during playback")
                 stats["otherProcessesBefore"] = competing
                 stats["otherProcessesAfter"] = process_load(editor.receipt["pid"])
                 report["passes"].append(stats)
+                (destination/"result.json").write_text(json.dumps(report,indent=2),"utf8")
+        if not seek:
+            return
+        # Independent positioning and readback checks, outside both FPS intervals.
+        import hashlib
+        from PIL import Image,ImageChops,ImageStat
+        checks=[]
+        for i,stamp in enumerate((500,1000,500,500)):
+            begin=time.perf_counter()
+            image=editor.execute(document,backend,"frame",camera="Game Camera",time_ms=stamp)
+            latency=time.perf_counter()-begin
+            target=destination/f"seek-{i}.png"
+            shutil.copyfile(image,target)
+            checks.append({"ms":stamp,"seconds":latency,"sha":hashlib.sha256(target.read_bytes()).hexdigest()})
+        with Image.open(destination/"seek-0.png") as a, Image.open(destination/"seek-1.png") as b:
+            delta=ImageChops.difference(a.convert("RGB"),b.convert("RGB"))
+            report["seekDifference"]=ImageStat.Stat(delta).mean
+            if not delta.getbbox():
+                raise RuntimeError("Scene images did not change")
+        report["seek"]=checks
+        if checks[0]["sha"]!=checks[2]["sha"] or checks[2]["sha"]!=checks[3]["sha"]:
+            raise RuntimeError("Unexpected cached frame content")
     except Exception as exc:
         report["error"] = str(exc)
         raise
@@ -163,6 +230,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("map", type=Path)
     parser.add_argument("out", type=Path)
+    parser.add_argument("--scene",type=Path)
     parser.add_argument("--backend", choices=("legacy", "vulkan"), default="vulkan")
+    parser.add_argument("--seek", action="store_true", help="Also test independent 500/1000 ms seeks after playback")
     args = parser.parse_args()
-    run(args.map.resolve(strict=True), args.backend, args.out)
+    run(args.map.resolve(strict=True), args.backend, args.out, args.scene, seek=args.seek)

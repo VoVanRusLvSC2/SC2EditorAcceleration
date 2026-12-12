@@ -9,7 +9,7 @@ import shutil
 from pathlib import Path
 import time
 
-from bench_playback import qpc, summarize
+from bench_playback import qpc, summarize, worker_identity
 import modules as m
 import picker_windows as ui
 from toolkit import WarmEditor
@@ -97,11 +97,12 @@ def run(document, backend, directory):
     freq = qpc(c.windll.kernel32.QueryPerformanceFrequency)
     try:
         editor.prepare(document, backend, "Terrain")
+        report.update(worker_identity(editor,backend))
         with m.private_desktop(editor.receipt) as desk:
             (hwnd,) = [
                 h
                 for h, t in m.frames(desk, editor.receipt["pid"])
-                if t.startswith("Terrain - [") and m.map_caption(t)
+                if t.startswith("Terrain - [") and m.map_caption(t)=="seed.sc2map"
             ]
             editor.execute(document, backend, "terrain")
             enable_scrollbars(hwnd)
@@ -112,6 +113,7 @@ def run(document, backend, directory):
                 and ui.visible(h)
                 and ui.bounds(h)[2] > 200
             ]
+            view_size = ui.bounds(viewport)[2:]
             deadline = time.monotonic() + 10
             while time.monotonic() < deadline:
                 horizontal = []
@@ -184,8 +186,12 @@ def run(document, backend, directory):
                     passNumber=number,
                     elapsedSeconds=(end - start) / freq,
                     positions=seen,
+                    startTick=start,endTick=end,viewport=viewport,root=hwnd,frequency=freq,
+                    firstTick=ticks[0],lastTick=ticks[-1],
                     viewportSize=ui.bounds(viewport)[2:],
                 )
+                if stats["viewportSize"] != view_size or ui.pid_of(viewport)!=editor.receipt["pid"] or ui.ancestor(viewport,2)!=hwnd:
+                    raise RuntimeError("Viewport changed during motion")
                 stats["otherProcessesBefore"] = competing
                 stats["otherProcessesAfter"] = process_load(editor.receipt["pid"])
                 report["passes"].append(stats)

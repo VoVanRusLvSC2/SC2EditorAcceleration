@@ -43,7 +43,7 @@ def control_counts(root):
     return sorted(counts)
 
 
-def run(path, module, label, trace=False, *, baseline=False, add_model=False, profile_controls=False, reserve_list=False, picker_add=False, baseline_data=False, switch_catalog=False):
+def run(path, module, label, trace=False, *, baseline=False, add_model=False, profile_controls=False, reserve_list=False, picker_add=False, baseline_data=False, switch_catalog=False, backend="vulkan"):
     if not re.fullmatch(r"[a-zA-Z0-9_-]+", label):
         raise ValueError("Use a single report label containing letters, digits, hyphens or underscores.")
     out = ROOT/".work/cold-profiles"/label
@@ -51,8 +51,11 @@ def run(path, module, label, trace=False, *, baseline=False, add_model=False, pr
     editor = WarmEditor()
     timing = patch.dict(os.environ, SC2_ACCEL_FRAME_TIMING="1")
     timing.start()
-    report = {"map":path.name, "module":module}
+    from bench_playback import worker_identity
+    from sc2_fps_ab import digest
+    report = {"map":path.name, "module":module, "backend":backend}
     try:
+        report["source"] = digest(path) if path.is_file() else None
         trigger_names = set()
         if module == "Triggers":
             from core import build, CACHE
@@ -62,7 +65,8 @@ def run(path, module, label, trace=False, *, baseline=False, add_model=False, pr
                     if row[0] == "Trigger":
                         trigger_names.update(v.casefold() for v in (row[1], data["labels"].get(row[4])) if v)
         initial = "Data" if module == "Triggers" else "Triggers"
-        editor.prepare(path, "vulkan", initial)
+        editor.prepare(path, backend, initial)
+        report.update(worker_identity(editor,backend))
         receipt = editor.receipt
         pid = receipt["pid"]
         marks = {}
@@ -110,7 +114,8 @@ def run(path, module, label, trace=False, *, baseline=False, add_model=False, pr
                 report["window"] = modules.modules(editor.session, receipt, module, timeout=240)
             marks["active"] = time.perf_counter()-start
             with modules.private_desktop(receipt) as desk:
-                hwnd = next(h for h,t in original(desk,pid) if t.partition(" - ")[0] == module)
+                hwnd, = [h for h,t in original(desk,pid)
+                         if t.partition(" - ")[0]==module and modules.map_caption(t)=="seed.sc2map"]
                 reply = ctypes.c_size_t()
                 if not send(hwnd, 0, 0, 0, 2, 15000, ctypes.byref(reply)):
                     raise RuntimeError("UI response timeout")
@@ -129,7 +134,7 @@ def run(path, module, label, trace=False, *, baseline=False, add_model=False, pr
                 before_document = json.loads(state_path.read_text("utf-8-sig"))["currentDocument"]
                 mode = patch.object(editor, "current_copy_matches", return_value=False) if baseline_data else nullcontext()
                 with mode:
-                    selected = editor.execute(path, "vulkan", "data", row=("Model", "Marine"))
+                    selected = editor.execute(path, backend, "data", row=("Model", "Marine"))
                 after_document = json.loads(state_path.read_text("utf-8-sig"))["currentDocument"]
                 report["dataDocumentReopened"] = before_document != after_document
                 if not baseline_data and before_document != after_document:
@@ -151,11 +156,21 @@ def run(path, module, label, trace=False, *, baseline=False, add_model=False, pr
         if switch_catalog and module=="Cutscenes":
             from bench_controls import check_catalog_switch
             report["catalogSwitch"]=check_catalog_switch(receipt)
+        import picker_windows as ui
+        viewport = None
+        if module in ("Terrain","Cutscenes"):
+            with modules.private_desktop(receipt):
+                targets = [h for h in ui.children(hwnd)
+                           if ui.cls(h)=="GfxViewClass" and ui.pid_of(h)==pid and ui.ancestor(h,2)==hwnd
+                           and (ui.control_id(h)==22 if module=="Cutscenes" else ui.visible(h) and ui.bounds(h)[2]>200)]
+                if len(targets)==1:
+                    viewport, = targets
+                    report.update(viewport=viewport,viewportSize=ui.bounds(viewport)[2:])
         log = next(editor.session.rglob("*.frames"), None)
         if log:
-            frames = [line.split(",") for line in log.read_text().splitlines()]
-            times = [(int(q)-tick.value)/freq.value for q,_,root in frames
-                     if int(root)==hwnd and int(q)>=tick.value]
+            frames = [line.split(",") for line in log.read_text().split("\n")[:-1]]
+            times = [(int(q)-tick.value)/freq.value for q,win,root in frames
+                     if viewport and int(win)==viewport and int(root)==hwnd and int(q)>=tick.value]
             if times:
                 marks["firstPresent"] = min(times)
         graphics=next(editor.session.rglob("*.graphics.log"),None)
@@ -172,14 +187,19 @@ def run(path, module, label, trace=False, *, baseline=False, add_model=False, pr
         report["otherProcessesAfter"]=process_load(pid)
         before = time.perf_counter()
         if module == "Terrain":
-            png = editor.execute(path, "vulkan", "terrain")
+            png = editor.execute(path, backend, "terrain")
         elif module == "Cutscenes":
-            editor.execute(path, "vulkan", "scene", scene=GAME/"GameCinematicFinalBoss.SC2Cutscene")
-            png = editor.execute(path, "vulkan", "frame", camera="Game Camera", time_ms=0)
+            editor.execute(path, backend, "scene", scene=GAME/"GameCinematicFinalBoss.SC2Cutscene")
+            png = editor.execute(path, backend, "frame", camera="Game Camera", time_ms=0)
         else:
             png = None
         if png:
+            marks["pngReady"]=time.perf_counter()-start
             report.update(firstActionSeconds=time.perf_counter()-before, verifiedPngBytes=png.stat().st_size)
+        if digest(path)!=report["source"] or any(
+                report[key]!=value for key,value in worker_identity(editor,backend).items()
+                if key in ("pid","instance","created","actualBackend")):
+            raise RuntimeError("Editor identity or map changed")
         print(json.dumps(report,ensure_ascii=False),flush=True)
     except Exception as error:
         report["error"] = str(error)
@@ -205,5 +225,6 @@ if __name__ == "__main__":
     parser.add_argument("--baseline-data-reopen",action="store_true")
     parser.add_argument("--switch-catalog",action="store_true",help="Verify table and tree after the measured action")
     parser.add_argument("--picker-add",action="store_true",help="Verify the picker selection for Terran/Unit/Marine")
+    parser.add_argument("--backend", choices=("vulkan","legacy"), default="vulkan")
     args = parser.parse_args()
-    run(args.map.resolve(strict=True),args.module,args.label,args.trace, baseline=args.baseline_layout,add_model=args.add_model or args.picker_add,profile_controls=args.profile_controls,reserve_list=args.reserve_list,picker_add=args.picker_add,baseline_data=args.baseline_data_reopen,switch_catalog=args.switch_catalog)
+    run(args.map.resolve(strict=True),args.module,args.label,args.trace, baseline=args.baseline_layout,add_model=args.add_model or args.picker_add,profile_controls=args.profile_controls,reserve_list=args.reserve_list,picker_add=args.picker_add,baseline_data=args.baseline_data_reopen,switch_catalog=args.switch_catalog,backend=args.backend)

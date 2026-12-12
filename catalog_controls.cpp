@@ -17,6 +17,8 @@ static bool editorHost() {
 extern "C" __declspec(dllexport) LRESULT CALLBACK EditorCatalogMessage(int code,WPARAM wp,LPARAM lp) {
     if (code==HC_ACTION && lp) {
         static const bool enabled=editorHost();
+        static const bool recorded=(catalog::trace(nullptr,enabled?"extension-ready":"host-rejected"),true);
+        (void)recorded;
         if (enabled) catalog::observe(*reinterpret_cast<const CWPSTRUCT*>(lp));
     }
     return CallNextHookEx(nullptr,code,wp,lp);

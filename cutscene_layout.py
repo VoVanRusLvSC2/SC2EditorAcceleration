@@ -13,13 +13,17 @@ class CutsceneLayout:
     def __init__(self, pid):
         self.pid = pid
         self.tree = self.frame = None
-        self.finished = False
+        self.completed = None
         self.started = None
 
     def observe(self, windows):
-        if self.finished or self.tree:
+        if self.tree:
             return
         scenes = [h for h, title in windows if title.startswith("Cutscenes - [")]
+        if not scenes:
+            if self.completed and ui.pid_of(self.completed[1]) != self.pid:
+                self.completed = None
+            return
         if len(scenes) != 1 or ui.pid_of(scenes[0]) != self.pid:
             return
         frame = scenes[0]
@@ -31,9 +35,11 @@ class CutsceneLayout:
         if len(trees) != 1 or ui.pid_of(trees[0]) != self.pid:
             return
         tree = trees[0]
+        if self.completed == (frame,tree):
+            return
         style = ui.get_long(tree, GWL_STYLE)
         if style & TVS_NOHSCROLL:
-            self.finished = True
+            self.completed = (frame,tree)
             return
         if style and ui.set_long(tree, GWL_STYLE, style | TVS_NOHSCROLL):
             self.tree, self.frame = tree, frame
@@ -52,5 +58,6 @@ class CutsceneLayout:
             if style & TVS_NOHSCROLL:
                 ui.set_long(tree, GWL_STYLE, style & ~TVS_NOHSCROLL)
                 ui.position(tree, 0, 0, 0, 0, 0, SWP_REFRESH_FRAME)
-        self.tree = None
-        self.finished = True
+        if tree:
+            self.completed = (self.frame,tree)
+        self.tree = self.frame = None

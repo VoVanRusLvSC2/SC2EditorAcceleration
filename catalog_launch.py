@@ -3,6 +3,8 @@ import ctypes as c
 from ctypes import wintypes as w
 from contextlib import contextmanager
 import hashlib
+import json
+import time
 import os
 from pathlib import Path
 import subprocess
@@ -14,16 +16,34 @@ LIBRARY = Path(__file__).with_name("bin") / "SC2EditorCatalog.dll"
 SUPPORTED = "c31f1ac714f237a0190179f5dbb49298c8e2dbcbda30008297a316b1b18394c4"
 
 
-def compatible(executable):
-    if os.getenv("SC2_ACCEL_CATALOG") == "0" or not LIBRARY.is_file():
-        return False
+def record(event, **fields):
+    destination = os.getenv("SC2_ACCEL_LAUNCH_LOG")
+    if destination:
+        try:
+            with open(destination, "a", encoding="utf8") as log:
+                print(json.dumps(dict(event=event, qpc=time.perf_counter(), **fields)), file=log)
+        except OSError:
+            pass
+
+
+def compatibility(executable):
+    if os.getenv("SC2_ACCEL_CATALOG") == "0":
+        return "disabled"
+    if not LIBRARY.is_file():
+        return "missing-library"
     try:
         if not executable.samefile(GAME / "Support64/SC2Editor_x64.exe"):
-            return False
+            return "wrong-editor"
         with executable.open("rb") as stream:
-            return hashlib.file_digest(stream, "sha256").hexdigest() == SUPPORTED
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        record("editor-identity", sha256=digest)
+        return "compatible" if digest == SUPPORTED else "unsupported-version"
     except OSError:
-        return False
+        return "identity-unavailable"
+
+
+def compatible(executable):
+    return compatibility(executable) == "compatible"
 
 
 @contextmanager
@@ -32,15 +52,18 @@ def start_editor(command):
 
     exe = Path(command[0])
     extension = None
-    if compatible(exe):
+    reason = compatibility(exe)
+    record("compatibility", reason=reason)
+    if reason == "compatible":
         try:
             dll = c.WinDLL(str(LIBRARY))
             callback = dll.EditorCatalogMessage
             extension = dll
-        except (OSError, AttributeError):
-            pass
+        except (OSError, AttributeError) as exc:
+            record("library-error", reason=type(exc).__name__)
     if extension is None:
         process = subprocess.Popen(command, cwd=exe.parent)
+        record("editor-created", pid=process.pid, hook=False)
         yield process.pid
         return
 
@@ -54,13 +77,22 @@ def start_editor(command):
         str(exe), subprocess.list2cmdline(command), None, None, False, 0,
         env, str(exe.parent), win32process.STARTUPINFO()
     )
+    record("editor-created", pid=pid, tid=tid)
     hook = None
     try:
         if tid:
-            hook = user.SetWindowsHookExW(4, callback, extension._handle, tid)
+            try:
+                hook = user.SetWindowsHookExW(4, callback, extension._handle, tid)
+            except OSError as exc:
+                record("hook-error", code=exc.winerror)
+            else:
+                record("hook-registered" if hook else "hook-error", code=0 if hook else c.get_last_error())
+        else:
+            record("missing-editor-thread")
         yield pid
     finally:
         if hook:
             user.UnhookWindowsHookEx(hook)
+        record("observer-ended", pid=pid)
         thread.Close()
         process.Close()

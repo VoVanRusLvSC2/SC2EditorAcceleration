@@ -1,6 +1,8 @@
 """Progressive model index for a document and its installed dependencies."""
 
 import base64
+import ctypes as c
+from ctypes import wintypes as w
 import json
 import re
 import subprocess
@@ -110,22 +112,69 @@ def find_asset_files(request, prefix, query):
     return rows
 
 
-def batches(document, installed=False, *, priority=None):
+def change_time(path):
+    # FileBasicInfo.ChangeTime detects same-size writes followed by restoring
+    # LastWriteTime on NTFS. Open for attributes only and permit save/rename.
+    import win32file
+    import pywintypes
+    basic = (c.c_longlong * 5)()
+    try:
+        handle = win32file.CreateFile(str(path), 0x80, 7, None, 3, 0, None)
+    except pywintypes.error as exc:
+        raise OSError("Could not verify local dependency") from exc
+    try:
+        if c.windll.kernel32.GetFileInformationByHandleEx(w.HANDLE(int(handle)),0,
+                                                          c.byref(basic),c.sizeof(basic)):
+            return basic[3]
+        return fingerprint(path,"ruRU")
+    finally:
+        handle.Close()
+
+
+def source_stamp(path):
+    """Cheap revalidation hint. Persistent cache hits still use a content hash."""
+    try:
+        info = path.stat()
+        if path.is_dir():
+            return fingerprint(path, "ruRU")
+        return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns, change_time(path))
+    except FileNotFoundError:
+        return None
+
+
+def current_sources(watched):
+    return all(source_stamp(path) == old for path,old in watched.items())
+
+
+def batches(document, installed=False, *, priority=None, cancelled=lambda:False,
+            watched=None, before_dependencies=None):
+    def check():
+        if cancelled():
+            raise InterruptedError("Superseded model index")
+
+    def watch(path):
+        if watched is not None and path not in watched:
+            watched[path] = source_stamp(path)
+
+    check()
+    watch(GAME/".build.info")
     document = Path(document).resolve(strict=True)
     mods = deque()
     local = deque([document])
     seen = set()
     while local:
+        check()
         source = local.popleft()
         if source in seen:
             continue
         seen.add(source)
+        watch(source)
         key = fingerprint(source, "ruRU")
         dest = CACHE / "model-rows-v1" / (key + ".z")
         try:
             rows, deps = json.loads(zlib.decompress(dest.read_bytes()))
         except (FileNotFoundError, ValueError, zlib.error):
-            data, _ = build(source, "ruRU", CACHE, key=key, models_only=True)
+            data, _ = build(source, "ruRU", CACHE, key=key, models_only=True, cancelled=cancelled)
             rows = [
                 r
                 for row in data["rows"]
@@ -140,22 +189,20 @@ def batches(document, installed=False, *, priority=None):
                 dest,
                 zlib.compress(json.dumps([rows, deps], ensure_ascii=False).encode(), 1),
             )
+        check()
         yield rows
+        if source == document and before_dependencies:
+            before_dependencies()
+        check()
         for spec in deps:
             mod = relative_mod(spec)
             if mod:
-                found = next(
-                    (
-                        x
-                        for x in (
-                            source.parent / mod,
-                            source.parent / Path(mod).name,
-                            GAME / mod,
-                        )
-                        if x.exists()
-                    ),
-                    None,
-                )
+                found = None
+                for candidate in (source.parent/mod, source.parent/Path(mod).name, GAME/mod):
+                    watch(candidate)
+                    if candidate.exists():
+                        found = candidate
+                        break
                 if found:
                     local.append(found.resolve())
                 if not found or found.resolve().is_relative_to(GAME.resolve()):
@@ -173,6 +220,7 @@ def batches(document, installed=False, *, priority=None):
 
         def prioritized(command, *args):
             nonlocal last_query
+            check()
             if priority is not None:
                 query, publish = priority()
                 if query != last_query:
@@ -184,9 +232,11 @@ def batches(document, installed=False, *, priority=None):
                         checked.add(prefix)
                         found = find_asset_files(reader, prefix, query)
                         if found:
+                            check()
                             publish(found)
             return reader(command, *args)
         while mods or installed:
+            check()
             if not mods:
                 installed = False
                 if request is None:

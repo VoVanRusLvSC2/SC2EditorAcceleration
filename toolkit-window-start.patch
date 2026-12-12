@@ -61,19 +61,47 @@ index fbc91ab..3cb1982 100644
              directory=self.work/'editor-actions'/uuid.uuid4().hex;directory.mkdir(parents=True)
              try:native=self._native(directory,'inspect')
              except oracle.NativeStepError as error:
+diff --git a/src/bridge.cpp b/src/bridge.cpp
+index 692d2a1..9a0ce54 100644
+--- a/src/bridge.cpp
++++ b/src/bridge.cpp
+@@ -411,7 +411,9 @@ static void GuardedProcess(Block* b) {
+     __try{Process(b);}__except(EXCEPTION_EXECUTE_HANDLER){b->exceptionCode=GetExceptionCode();Fail(b,99,L"SEH exception during native bridge request; no automatic retry");}
+     if(capture)EndDiagnosticCapture(b);
+ }
++#include "catalog_controls.h"
+ static void HandleBridgeMessage(const CWPSTRUCT* message) {
++    if(resident.dispatch && message) catalog::observe(*message);
+     if(resident.dispatch){
+         if(message&&message->hwnd&&!GetParent(message->hwnd)&&PrivateDesktop()&&reinterpret_cast<uintptr_t>(GetPropW(message->hwnd,kDispatchProperty))!=kProtocolVersion)
+             SetPropW(message->hwnd,kDispatchProperty,reinterpret_cast<HANDLE>(uintptr_t(kProtocolVersion)));
 diff --git a/src/graphics_bridge.cpp b/src/graphics_bridge.cpp
-index 1d634de..c384e91 100644
+index 1d634de..c7398f6 100644
 --- a/src/graphics_bridge.cpp
 +++ b/src/graphics_bridge.cpp
-@@ -20,6 +20,16 @@ static HANDLE workEvent,readyEvent;
+@@ -2,6 +2,7 @@
+ #include <d3d9.h>
+ #include <filesystem>
+ #include <deque>
++#include <algorithm>
+ #include <mutex>
+ #include <unordered_map>
+ #include <functional>
+@@ -20,16 +21,33 @@ static HANDLE workEvent,readyEvent;
  static DWORD renderTid;
  static HWND renderWindow;
  static std::wstring graphicsLog;
 +static HANDLE graphicsLogFile=INVALID_HANDLE_VALUE;
 +static HANDLE frameTiming=INVALID_HANDLE_VALUE;
++static bool skipOffscreenSleep=false, profileQueue=false;
++static HANDLE phaseFile=INVALID_HANDLE_VALUE;
++static long long frameTick=0;
++static long long NowTicks(){ LARGE_INTEGER t{}; QueryPerformanceCounter(&t); return t.QuadPart; }
 +static void RecordFrame(HWND window){
++    frameTick=0;
 +    if(frameTiming==INVALID_HANDLE_VALUE||!window)return;
 +    LARGE_INTEGER tick;QueryPerformanceCounter(&tick);
++    frameTick=tick.QuadPart;
 +    char line[128];
 +    int length=sprintf_s(line,"%lld,%llu,%llu\n",tick.QuadPart,
 +        reinterpret_cast<unsigned long long>(window),reinterpret_cast<unsigned long long>(GetAncestor(window,GA_ROOT)));
@@ -81,8 +109,10 @@ index 1d634de..c384e91 100644
 +}
  static bool offscreenPresent=false;
  static std::mutex queueLock,objectLock;
- struct Task {std::function<void()> fn;HANDLE done;};
-@@ -28,8 +38,9 @@ struct Object {void** original;void** clone;HWND originalFocus;bool ex;};
+-struct Task {std::function<void()> fn;HANDLE done;};
++struct Task {std::function<void()> fn;HANDLE done; long long begin=0,end=0;};
+ static std::deque<Task*> queue;
+ struct Object {void** original;void** clone;HWND originalFocus;bool ex;};
  static std::unordered_map<void*,Object> objects;
  static void Log(const wchar_t* line,HRESULT status=0){
      wchar_t out[512]{};swprintf_s(out,L"%s status=%08lx thread=%lu\r\n",line,static_cast<ULONG>(status),GetCurrentThreadId());
@@ -94,11 +124,87 @@ index 1d634de..c384e91 100644
  }
  static void Trace(const wchar_t* line){static volatile LONG count=0;if(InterlockedIncrement(&count)<1000)Log(line);}
  static std::atomic<bool> audioRenderFast{false};
-@@ -148,14 +159,26 @@ static void WrapDevice(IDirect3DDevice9* device,HWND focus,bool ex){
+@@ -39,14 +57,31 @@ static bool QueueAudioState(const std::function<void()>& fn){
+     if(!audioRenderFast||GetCurrentThreadId()==renderTid)return false;
+     auto task=new Task{fn,nullptr};{std::lock_guard<std::mutex> guard(queueLock);queue.push_back(task);}SetEvent(workEvent);return true;
+ }
+-static void Invoke(const std::function<void()>& fn){
++// Only active in a separate diagnostic run. Samples are exclusive queue,
++// execution and return intervals of synchronous calls, never added to Present.
++static void InvokeNamed(const char* family,const std::function<void()>& fn){
+     if(GetCurrentThreadId()==renderTid){fn();return;}
+     struct ThreadEvent{HANDLE value=CreateEventW(nullptr,FALSE,FALSE,nullptr);~ThreadEvent(){if(value)CloseHandle(value);}};
+     static thread_local ThreadEvent done;
+     Task task{fn,done.value};
++    const auto submit=profileQueue?NowTicks():0;
+     {std::lock_guard<std::mutex> lock(queueLock);queue.push_back(&task);}SetEvent(workEvent);
+     WaitForSingleObject(task.done,INFINITE);
++    if(profileQueue && task.begin) {
++        struct Bucket { long long queued=0,work=0,back=0,values[256]{}; unsigned count=0; };
++        static thread_local std::unordered_map<const char*,Bucket> calls;
++        auto finish=NowTicks();auto& b=calls[family];
++        b.queued+=task.begin-submit;b.work+=task.end-task.begin;b.back+=finish-task.end;
++        b.values[b.count++]=finish-submit;
++        if(b.count==256) {
++            std::sort(b.values,b.values+256);
++            wchar_t line[416]{};
++            swprintf_s(line,L"invoke256 %hs %lld %lld %lld p95=%lld",family,b.queued,b.work,b.back,b.values[243]);
++            Log(line);b=Bucket{};
++        }
++    }
+ }
++#define Invoke(...) InvokeNamed(__FUNCTION__,__VA_ARGS__)
+ static LRESULT CALLBACK Guard(int n,WPARAM w,LPARAM l){
+     if(n==HCBT_ACTIVATE||n==HCBT_SETFOCUS||n==HCBT_MINMAX)return 1;
+     if(n==HCBT_CREATEWND){auto c=reinterpret_cast<CBT_CREATEWNDW*>(l);c->lpcs->style&=~WS_VISIBLE;c->lpcs->dwExStyle|=WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW;}
+@@ -62,7 +97,11 @@ static DWORD WINAPI RenderThread(void*){
+         MsgWaitForMultipleObjects(1,&workEvent,FALSE,INFINITE,QS_ALLINPUT);
+         MSG m{};while(PeekMessageW(&m,nullptr,0,0,PM_REMOVE)){TranslateMessage(&m);DispatchMessageW(&m);}
+         for(;;){Task* task=nullptr;{std::lock_guard<std::mutex> lock(queueLock);if(!queue.empty()){task=queue.front();queue.pop_front();}}
+-            if(!task)break;task->fn();if(task->done)SetEvent(task->done);else delete task;
++            if(!task)break;
++            if(profileQueue)task->begin=NowTicks();
++            task->fn();
++            if(profileQueue)task->end=NowTicks();
++            if(task->done)SetEvent(task->done);else delete task;
+         }
+     }
+     UnhookWindowsHookEx(guard);return 0;
+@@ -73,11 +112,18 @@ static Object Metadata(void* self){std::lock_guard<std::mutex> lock(objectLock);
+ // Editor's real rendering work without acquiring a visible display swapchain.
+ // Capture still reads the actual D3D9 backbuffer, with normal readback sync.
+ static HRESULT SubmitOffscreenFrame(IDirect3DDevice9* device){
++    auto start=phaseFile!=INVALID_HANDLE_VALUE?NowTicks():0;
+     auto create=Original<HRESULT(STDMETHODCALLTYPE*)(void*,D3DQUERYTYPE,IDirect3DQuery9**)>(device,118);
+     IDirect3DQuery9* query=nullptr;HRESULT h=create(device,D3DQUERYTYPE_EVENT,&query);
+     if(SUCCEEDED(h)&&query){h=query->Issue(D3DISSUE_END);if(SUCCEEDED(h))h=query->GetData(nullptr,0,D3DGETDATA_FLUSH);query->Release();}
+     else if(SUCCEEDED(h))h=E_FAIL;
+-    Sleep(16);return SUCCEEDED(h)?S_OK:h;
++    auto queryDone=start?NowTicks():0;
++    if(!skipOffscreenSleep) Sleep(16);
++    if(start && frameTick) {
++        const long long ticks[]={frameTick,start,queryDone,NowTicks(),static_cast<long long>(GetCurrentThreadId())};
++        DWORD written;WriteFile(phaseFile,ticks,sizeof(ticks),&written,nullptr);
++    }
++    return SUCCEEDED(h)?S_OK:h;
+ }
+ static void Forget(void* self){std::lock_guard<std::mutex> lock(objectLock);auto it=objects.find(self);if(it!=objects.end()){HeapFree(GetProcessHeap(),0,it->second.clone);objects.erase(it);}}
+ static HRESULT STDMETHODCALLTYPE QI(void* self,REFIID id,void** result){auto fn=Original<HRESULT(STDMETHODCALLTYPE*)(void*,REFIID,void**)>(self,0);HRESULT h=E_FAIL;Invoke([&]{h=fn(self,id,result);});return h;}
+@@ -148,14 +194,36 @@ static void WrapDevice(IDirect3DDevice9* device,HWND focus,bool ex){
  }
  static void Wrap_IDirect3DDevice9(IDirect3DDevice9* value){WrapDevice(value,nullptr,false);}
  static void Wrap_IDirect3DDevice9Ex(IDirect3DDevice9Ex* value){WrapDevice(value,nullptr,true);}
 +// Optional per-device timing uses the same QPC clock as viewport Present.
++static void AdapterEvidence(void* factory,UINT adapter) {
++    if(phaseFile==INVALID_HANDLE_VALUE)return;
++    auto fn=Original<HRESULT(STDMETHODCALLTYPE*)(void*,UINT,DWORD,D3DADAPTER_IDENTIFIER9*)>(factory,5);
++    D3DADAPTER_IDENTIFIER9 info{};
++    if(SUCCEEDED(fn(factory,adapter,0,&info))) {
++        wchar_t message[440]{};
++        swprintf_s(message,L"adapter %u %04x:%04x driver=%lld %hs",adapter,info.VendorId,info.DeviceId,info.DriverVersion.QuadPart,info.Description);
++        Log(message);
++    }
++}
 +static void LogDeviceDuration(const LARGE_INTEGER& start, HWND focus, HRESULT status){
 +    if(frameTiming==INVALID_HANDLE_VALUE)return;
 +    LARGE_INTEGER end;QueryPerformanceCounter(&end);
@@ -112,18 +218,18 @@ index 1d634de..c384e91 100644
      auto fn=Original<HRESULT(STDMETHODCALLTYPE*)(void*,UINT,D3DDEVTYPE,HWND,DWORD,D3DPRESENT_PARAMETERS*,IDirect3DDevice9**)>(self,16);auto copy=Parameters(p);HRESULT h;
 -    Invoke([&]{h=fn(self,adapter,type,renderWindow,flags|D3DCREATE_MULTITHREADED,&copy,device);});Log(L"redirected CreateDevice",h);
 +    LARGE_INTEGER begin{};if(frameTiming!=INVALID_HANDLE_VALUE)QueryPerformanceCounter(&begin);
-+    Invoke([&]{h=fn(self,adapter,type,renderWindow,flags|D3DCREATE_MULTITHREADED,&copy,device);});Log(L"redirected CreateDevice",h);LogDeviceDuration(begin,focus,h);
++    Invoke([&]{AdapterEvidence(self,adapter);h=fn(self,adapter,type,renderWindow,flags|D3DCREATE_MULTITHREADED,&copy,device);});Log(L"redirected CreateDevice",h);LogDeviceDuration(begin,focus,h);
      if(SUCCEEDED(h)&&*device)WrapDevice(*device,focus,false);return h;
  }
  static HRESULT STDMETHODCALLTYPE CreateDeviceEx(void* self,UINT adapter,D3DDEVTYPE type,HWND focus,DWORD flags,D3DPRESENT_PARAMETERS* p,D3DDISPLAYMODEEX*,IDirect3DDevice9Ex** device){
      auto fn=Original<HRESULT(STDMETHODCALLTYPE*)(void*,UINT,D3DDEVTYPE,HWND,DWORD,D3DPRESENT_PARAMETERS*,D3DDISPLAYMODEEX*,IDirect3DDevice9Ex**)>(self,20);auto copy=Parameters(p);HRESULT h;
 -    Invoke([&]{h=fn(self,adapter,type,renderWindow,flags|D3DCREATE_MULTITHREADED,&copy,nullptr,device);});Log(L"redirected CreateDeviceEx",h);
 +    LARGE_INTEGER begin{};if(frameTiming!=INVALID_HANDLE_VALUE)QueryPerformanceCounter(&begin);
-+    Invoke([&]{h=fn(self,adapter,type,renderWindow,flags|D3DCREATE_MULTITHREADED,&copy,nullptr,device);});Log(L"redirected CreateDeviceEx",h);LogDeviceDuration(begin,focus,h);
++    Invoke([&]{AdapterEvidence(self,adapter);h=fn(self,adapter,type,renderWindow,flags|D3DCREATE_MULTITHREADED,&copy,nullptr,device);});Log(L"redirected CreateDeviceEx",h);LogDeviceDuration(begin,focus,h);
      if(SUCCEEDED(h)&&*device)WrapDevice(*device,focus,true);return h;
  }
  static void WrapFactory(IDirect3D9* api,bool ex){auto table=Clone(api,ex?22:17,nullptr,ex);if(!table)return;if(ex)Fill_IDirect3D9Ex(table);else Fill_IDirect3D9(table);table[16]=reinterpret_cast<void*>(CreateDevice);if(ex)table[20]=reinterpret_cast<void*>(CreateDeviceEx);InterlockedExchangePointer(reinterpret_cast<void* volatile*>(api),table);}
-@@ -213,7 +236,7 @@ static HRESULT CaptureSurface(IDirect3DDevice9* device,IDirect3DSwapChain9* chai
+@@ -213,7 +281,7 @@ static HRESULT CaptureSurface(IDirect3DDevice9* device,IDirect3DSwapChain9* chai
      if(staging)staging->Release();if(resolved)resolved->Release();if(back)back->Release();return h;
  }
  static void BeforePresent(IDirect3DDevice9* device,IDirect3DSwapChain9* chain,HWND window){
@@ -132,7 +238,7 @@ index 1d634de..c384e91 100644
      auto state=pendingCapture;if(state->request->targetWindow&&state->request->targetWindow!=reinterpret_cast<uint64_t>(window))return;pendingCapture=nullptr;state->request->sourceWindow=reinterpret_cast<uint64_t>(window);
      state->request->result=CaptureSurface(device,chain,*state->request);SetEvent(state->done);
  }
-@@ -234,7 +257,15 @@ static Create9Fn alternateCreate9=nullptr;static Create9ExFn alternateCreate9Ex=
+@@ -234,7 +302,22 @@ static Create9Fn alternateCreate9=nullptr;static Create9ExFn alternateCreate9Ex=
  static IDirect3D9* WINAPI Create9(UINT version){IDirect3D9* api=nullptr;Invoke([&]{api=(alternateCreate9?alternateCreate9:realCreate9)(version);});Log(L"redirected Direct3DCreate9",api?S_OK:E_FAIL);if(api)WrapFactory(api,false);return api;}
  static HRESULT WINAPI Create9Ex(UINT version,IDirect3D9Ex** api){HRESULT h;Invoke([&]{h=(alternateCreate9Ex?alternateCreate9Ex:realCreate9Ex)(version,api);});Log(L"redirected Direct3DCreate9Ex",h);if(SUCCEEDED(h)&&*api)WrapFactory(*api,true);return h;}
  DWORD StartHiddenGraphics(const wchar_t* log){
@@ -145,10 +251,31 @@ index 1d634de..c384e91 100644
 +    opt[0]=0;
 +    GetEnvironmentVariableW(L"SC2_ACCEL_FRAME_TIMING",opt,_countof(opt));
 +    if(wcscmp(opt,L"1")==0)frameTiming=CreateFileW((graphicsLog+L".frames").c_str(),GENERIC_WRITE,FILE_SHARE_READ,nullptr,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
++    wchar_t trial[40]{};
++    DWORD trialSize=GetEnvironmentVariableW(L"SC2_ACCEL_AB_RUN",trial,_countof(trial));
++    bool experiment=frameTiming!=INVALID_HANDLE_VALUE && trialSize==32 && wcsspn(trial,L"0123456789abcdef")==32;
++    if(experiment) {
++        profileQueue=GetEnvironmentVariableW(L"SC2_ACCEL_INVOKE_PROFILE",opt,_countof(opt))==1 && opt[0]==L'1';
++        phaseFile=CreateFileW((graphicsLog+L".phases").c_str(),GENERIC_WRITE,FILE_SHARE_READ,nullptr,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
++    }
 +    workEvent=CreateEventW(nullptr,FALSE,FALSE,nullptr);readyEvent=CreateEventW(nullptr,TRUE,FALSE,nullptr);
      HANDLE thread=CreateThread(nullptr,0,RenderThread,nullptr,0,nullptr);if(!thread||WaitForSingleObject(readyEvent,15000)!=WAIT_OBJECT_0||!renderWindow)return 1;CloseHandle(thread);
      HMODULE d3d=LoadLibraryW(L"d3d9.dll");if(!d3d)return 2;auto create=GetProcAddress(d3d,"Direct3DCreate9");auto createEx=GetProcAddress(d3d,"Direct3DCreate9Ex");
      wchar_t backend[32]{};GetEnvironmentVariableW(L"SC2EDITOR_RENDER_BACKEND",backend,_countof(backend));
+@@ -247,6 +330,13 @@ DWORD StartHiddenGraphics(const wchar_t* log){
+         if(!alternateCreate9||!alternateCreate9Ex){Log(L"requested Vulkan D3D9 backend unavailable",HRESULT_FROM_WIN32(GetLastError()));return 7;}
+         offscreenPresent=true;Log(L"selected Vulkan offscreen D3D9 backend");
+     }else if(backend[0]&&_wcsicmp(backend,L"legacy")){Log(L"unknown requested render backend",E_INVALIDARG);return 8;}
++    if(experiment){
++        skipOffscreenSleep=offscreenPresent && GetEnvironmentVariableW(L"SC2_ACCEL_AB_SLEEP",opt,_countof(opt))==1 && opt[0]==L'0';
++        wchar_t message[256]{};
++        swprintf_s(message,L"ab-v1 %s pid=%lu backend=%s sleep=%d profile=%d",trial,GetCurrentProcessId(),
++            offscreenPresent?L"vulkan":L"legacy",offscreenPresent?(skipOffscreenSleep?0:16):-1,profileQueue?1:0);
++        Log(message);
++    }
+     auto initialized=MH_Initialize();if(initialized!=MH_OK&&initialized!=MH_ERROR_ALREADY_INITIALIZED)return 3;
+     if(MH_CreateHook(reinterpret_cast<void*>(create),reinterpret_cast<void*>(Create9),reinterpret_cast<void**>(&realCreate9))!=MH_OK)return 4;
+     if(createEx&&MH_CreateHook(reinterpret_cast<void*>(createEx),reinterpret_cast<void*>(Create9Ex),reinterpret_cast<void**>(&realCreate9Ex))!=MH_OK)return 5;
 diff --git a/src/hidden_host.cpp b/src/hidden_host.cpp
 index 2b4e1e4..d553478 100644
 --- a/src/hidden_host.cpp
@@ -196,17 +323,3 @@ index 2b4e1e4..d553478 100644
                  ready=true;currentDocument=document.filename().wstring();
                  dispatchReady=reinterpret_cast<uintptr_t>(GetPropW(w,kDispatchProperty))==kProtocolVersion;
              }
-diff --git a/src/bridge.cpp b/src/bridge.cpp
-index 692d2a1..9a0ce54 100644
---- a/src/bridge.cpp
-+++ b/src/bridge.cpp
-@@ -411,7 +411,9 @@ static void GuardedProcess(Block* b) {
-     __try{Process(b);}__except(EXCEPTION_EXECUTE_HANDLER){b->exceptionCode=GetExceptionCode();Fail(b,99,L"SEH exception during native bridge request; no automatic retry");}
-     if(capture)EndDiagnosticCapture(b);
- }
-+#include "catalog_controls.h"
- static void HandleBridgeMessage(const CWPSTRUCT* message) {
-+    if(resident.dispatch && message) catalog::observe(*message);
-     if(resident.dispatch){
-         if(message&&message->hwnd&&!GetParent(message->hwnd)&&PrivateDesktop()&&reinterpret_cast<uintptr_t>(GetPropW(message->hwnd,kDispatchProperty))!=kProtocolVersion)
-             SetPropW(message->hwnd,kDispatchProperty,reinterpret_cast<HANDLE>(uintptr_t(kProtocolVersion)));

@@ -1,3 +1,7 @@
+#define CATALOG_TEST
+#ifdef NDEBUG
+#error Assertions must be enabled
+#endif
 #include "catalog_controls.h"
 #include <cassert>
 #include <thread>
@@ -20,6 +24,8 @@ static void check() {
     };
     HWND tree=control(WC_TREEVIEW,25,WS_VISIBLE);
     HWND table=control(WC_LISTVIEW,26,LVS_REPORT);
+    catalog::observe({0,0,LVM_SETITEMCOUNT,table});
+    assert(!GetPropW(table,L"SC2AccelCatalogTable"));
     control(L"EDIT",40);
     control(L"BUTTON",38);
     LVCOLUMN column{};
@@ -66,8 +72,22 @@ static void check() {
     row.mask=LVIF_TEXT;
     row.pszText=label;
     assert(ListView_SetItem(table,&row));
+    for(int i=1;i<=5;++i){
+        LVITEMW next{};next.mask=LVIF_PARAM;next.iItem=i;next.lParam=i;
+        assert(ListView_InsertItem(table,&next)==i);
+    }
+    assert(ListView_DeleteItem(table,3));
+    state->failAt=2;
+    assert(!state->show(table) && state->pending && state->inserted==2);
+    assert(ListView_GetItemCount(table)==5 && !state->show(table));
+    assert(CallWindowProcW(state->original,table,LVM_GETITEMCOUNT,0,0)==2);
+    state->failAt=-1;
     ShowWindow(table,SW_SHOWNA);
-    assert(!state->pending && ListView_GetItemCount(table)==1);
+    for(int i=1;i<5;++i){
+        LVITEMW next{};next.mask=LVIF_PARAM;next.iItem=i;
+        assert(ListView_GetItem(table,&next) && next.lParam==(i>=3?i+1:i));
+    }
+    assert(!state->pending && ListView_GetItemCount(table)==5);
     row.iSubItem=0;
     row.mask=LVIF_PARAM|LVIF_TEXT;
     row.pszText=text;
@@ -108,6 +128,20 @@ static void check() {
         assert(pending.size()==1 && pending.count(leaf));
         TreeView_Expand(view,folder,TVE_EXPAND);
         assert(pending.empty());
+        auto sibling=insert(top);
+        insert(sibling);
+        TreeView_Expand(view,folder,TVE_COLLAPSE);
+        auto extra=insert(folder);
+        assert(pending.count(extra));
+        TreeView_Expand(view,folder,TVE_EXPAND);
+        assert(!pending.count(extra) && pending.size()==1);
+        TreeView_Expand(view,folder,TVE_COLLAPSE);
+        auto selected=insert(folder);
+        TreeView_SelectItem(view,selected);
+        assert(!pending.count(selected) && TreeView_GetSelection(view)==selected);
+        TreeView_SortChildren(view,folder,FALSE);
+        TreeView_DeleteItem(view,sibling);
+        assert(pending.empty());
         auto other=insert(top);
         insert(other);
         assert(pending.size()==1);
@@ -117,6 +151,12 @@ static void check() {
     };
     exercise(tree,false);
     exercise(control(WC_TREEVIEW,1442),true);
+    auto foreign=control(WC_LISTVIEW,26,LVS_REPORT);
+    catalog::observe({0,0,LVM_SETITEMCOUNT,foreign});
+    assert(!GetPropW(foreign,L"SC2AccelCatalogTable"));
+    DestroyWindow(foreign);
+    DestroyWindow(tree);
+    exercise(control(WC_TREEVIEW,25,WS_VISIBLE),false);
     DestroyWindow(root);
     SetThreadDesktop(previous);
     CloseDesktop(desktop);

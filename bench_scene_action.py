@@ -26,11 +26,14 @@ def add_model(pid, instance, model, use_picker=False):
         and modules.map_caption(t) in ("seed.sc2map", "seed.sc2mod")
     ]
     if use_picker:
+        timings = {}
         confirmed = ui.add_catalog_model(pid, scene, modules.map_caption(ui.caption(scene)),
-                                         model, "", lambda: False, ("Terran", "Unit", model))
-        return {"model": model, "sceneItem": [confirmed], "method": "picker",
+                                         model, "", lambda: False, ("Terran", "Unit", model), timings=timings)
+        return {**timings, "model": model, "sceneItem": [confirmed], "method": "picker",
                 "qpcSeconds": time.perf_counter()}
+    filter_start=time.perf_counter()
     ui.cutscene_filter(pid, scene, model)
+    filter_sent=time.perf_counter()
     (tree,) = [
         h
         for h in ui.children(scene)
@@ -63,6 +66,7 @@ def add_model(pid, instance, model, use_picker=False):
         time.sleep(0.05)
     else:
         raise RuntimeError("Unique Terran/Unit/" + model + " unavailable")
+    matched=time.perf_counter()
     ui.tree_message(tree, 0x110B, 9, matches[0])
     if ui.tree_message(tree, 0x110A, 9) != matches[0]:
         raise RuntimeError("Model selection failed")
@@ -88,6 +92,7 @@ def add_model(pid, instance, model, use_picker=False):
         for h in ui.children(scene)
         if ui.cls(h) == "Button" and ui.caption(h) == "Add" and ui.enabled(h)
     ]
+    add_start=time.perf_counter()
     if not ui.post(add, 0xF5, 0, 0):
         raise RuntimeError("Add command failed")
     end = time.monotonic() + 12
@@ -100,7 +105,13 @@ def add_model(pid, instance, model, use_picker=False):
             and after.count(label) > before.count(label)
         ]
         if added:
+            if len(added)!=1 or after.count(added[0])-before.count(added[0])!=1:
+                raise RuntimeError("Ambiguous timeline update")
             return {
+                "filterDispatchSeconds": filter_sent-filter_start,
+                "resolveBranchSeconds": matched-filter_sent,
+                "selectAndReadTimelineSeconds": add_start-matched,
+                "addToConfirmationSeconds": time.perf_counter()-add_start,
                 "model": model,
                 "sceneItem": sorted(added),
                 "qpcSeconds": time.perf_counter(),
@@ -134,6 +145,7 @@ def probe(receipt, directory, *, use_picker=False, module='Cutscenes', trigger_n
             (directory / "trigger-names.json").write_text(json.dumps(sorted(trigger_names)), "utf8")
     if use_picker:
         args.append("--picker")
+    begin=time.perf_counter()
     proc, thr, *_ = wp.CreateProcess(
         sys.executable,
         subprocess.list2cmdline(args),
@@ -155,6 +167,7 @@ def probe(receipt, directory, *, use_picker=False, module='Cutscenes', trigger_n
         result = json.loads(dest.read_text("utf8"))
         if "error" in result:
             raise RuntimeError(result["error"])
+        result["helperStartSeconds"]=result.pop("helperReadyQpc")-begin
         return result
     finally:
         proc.Close()
@@ -168,6 +181,7 @@ if __name__ == "__main__":
     parser.add_argument("--picker", action="store_true")
     parser.add_argument("--module", choices=("Cutscenes","UI","Triggers"), default="Cutscenes")
     args = parser.parse_args()
+    ready=time.perf_counter()
     try:
         if args.module == "Cutscenes":
             result = add_model(args.pid, args.instance, "Marine", args.picker)
@@ -184,8 +198,9 @@ if __name__ == "__main__":
             names = None
             if args.module == "Triggers":
                 names = set(json.loads(args.result.with_name("trigger-names.json").read_text("utf8")))
-            result = select_named_leaf(frame, args.pid, names)
+            result = select_named_leaf(frame, args.pid, names, timeout=45 if names is None else 20)
             result["qpcSeconds"] = time.perf_counter()
     except Exception as exc:
         result = {"error": str(exc)}
+    result["helperReadyQpc"]=ready
     args.result.write_text(json.dumps(result), "utf8")

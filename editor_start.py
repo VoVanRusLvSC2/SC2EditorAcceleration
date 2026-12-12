@@ -1,23 +1,26 @@
 """Start Galaxy Editor and run its document search in the launcher process."""
 
 import argparse
+import os
 from pathlib import Path
-from catalog_launch import start_editor
-import tkinter as tk
-from tkinter import filedialog, messagebox
+from catalog_launch import start_editor, record
 
 from direct_open import FLAGS, command
 
 
 def main():
+    record("python-entry", ticks=os.getenv("SC2_ACCEL_LAUNCH_TICKS"), hz=os.getenv("SC2_ACCEL_LAUNCH_HZ"))
     parser = argparse.ArgumentParser(exit_on_error=False)
     parser.add_argument("--module", choices=FLAGS, default="Terrain")
     parser.add_argument("map", type=Path, nargs="?")
     args = parser.parse_args()
     document = args.map
     if document is None:
+        import tkinter as tk
+        from tkinter import filedialog
         root = tk.Tk()
         root.withdraw()
+        record("dialog-open")
         try:
             choice = filedialog.askopenfilename(
                 parent=root,
@@ -26,27 +29,43 @@ def main():
             )
         finally:
             root.destroy()
+            record("dialog-closed")
         if not choice:
             return
         document = Path(choice)
 
-    document = document.resolve(strict=True)
     editor = command(document, args.module)
-    import win32api
-    import win32process
-    from model_picker import run_picker
+    document = Path(editor[editor.index("-loadfile")+1])
+    record("command-ready", module=args.module)
 
     with start_editor(editor) as pid:
+        import win32api
+        import win32process
         win32process.SetPriorityClass(
             win32api.GetCurrentProcess(), win32process.BELOW_NORMAL_PRIORITY_CLASS
         )
-        run_picker(pid, document, early_index=True)
+        try:
+            from model_picker import run_picker
+            record("picker-imported", pid=pid)
+            run_picker(pid, document, early_index=True)
+        except (OSError, ImportError) as exc:
+            # One launch only. Keep the existing UI observer alive if an optional
+            # dependency is missing, without controlling an existing Editor.
+            record("picker-unavailable", reason=type(exc).__name__)
+            import win32event
+            handle = win32api.OpenProcess(0x100000, False, pid)
+            try:
+                win32event.WaitForSingleObject(handle, win32event.INFINITE)
+            finally:
+                handle.Close()
 
 
 if __name__ == "__main__":
     try:
         main()
     except Exception as exc:
+        import tkinter as tk
+        from tkinter import messagebox
         root = tk.Tk()
         root.withdraw()
         messagebox.showerror("SC2 Editor Acceleration", str(exc), parent=root)

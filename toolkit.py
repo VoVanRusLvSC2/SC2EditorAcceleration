@@ -115,6 +115,7 @@ class WarmEditor:
         self.current_job = None
         self.data_snapshots = OrderedDict()
         self.scene_frames = OrderedDict()
+        self.frame_hashes = {}
         self.scene_loaded = False
 
     def stop_picker(self):
@@ -139,6 +140,7 @@ class WarmEditor:
     def clear_scene(self):
         self.scene_loaded = False
         self.scene_frames.clear()
+        self.frame_hashes.clear()
 
     def close(self):
         with self.lock:
@@ -276,9 +278,13 @@ class WarmEditor:
                 key = (camera.strip(),int(time_ms))
                 if not key[0] or key[1]<0:
                     raise ValueError("Укажите имя камеры и время в миллисекундах.")
-                if key in self.scene_frames and self.scene_frames[key].is_file():
-                    self.scene_frames.move_to_end(key)
-                    return self.scene_frames[key]
+                cached = self.scene_frames.get(key)
+                if cached and cached.is_file() and self.current_copy_matches():
+                    with cached.open("rb") as stream:
+                        valid = hashlib.file_digest(stream, "sha256").hexdigest()==self.frame_hashes.get(key)
+                    if valid:
+                        self.scene_frames.move_to_end(key)
+                        return cached
                 result = self.post("/render/capture", {"camera":key[0],"time_ms":key[1]})
                 artifact = result.get("artifact",{})
                 target = Path(artifact.get("path",""))
@@ -287,9 +293,11 @@ class WarmEditor:
                 with target.open("rb") as stream:
                     if hashlib.file_digest(stream,"sha256").hexdigest() != artifact.get("sha256"):
                         raise RuntimeError("Контрольная сумма кадра не совпадает с отчётом Toolkit")
+                self.frame_hashes[key] = artifact["sha256"]
                 self.scene_frames[key] = target
                 if len(self.scene_frames)>64:
-                    self.scene_frames.popitem(last=False)
+                    old,_ = self.scene_frames.popitem(last=False)
+                    self.frame_hashes.pop(old,None)
                 return target
             if operation == "prepare":
                 return {"pid": self.receipt["pid"], "renderBackend": backend,
@@ -302,7 +310,7 @@ class WarmEditor:
                 return target
             if operation == "data":
                 anchor = tuple(row[:2])
-                if anchor in self.data_snapshots:
+                if anchor in self.data_snapshots and self.current_copy_matches():
                     self.data_snapshots.move_to_end(anchor)
                     return {**self.data_snapshots[anchor], "acceleratorCacheHit":True}
                 self.clear_scene()

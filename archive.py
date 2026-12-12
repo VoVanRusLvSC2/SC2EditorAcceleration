@@ -1,4 +1,5 @@
 import ctypes as c
+from contextlib import contextmanager
 from project_paths import ROOT, dependency_path
 from functools import lru_cache
 
@@ -21,24 +22,36 @@ def library():
     return lib
 
 
-def read_entry(source, entry):
+@contextmanager
+def opened(source):
     lib = library()
-    archive, file = c.c_void_p(), c.c_void_p()
+    archive = c.c_void_p()
     if not lib.SFileOpenArchive(str(source), 0, 0x100, c.byref(archive)):
         raise OSError(c.get_last_error(), str(source))
     try:
-        if not lib.SFileOpenFileEx(archive, entry.replace("/", "\\").encode(), 0, c.byref(file)):
-            raise OSError(c.get_last_error(), entry)
-        try:
-            high, count = c.c_uint32(), c.c_uint32()
-            size = lib.SFileGetFileSize(file, c.byref(high))
-            if high.value or size > 128 * 1024 * 1024:
-                raise ValueError(f"Слишком большой компонент: {entry}")
-            data = c.create_string_buffer(size)
-            if size and (not lib.SFileReadFile(file, data, size, c.byref(count), None) or count.value != size):
-                raise OSError(c.get_last_error(), entry)
-            return data.raw
-        finally:
-            lib.SFileCloseFile(file)
+        yield archive
     finally:
         lib.SFileCloseArchive(archive)
+
+
+def read_entry(source, entry):
+    with opened(source) as handle:
+        return read_open(handle, entry)
+
+
+def read_open(archive, entry):
+    lib = library()
+    file = c.c_void_p()
+    if not lib.SFileOpenFileEx(archive, entry.replace("/", "\\").encode(), 0, c.byref(file)):
+        raise OSError(c.get_last_error(), entry)
+    try:
+        high, count = c.c_uint32(), c.c_uint32()
+        size = lib.SFileGetFileSize(file, c.byref(high))
+        if high.value or size > 128 * 1024 * 1024:
+            raise ValueError(f"Слишком большой компонент: {entry}")
+        data = c.create_string_buffer(size)
+        if size and (not lib.SFileReadFile(file, data, size, c.byref(count), None) or count.value != size):
+            raise OSError(c.get_last_error(), entry)
+        return data.raw
+    finally:
+        lib.SFileCloseFile(file)

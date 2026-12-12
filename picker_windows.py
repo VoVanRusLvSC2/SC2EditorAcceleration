@@ -4,6 +4,7 @@ import ctypes as c
 from ctypes import wintypes as w
 from pathlib import Path
 import time
+import os
 
 from modules import Callback, api, enabled, get_pid, get_text, map_caption, visible
 
@@ -82,31 +83,28 @@ def edit_value(hwnd):
 def field_context(pid, dialog):
     if pid_of(dialog) != pid or not enabled(dialog):
         return None
-    controls = [h for h in children(dialog) if visible(h) and enabled(h)]
+    controls = [(h,cls(h)) for h in children(dialog) if visible(h) and enabled(h) and pid_of(h)==pid]
     buttons = [
         h
-        for h in controls
-        if cls(h) == "Button"
+        for h,kind in controls
+        if kind == "Button"
         and caption(h).replace("&", "").strip()
         in ("Browse...", "Browse…", "Обзор...", "Обзор…")
     ]
     if len(buttons) != 1:
         return None
     candidates = []
-    for h in controls:
-        if cls(h) != "Edit" or get_long(h, -16) & 0x800:
+    for h,kind in controls:
+        if kind != "Edit" or get_long(h, -16) & 0x800:
             continue
         value = edit_value(h)
         if value and value.lower().endswith(".m3"):
             candidates.append((h, value))
     if not candidates and caption(dialog) == "Object Values":
-        labels = [
-            h
-            for h in controls
-            if cls(h) == "Static" and caption(h).lower().endswith(".m3")
-        ]
-        if len(labels) == 1:
-            return labels[0], buttons[0], caption(labels[0])
+        labels = [(h,text) for h,kind in controls if kind=="Static"
+                  and (text := caption(h)).lower().endswith(".m3")]
+        if len(labels)==1:
+            return labels[0][0], buttons[0], labels[0][1]
     if len(candidates) != 1:
         return None
     return candidates[0][0], buttons[0], candidates[0][1]
@@ -119,7 +117,7 @@ def apply_path(pid, dialog, target, previous, path):
     if (
         not path
         or not path.lower().endswith(".m3")
-        or Path(path).is_absolute()
+        or Path(path).anchor
         or ".." in Path(path).parts
     ):
         raise ValueError("Требуется путь модели в архиве.")
@@ -268,18 +266,19 @@ def choose_archive_path(pid, hwnd, path, filename, cancelled=lambda: False):
     while time.monotonic() < end:
         if cancelled() or not linked_to(hwnd, pid, filename):
             raise ValueError("Выбор файла закрыт.")
-        trees = [h for h in children(hwnd) if cls(h) == "SysTreeView32" and visible(h)]
+        views = [(h,cls(h)) for h in children(hwnd) if visible(h) and pid_of(h)==pid]
+        trees = [h for h,kind in views if kind == "SysTreeView32"]
         if len(trees) > 1:
             raise ValueError("В Archive Browser выберите режим Tree.")
         if not trees:
-            if any(cls(h) == "SysListView32" and visible(h) for h in children(hwnd)):
+            if any(kind == "SysListView32" for _,kind in views):
                 raise ValueError("В Archive Browser выберите режим Tree.")
             time.sleep(0.1)
             continue
         try:
             if tree_message(trees[0], 0x1105):
                 _select_archive_file(
-                    NativeTree(trees[0]), parts, pid, hwnd, filename, cancelled
+                    NativeTree(trees[0]), parts, pid, hwnd, filename, cancelled, end
                 )
                 return
         except TreeBusy:
@@ -288,23 +287,68 @@ def choose_archive_path(pid, hwnd, path, filename, cancelled=lambda: False):
     raise TreeBusy("Archive Browser не подтвердил готовность дерева за 60 секунд.")
 
 
-def _select_archive_file(tree, parts, pid, hwnd, filename, cancelled):
+def _select_archive_file(tree, parts, pid, hwnd, filename, cancelled, deadline=None):
+    """Retry only the unfinished level while its ancestor path is unchanged."""
+    if deadline is None:
+        deadline = time.monotonic() + 60
+
+    def valid():
+        if (cancelled() or pid_of(tree.tree)!=pid or ancestor(tree.tree,2)!=hwnd
+                or not visible(tree.tree) or not linked_to(hwnd,pid,filename)):
+            raise ValueError("Окно выбора файла изменилось.")
+
+    diagnostic = bool(os.getenv("SC2_ACCEL_LAUNCH_LOG"))
+    chain = []
     node = 0
     for name in parts:
-        if cancelled() or not linked_to(hwnd, pid, filename):
-            raise ValueError("Выбор файла закрыт.")
+        valid()
         if node:
             tree_message(tree.tree, 0x1102, 2, node)
-        matches = [
-            child
-            for child in tree.children(node)
-            if tree.label(child).casefold() == name.casefold()
-        ]
-        if len(matches) != 1:
-            raise ValueError("В дереве архива не найден однозначный путь: " + name)
+        key = name.casefold()
+        if diagnostic:
+            started = time.perf_counter()
+            retries = 0
+        prior = None
+        while True:
+            try:
+                matches = []
+                observed = []
+                for child in tree.children(node):
+                    if cancelled():
+                        raise ValueError("Выбор файла закрыт.")
+                    label = tree.label(child).casefold()
+                    observed.append((child,label))
+                    if label==key:
+                        matches.append(child)
+                if len(matches)==1:
+                    break
+                if len(matches)>1:
+                    raise ValueError("Неоднозначный путь в архиве: " + name)
+                if (observed and observed==prior) or time.monotonic()>=deadline:
+                    raise ValueError("В дереве архива не найден путь: " + name)
+                prior = observed
+            except TreeBusy:
+                if time.monotonic()>=deadline:
+                    raise
+            if diagnostic:
+                retries += 1
+            time.sleep(.1)
+            valid()
+            for item,parent,label in chain:
+                if (tree_message(tree.tree,0x110A,3,item)!=parent
+                        or tree.label(item).casefold()!=label):
+                    raise TreeBusy("Дерево перестроено.")
+        if diagnostic:
+            from catalog_launch import record
+            record("archive-level", pid=pid, depth=len(chain), siblings=len(observed),
+                   retries=retries, elapsed=time.perf_counter()-started)
+        chain.append((matches[0],node,key))
         node = matches[0]
-    if cancelled() or not linked_to(hwnd, pid, filename):
-        raise ValueError("Документ изменился.")
+    valid()
+    for item,parent,label in chain:
+        if tree_message(tree.tree,0x110A,3,item)!=parent or tree.label(item).casefold()!=label:
+            raise TreeBusy("Дерево перестроено.")
+    valid()
     tree_message(tree.tree, 0x110B, 9, node)
     if tree_message(tree.tree, 0x110A, 9) != node:
         raise ValueError("Редактор не подтвердил выбор файла.")
@@ -373,8 +417,10 @@ def find_model_branch(tree, branch, cancelled):
     return [] if not parent or next(iter(tree.children(parent)), None) else [(parent, label)]
 
 
-def add_catalog_model(pid, scene, filename, ident, display_name, cancelled, branch=None):
+def add_catalog_model(pid, scene, filename, ident, display_name, cancelled, branch=None, *, timings=None):
     """Match an exact native leaf and confirm the new object on the scene timeline."""
+    if timings is not None:
+        started=time.perf_counter()
     from comtypes import COMError
 
     title = caption(scene)
@@ -405,7 +451,13 @@ def add_catalog_model(pid, scene, filename, ident, display_name, cancelled, bran
     asset_tree = NativeTree(assets)
     # The native filter may use the localized display name.
     for query in dict.fromkeys(filter(None, (ident, display_name))):
+        if timings is not None:
+            begin=time.perf_counter()
+            timings["prepareSeconds"]=begin-started
         cutscene_filter(pid, scene, query)
+        if timings is not None:
+            sent=time.perf_counter()
+            timings["filterSendSeconds"]=sent-begin
         deadline = time.monotonic() + 12
         while not changed() and time.monotonic() < deadline:
             count = tree_message(assets, 0x1105)
@@ -429,6 +481,9 @@ def add_catalog_model(pid, scene, filename, ident, display_name, cancelled, bran
                     time.sleep(0.1)
                     continue
                 if matches:
+                    if timings is not None:
+                        matched=time.perf_counter()
+                        timings.update(filterToBranchSeconds=matched-sent,treeCount=count)
                     break
             time.sleep(0.1)
         else:
@@ -453,11 +508,20 @@ def add_catalog_model(pid, scene, filename, ident, display_name, cancelled, bran
 
     before = occurrences()
     count = tree_message(timeline, 0x1105)
+    if timings is not None:
+        command=time.perf_counter()
+        timings.update(selectAndReadTimelineSeconds=command-matched,before=before)
     if changed() or not post(add, 0xF5, 0, 0):
         raise ValueError("Команда Add недоступна.")
     deadline = time.monotonic() + 15
     while not cancelled() and pid_of(timeline) == pid and time.monotonic() < deadline:
-        if tree_message(timeline, 0x1105) > count and occurrences() > before:
-            return label
+        if tree_message(timeline, 0x1105) > count:
+            after = occurrences()
+            if after > before:
+                if timings is not None:
+                    timings.update(addToConfirmationSeconds=time.perf_counter()-command,after=after)
+                    if after != before+1:
+                        raise ValueError("Unexpected number of additions")
+                return label
         time.sleep(0.1)
     raise ValueError("Команда Add отправлена. Проверьте временную шкалу сцены.")

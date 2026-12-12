@@ -172,20 +172,27 @@ class Panel:
     def poll(self):
         while not self.events.empty():
             name, version, token, future, cb = self.events.get()
+            if self.pending.get(name) is not future:
+                continue
+            self.pending.pop(name, None)
             if name == "native":
                 self.native_busy = False
-            if (version != self.version or self.pending.get(name) is not future or
+            if (version != self.version or future.cancelled() or
                     (token is not None and token != self.selection)):
                 continue
             try:
                 cb(future.result())
             except Exception as exc:
                 self.status.set(str(exc)[:900])
-        self.root.after(12,self.poll)
+        self.root.after(12 if self.pending else 80,self.poll)
 
     def load(self, path):
         self.version += 1
         self.stop_warmup()
+        for name in ("preview", "load", "search"):
+            future = self.pending.pop(name, None)
+            if future:
+                future.cancel()
         self.editor_pool.submit(self.editor.invalidate)
         self.lib = None
         self.table.delete(*self.table.get_children())

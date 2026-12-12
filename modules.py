@@ -120,9 +120,9 @@ def map_caption(title):
 
 def window_module(desk,pid,requested=None, *, timeout=90):
     windows = sorted(frames(desk,pid),key=lambda entry: not entry[1].startswith("Triggers - "))
-    documents = {map_caption(title) for _,title in windows if map_caption(title)}
+    documents = {name for _,title in windows if (name:=map_caption(title))}
     if requested and any(active_frame(h) and title.split(" - ")[0] == requested and
-                         map_caption(title) in documents for h,title in windows):
+                         map_caption(title) in documents and responsive_document(h,title) for h,title in windows):
         return {"module":requested,"alreadyActive":True}
     for hwnd,title in windows:
         bar = get_menu(hwnd)
@@ -130,8 +130,8 @@ def window_module(desk,pid,requested=None, *, timeout=90):
             if caption(bar,i).casefold() not in ("module","modules","модуль","модули"):
                 continue
             menu = submenu(bar,i)
-            items = {caption(menu,j):command(menu,j) for j in range(count(menu))
-                     if caption(menu,j) and not submenu(menu,j) and not flags(menu,j,0x400)&3}
+            items = {label:command(menu,j) for j in range(count(menu))
+                     if (label:=caption(menu,j)) and not submenu(menu,j) and not flags(menu,j,0x400)&3}
             if requested is None:
                 return list(items)
             if requested not in items:
@@ -155,8 +155,6 @@ def window_module(desk,pid,requested=None, *, timeout=90):
                         if current.split(" - ")[0].casefold()!=requested.casefold() or map_caption(current) not in documents:
                             continue
                         if active_frame(target):
-                            if target in warm_windows:
-                                return {'module':requested,'window':current}
                             if layout:
                                 layout.restore()
                             if responsive_document(target,current):

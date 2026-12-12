@@ -7,6 +7,7 @@ internal static class Launcher {
     [STAThread]
     static void Main(string[] args) {
         try {
+            long entry = Stopwatch.GetTimestamp();
             string root = AppDomain.CurrentDomain.BaseDirectory;
             bool direct = args.Length == 3 && args[0] == "--module";
 #if FAST_EDITOR
@@ -37,6 +38,10 @@ internal static class Launcher {
             string temp = Directory.CreateDirectory(Path.Combine(root, ".work", "temp")).FullName;
             start.EnvironmentVariables["TEMP"] = temp;
             start.EnvironmentVariables["TMP"] = temp;
+            if (!String.IsNullOrEmpty(Environment.GetEnvironmentVariable("SC2_ACCEL_LAUNCH_LOG"))) {
+                start.EnvironmentVariables["SC2_ACCEL_LAUNCH_TICKS"] = entry.ToString();
+                start.EnvironmentVariables["SC2_ACCEL_LAUNCH_HZ"] = Stopwatch.Frequency.ToString();
+            }
             Process.Start(start);
         } catch (Exception e) {
 #if FAST_EDITOR

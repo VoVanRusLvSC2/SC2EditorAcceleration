@@ -12,14 +12,23 @@
 namespace catalog {
 static thread_local HWND lastTree=nullptr, lastTable=nullptr;
 
+// Read settings once per process. No diagnostic file or timer calls on the normal path.
+static bool tracing(){
+    static const bool enabled=GetEnvironmentVariableW(L"SC2_CATALOG_LOG",nullptr,0)>1;
+    return enabled;
+}
 static void trace(HWND h, const char* event, size_t count=0, size_t detail=0) {
-    wchar_t file[MAX_PATH]{};
-    DWORD length=GetEnvironmentVariableW(L"SC2_CATALOG_LOG", file, MAX_PATH);
-    if (!length || length>=MAX_PATH) return;
-    FILE* log=nullptr;
-    if (_wfopen_s(&log,file,L"a")) return;
-    fprintf(log,"%llu %p %d %s %zu %zu\n",GetTickCount64(),h,GetDlgCtrlID(h),event,count,detail);
-    fclose(log);
+    if (!tracing()) return;
+    static thread_local FILE* log=[] {
+        wchar_t file[1024]{};
+        DWORD length=GetEnvironmentVariableW(L"SC2_CATALOG_LOG",file,_countof(file));
+        FILE* f=nullptr;
+        if(length && length<_countof(file)) _wfopen_s(&f,file,L"a");
+        return f;
+    }();
+    if (!log) return;
+    fprintf(log,"%llu %p %d %s %zu %zu pid=%lu tid=%lu\n",GetTickCount64(),h,h?GetDlgCtrlID(h):0,event,count,detail,GetCurrentProcessId(),GetCurrentThreadId());
+    fflush(log);
 }
 
 struct Row {
@@ -33,6 +42,12 @@ struct Table {
 
     int selectionMark=-1;
     size_t writes=0;
+    int inserted=0;
+    bool needsCell=false;
+    size_t removed=0, shifted=0;
+#ifdef CATALOG_TEST
+    int failAt=-1;
+#endif
 
     // Filtering often removes almost every row, in descending order.
     // Preserve the owner's item-data lifetime even without native rows.
@@ -56,28 +71,47 @@ struct Table {
         selectionMark=-1;
     }
 
-    void show(HWND h) {
-        if (!pending) return;
+    bool show(HWND h) {
+        if (!pending) return true;
         pending=false;
 
         trace(h,"materializing",rows.size(),writes);
         ListView_SetItemCount(h,static_cast<int>(rows.size()));
-        int index=0;
-        for (auto& row : rows) {
+        // The native prefix owns its item data. Retry only the uncommitted suffix.
+        int& index=inserted;
+        while(index<static_cast<int>(rows.size())) {
+            auto& row=rows[index];
             LVITEMW item{};
             item.mask=LVIF_PARAM|LVIF_TEXT;
             item.iItem=index;
             item.lParam=row.data;
             item.pszText=row.cells[0].data();
-            if (ListView_InsertItem(h,&item)!=index) {
-                trace(h,"insert-failed",index);
-                break;
+            if(!needsCell) {
+#ifdef CATALOG_TEST
+                int result=index==failAt ? -1 : ListView_InsertItem(h,&item);
+#else
+                int result=ListView_InsertItem(h,&item);
+#endif
+                if(result<0) {
+                    pending=true;
+                    trace(h,"insert-failed",index,rows.size());
+                    return false;
+                }
+                needsCell=true;
             }
-            ListView_SetItemText(h,index,1,row.cells[1].data());
+            item.iSubItem=1;
+            item.mask=LVIF_TEXT;
+            item.pszText=row.cells[1].data();
+            if(!SendMessageW(h,LVM_SETITEMTEXTW,index,reinterpret_cast<LPARAM>(&item))) {
+                pending=true;
+                trace(h,"cell-failed",index,rows.size());
+                return false;
+            }
+            needsCell=false;
             ++index;
         }
         ListView_SetSelectionMark(h,selectionMark);
-        if (index && GetEnvironmentVariableW(L"SC2_CATALOG_LOG",nullptr,0)) {
+        if (index && tracing()) {
             int matched=0;
             for (int i : {0,index/2,index-1}) for(int col=0;col<2;++col) {
                 wchar_t text[2048]{};
@@ -86,8 +120,9 @@ struct Table {
             }
             trace(h,"checked-cells",matched,6);
         }
-        trace(h,"materialized",index,ListView_GetItemCount(h));
+        if(tracing()) trace(h,"materialized",index,ListView_GetItemCount(h));
         std::vector<Row>().swap(rows);
+        return true;
 
     }
 };
@@ -105,25 +140,36 @@ static LRESULT CALLBACK tableProc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
         if (lastTable==h) lastTable=nullptr;
         SetWindowLongPtrW(h,GWLP_WNDPROC,reinterpret_cast<LONG_PTR>(original));
         RemovePropW(h,L"SC2AccelCatalogTable");
+        trace(h,"delete-stats",table.removed,table.shifted);
         delete &table;
         return CallWindowProcW(original,h,msg,wp,lp);
     }
     if (!table.pending) return CallWindowProcW(original,h,msg,wp,lp);
     if (msg==WM_DESTROY) {
-        table.reset(h);
         table.pending=false;
+        if(table.inserted || table.needsCell) {
+            for(int i=static_cast<int>(rows.size())-1;i>=table.inserted+int(table.needsCell);--i)
+                table.notifyRemoval(h,i);
+        } else table.reset(h);
     } else if ((msg==WM_SHOWWINDOW && wp) ||
         (msg==WM_WINDOWPOSCHANGING && lp && (reinterpret_cast<WINDOWPOS*>(lp)->flags & SWP_SHOWWINDOW))) {
-        trace(h,"switch",rows.size(),CallWindowProcW(original,h,LVM_GETITEMCOUNT,0,0));
+        if(tracing()) trace(h,"switch",rows.size(),CallWindowProcW(original,h,LVM_GETITEMCOUNT,0,0));
         table.show(h);
     } else if (msg>=LVM_FIRST && msg<LVM_FIRST+256) {
+        if(table.inserted || table.needsCell) {
+            if(msg==LVM_GETITEMCOUNT) return rows.size();
+            if(!table.show(h)) return msg==LVM_INSERTITEMW ? -1 : FALSE;
+            return CallWindowProcW(original,h,msg,wp,lp);
+        }
         switch(msg) {
         case LVM_DELETEITEM: {
             if (wp>=rows.size()) return FALSE;
             int index=static_cast<int>(wp);
             if (rows.size()==1 || rows.size()%4096==0) trace(h,"remove",index,rows.size());
             table.notifyRemoval(h,index);
-            rows.erase(rows.begin()+index);
+            if(tracing()) {++table.removed;table.shifted+=rows.size()-wp-1;}
+            if(wp+1==rows.size()) rows.pop_back();
+            else rows.erase(rows.begin()+index);
             if (table.selectionMark==index) table.selectionMark=-1;
             else if (table.selectionMark>index) --table.selectionMark;
             return TRUE;
@@ -139,7 +185,8 @@ static LRESULT CALLBACK tableProc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
         case LVM_INSERTITEMW: {
             auto* item=reinterpret_cast<LVITEMW*>(lp);
             if (!item || item->mask!=LVIF_PARAM || static_cast<size_t>(item->iItem)>rows.size()) break;
-            rows.insert(rows.begin()+item->iItem,Row{item->lParam,{}});
+            if(static_cast<size_t>(item->iItem)==rows.size()) rows.push_back(Row{item->lParam,{}});
+            else rows.insert(rows.begin()+item->iItem,Row{item->lParam,{}});
             if (table.selectionMark>=item->iItem) ++table.selectionMark;
 
             return item->iItem;
@@ -194,7 +241,7 @@ static LRESULT CALLBACK tableProc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
         }
         trace(h,"fallback",msg,wp);
         // Fall back before operations that require real native rows (e.g. sorting).
-        table.show(h);
+        if(!table.show(h)) return msg==LVM_INSERTITEMW ? -1 : FALSE;
     }
     return CallWindowProcW(original,h,msg,wp,lp);
 }
@@ -211,6 +258,10 @@ struct Tree {
     std::unordered_map<HTREEITEM,Branch> pending;
     // Terrain has two hidden palettes whose root is expanded programmatically.
     bool hidden=false;
+    HTREEITEM prepared=nullptr;
+    unsigned long long generation=0;
+    unsigned paints=0,resizes=0;
+    void invalidate(){prepared=nullptr;++generation;}
     void reveal(HTREEITEM first) {
         for(auto item=first;item;item=TreeView_GetNextSibling(h,item)) {
             bind(item);
@@ -240,18 +291,28 @@ struct Tree {
             update.iImage=branch.image;
             update.iSelectedImage=branch.selected;
         }
-        TreeView_SetItem(h,&update);
+        auto epoch=generation;
+        if(!TreeView_SetItem(h,&update) && epoch==generation) {
+            pending.emplace(item,std::move(branch));
+            invalidate();
+        }
     }
 
     void expand(HTREEITEM parent) {
-        if (hidden || !parent || pending.empty()) return;
+        if (hidden || !parent || parent==prepared || pending.empty()) return;
+        // TVM_EXPAND can immediately cause TVN_ITEMEXPANDING on the same parent.
+        // Never reuse a pass across a mutation or a failed bind.
+        auto epoch=generation;
+        prepared=parent;
         size_t before=pending.size();
         bind(parent);
         for (auto item=TreeView_GetChild(h,parent);item;item=TreeView_GetNextSibling(h,item)) bind(item);
-        if (before!=pending.size()) trace(h,"branch",before-pending.size(),pending.size());
+        if(epoch!=generation) prepared=nullptr;
+        if (before>pending.size()) trace(h,"branch",before-pending.size(),pending.size());
     }
 
     void erase(HTREEITEM item) {
+        if (pending.empty()) return;
         if (!item || item==TVI_ROOT) {
             pending.clear();
             return;
@@ -274,14 +335,21 @@ static LRESULT CALLBACK treeOwner(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR i
 
 static LRESULT CALLBACK treeProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id,DWORD_PTR data) {
     auto& tree=*reinterpret_cast<Tree*>(data);
+    if(msg==TVM_INSERTITEMW || msg==TVM_INSERTITEMA || msg==TVM_DELETEITEM ||
+       msg==TVM_SORTCHILDREN || msg==TVM_SORTCHILDRENCB) tree.invalidate();
+    if(tracing()) {
+        if(msg==WM_PAINT) ++tree.paints;
+        if(msg==WM_SIZE) ++tree.resizes;
+    }
     if (msg==WM_NCDESTROY) {
         if (lastTree==h) lastTree=nullptr;
         RemoveWindowSubclass(GetParent(h),treeOwner,reinterpret_cast<UINT_PTR>(h));
         RemoveWindowSubclass(h,treeProc,id);
         trace(h,"tree-end",tree.pending.size(),tree.hidden);
+        trace(h,"paint-size",tree.paints,tree.resizes);
         delete &tree;
     } else if ((msg==WM_SHOWWINDOW && wp) || (msg==WM_WINDOWPOSCHANGING && lp &&
-                (reinterpret_cast<WINDOWPOS*>(lp)->flags&SWP_SHOWWINDOW)) || msg==WM_PAINT) {
+                (reinterpret_cast<WINDOWPOS*>(lp)->flags&SWP_SHOWWINDOW)) || (msg==WM_PAINT && tree.hidden && (GetWindowLongW(h,GWL_STYLE)&WS_VISIBLE))) {
         tree.visible();
     } else if (msg==TVM_INSERTITEMW && lp) {
         auto* src=reinterpret_cast<TVINSERTSTRUCTW*>(lp);
@@ -372,6 +440,13 @@ static void observe(const CWPSTRUCT& m) {
     bool list=id==26;
     if (list==(m.message==TVM_INSERTITEMW)) return;
     if (GetPropW(h,L"SC2AccelIgnore")) return;
+    // During construction retry at exponentially spaced insertions. The retry
+    // counter belongs to the HWND and disappears with that window.
+    auto attempt=reinterpret_cast<UINT_PTR>(GetPropW(h,L"SC2AccelRetry"));
+    if (attempt && (attempt&(attempt-1))) {
+        SetPropW(h,L"SC2AccelRetry",reinterpret_cast<HANDLE>(attempt+1));
+        return;
+    }
     DWORD_PTR data=0;
     if (list ? GetPropW(h,L"SC2AccelCatalogTable")!=nullptr : GetWindowSubclass(h,treeProc,1,&data)) return;
     wchar_t cls[64]{};
@@ -379,28 +454,29 @@ static void observe(const CWPSTRUCT& m) {
     if (_wcsicmp(cls,list?WC_LISTVIEWW:WC_TREEVIEWW)) return;
     auto style=GetWindowLongW(h,GWL_STYLE);
     struct Signature {
-        bool assets=false, table=false, edit=false, add=false, viewport=false, terrain=false;
+        unsigned assets=0, table=0, edit=0, add=0, viewport=0, terrain=0;
     } signature;
     EnumChildWindows(GetAncestor(h,GA_ROOT),[](HWND child,LPARAM data)->BOOL {
         auto& controls=*reinterpret_cast<Signature*>(data);
         auto id=GetDlgCtrlID(child);
         wchar_t cls[64]{};
         GetClassNameW(child,cls,64);
-        if (id==25 && !_wcsicmp(cls,WC_TREEVIEWW)) controls.assets=true;
-        if (id==26 && !_wcsicmp(cls,WC_LISTVIEWW)) controls.table=true;
-        if (id==38 && !_wcsicmp(cls,L"Button")) controls.add=true;
-        if (id==40 && !_wcsicmp(cls,L"Edit")) controls.edit=true;
-        if (id==22 && !_wcsicmp(cls,L"GfxViewClass")) controls.viewport=true;
-        if ((id==1442||id==1642) && !_wcsicmp(cls,WC_TREEVIEWW)) controls.terrain=true;
+        if (id==25 && !_wcsicmp(cls,WC_TREEVIEWW)) ++controls.assets;
+        if (id==26 && !_wcsicmp(cls,WC_LISTVIEWW)) ++controls.table;
+        if (id==38 && !_wcsicmp(cls,L"Button")) ++controls.add;
+        if (id==40 && !_wcsicmp(cls,L"Edit")) ++controls.edit;
+        if (id==22 && !_wcsicmp(cls,L"GfxViewClass")) ++controls.viewport;
+        if ((id==1442||id==1642) && !_wcsicmp(cls,WC_TREEVIEWW)) ++controls.terrain;
         return TRUE;
     },reinterpret_cast<LPARAM>(&signature));
-    bool scene=signature.assets && signature.table && signature.edit && signature.add;
-    bool terrain=signature.assets && signature.terrain;
+    bool scene=signature.assets==1 && signature.table==1 && signature.edit && signature.add;
+    bool terrain=signature.assets==1 && signature.terrain;
     trace(h,"signature",signature.assets+signature.table*2+signature.edit*4+signature.add*8+signature.viewport*16+signature.terrain*32,style);
-    if ((!scene && !terrain) || (list && !scene)) {
-        SetPropW(h,L"SC2AccelIgnore",HANDLE(1));
+    if ((!scene && !terrain) || (list && !scene) || (id!=25 && !list && !terrain)) {
+        SetPropW(h,L"SC2AccelRetry",reinterpret_cast<HANDLE>(attempt+1));
         return;
     }
+    RemovePropW(h,L"SC2AccelRetry");
     if (list) {
         // A visible, sorted or already populated list must remain entirely native.
         if ((style&(WS_VISIBLE|LVS_OWNERDATA|LVS_SORTASCENDING|LVS_SORTDESCENDING)) ||

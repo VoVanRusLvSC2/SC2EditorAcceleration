@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import hashlib
+from contextlib import ExitStack
+import threading
 import io
 import json
 import os
@@ -83,6 +85,9 @@ def fingerprint(source, locale):
             if path.is_file() and (kind(path.relative_to(source).as_posix(), locale) or path.name.lower() == "t3heightmap"):
                 st = path.stat()
                 digest.update(repr((str(path), st.st_size, st.st_mtime_ns)).encode())
+                # Directory contents may be replaced with timestamps preserved.
+                if kind(path.relative_to(source).as_posix(), locale) in ("text","catalog","trigger","doc"):
+                    digest.update(hashlib.sha256(path.read_bytes()).digest())
     return digest.hexdigest()
 
 
@@ -98,7 +103,7 @@ def field_values(element):
                    if key not in ("id", "Id") and value})
 
 
-def build(source, locale, cache, *, key=None, models_only=False):
+def build(source, locale, cache, *, key=None, models_only=False, cancelled=None):
     if key is None:
         key = fingerprint(source, locale)
     dest = cache / "index" / (key + ".z")
@@ -123,8 +128,7 @@ def build(source, locale, cache, *, key=None, models_only=False):
                            or category == "catalog" and Path(name).stem.casefold() in ("model", "modeldata")):
             components.append(name)
     components.sort(key=lambda name: (not norm(name).startswith("enus."), name))
-    def parse(name):
-        blob = read(source, name)
+    def parse_blob(name, blob):
         rows, labels, deps, warnings = [], {}, [], []
         k = kind(name, locale)
         if k == "text":
@@ -169,12 +173,46 @@ def build(source, locale, cache, *, key=None, models_only=False):
         return rows, labels, deps, warnings
 
     from native import WORKERS
-    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+    from archive import opened, read_open
+    directory = source.is_dir()
+    mode = os.getenv("SC2_ACCEL_MPQ", "original") if not directory else "original"
+    reuse = mode in ("serial","thread")
+    workers = 1 if mode == "serial" else WORKERS
+    local = threading.local()
+    lock = threading.Lock()
+
+    def parse(name):
+        if cancelled and cancelled():
+            raise InterruptedError("Index generation changed")
+        if reuse:
+            if not hasattr(local, "archive"):
+                with lock:
+                    local.archive = handles.enter_context(opened(source))
+            blob = read_open(local.archive, name)
+        else:
+            blob = read(source, name)
+        if not directory or os.getenv("SC2_ACCEL_COMPONENTS") != "1":
+            return parse_blob(name, blob)
+        # Cache only decoding. Object overrides, localization and links are
+        # resolved in deterministic component order on every reconstruction.
+        identity = json.dumps(["parts-v1",locale,name],ensure_ascii=False).encode()
+        part = cache / "parts" / (hashlib.sha256(identity + blob).hexdigest()+".z")
+        try:
+            return json.loads(zlib.decompress(part.read_bytes()))
+        except (OSError,ValueError,zlib.error):
+            parsed = parse_blob(name,blob)
+            atomic(part,zlib.compress(json.dumps(parsed,ensure_ascii=False).encode(),1))
+            return parsed
+
+    # Handles never outlive a build and close after every reader has joined.
+    with ExitStack() as handles, ThreadPoolExecutor(max_workers=workers) as pool:
         for new_rows, new_labels, new_deps, new_warnings in pool.map(parse, components):
             rows.extend(new_rows)
             labels.update(new_labels)
             deps.extend(new_deps)
             warnings.extend(new_warnings)
+    if cancelled and cancelled():
+        raise InterruptedError("Index generation changed")
     result = dict(rows=rows, labels=labels, deps=deps, assets=assets, warnings=warnings)
     if fingerprint(source, locale) != key:
         raise ValueError(f"Источник изменился во время чтения: {source}")

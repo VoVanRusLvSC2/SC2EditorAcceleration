@@ -87,7 +87,8 @@ def select_named_leaf(hwnd, pid, expected, timeout=20):
     """Select one visible tree's named leaf and verify its native caret and label."""
     if ui.pid_of(hwnd) != pid or not modules.map_caption(ui.caption(hwnd)):
         raise ValueError("No matching module document")
-    end = time.monotonic() + timeout
+    begin = time.monotonic()
+    end = begin + timeout
     observed, pending = [], deque()
     trees = [h for h in ui.children(hwnd)
              if ui.cls(h) == "SysTreeView32" and ui.visible(h) and ui.enabled(h)]
@@ -95,18 +96,37 @@ def select_named_leaf(hwnd, pid, expected, timeout=20):
     for hwnd_tree in (project_trees if expected is not None and project_trees else trees):
         native = ui.NativeTree(hwnd_tree)
         caret = ui.tree_message(hwnd_tree, 0x110A, 9)
-        pending.extend((native, node, caret) for node in native.children())
+        pending.append((native, iter(native.children()), caret))
+    visited = 0
     while pending and time.monotonic() < end:
-        tree, node, caret = pending.popleft()
+        # Trigger names are resolved breadth-first. For the specific UI
+        # animation, inspect one layout at a time instead of walking every
+        # top-level screen before visiting a single animation.
+        tree, siblings, caret = pending[0]
+        node = next(siblings, None)
+        if node is None:
+            pending.popleft()
+            continue
+        visited += 1
+        if expected is None:
+            children = iter(tree.children(node))
+            first = next(children, None)
+            if first is not None:
+                from itertools import chain
+                pending.appendleft((tree, chain((first,),children), caret))
+                continue
         label = tree.label(node).strip()
         if len(observed) < 30:
             observed.append((ui.control_id(tree.tree), label))
-        if expected is not None and label.casefold() == "built-in":
+        if expected is not None:
+            if label.casefold()=="built-in":
+                continue
+            pending.append((tree,iter(tree.children(node)),caret))
+            if not label or label.casefold() not in expected:
+                continue
+        elif label != "ShowAnimation [Animation]":
             continue
-        children = list(tree.children(node))
-        pending.extend((tree, child, caret) for child in children)
-        if not label or (expected is None and children) or (expected is not None and label.casefold() not in expected):
-            continue
+        resolved = time.monotonic()
         if node == caret:
             parent = ui.tree_message(tree.tree, 0x110A, 3, node)
             # A map may have a single top-level trigger already selected.
@@ -116,8 +136,12 @@ def select_named_leaf(hwnd, pid, expected, timeout=20):
                 continue
         ui.tree_message(tree.tree, 0x110B, 9, node)
         if ui.tree_message(tree.tree, 0x110A, 9) == node and tree.label(node).strip() == label:
-            return {"treeControlId": ui.control_id(tree.tree), "selectedLabel": label}
-    raise ValueError(f"No matching native tree selection. Observed {observed}")
+            return {"treeControlId": ui.control_id(tree.tree), "selectedLabel": label,
+                    "selectedPath":ui.native_branch(tree,node),
+                    "nodesVisited":visited,"enumerationSeconds":resolved-begin,
+                    "selectionSeconds":time.monotonic()-resolved,
+                    "verification":"caret+label only"}
+    raise ValueError(f"No matching native tree selection after {visited} nodes. Observed {observed}")
 
 
 
