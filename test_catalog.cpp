@@ -240,7 +240,17 @@ static void check() {
         wchar_t message[]=L"Top\0Leaf";
         COPYDATASTRUCT req{catalog::navigationTag,sizeof(message),message};
         auto query=[&](){return reinterpret_cast<HTREEITEM>(SendMessageW(view,WM_COPYDATA,0,reinterpret_cast<LPARAM>(&req)));};
-        assert(original && query()==original);
+        assert(original && query()==original && query()==original);
+        auto duplicateRoot=add(TVI_ROOT,L"Top");
+        assert(duplicateRoot && !query());
+        assert(TreeView_DeleteItem(view,duplicateRoot) && query()==original);
+        TVITEMW change{};
+        change.hItem=top;
+        change.mask=TVIF_TEXT;
+        change.pszText=const_cast<LPWSTR>(L"Renamed");
+        assert(TreeView_SetItem(view,&change) && !query());
+        change.pszText=const_cast<LPWSTR>(L"Top");
+        assert(TreeView_SetItem(view,&change) && query()==original);
         TreeView_Expand(view,top,TVE_EXPAND);
         auto another=add(top,L"Another");
         // A collapsed sibling with unfinished labels must not trigger a scan
@@ -291,9 +301,25 @@ static void check() {
     assert(stateWidth->hits==1 && stateWidth->misses==1);
     SendMessageW(grid,WM_THEMECHANGED,0,0);
     assert(stateWidth->widths.empty());
+    for(UINT message:{WM_SETFONT,WM_DPICHANGED_AFTERPARENT,WM_FONTCHANGE,WM_SETTINGCHANGE}) {
+        assert(ListView_GetStringWidth(grid,label)>0 && !stateWidth->widths.empty());
+        SendMessageW(grid,message,0,0);
+        assert(stateWidth->widths.empty());
+    }
+    assert(ListView_GetStringWidth(grid,label)>0);
+    LVITEMW newValue{};
+    newValue.mask=LVIF_TEXT;
+    newValue.pszText=label;
+    assert(ListView_InsertItem(grid,&newValue)==0);
+    ListView_SetItemText(grid,0,0,label);
+    assert(stateWidth->widths.empty());
+    assert(ListView_GetStringWidth(grid,label)>0);
+    ListView_DeleteAllItems(grid);
+    assert(stateWidth->widths.empty());
     assert(catalog::lastGrid==grid);
+    assert(catalog::live.contains(grid));
     DestroyWindow(grid);
-    assert(catalog::lastGrid==nullptr);
+    assert(catalog::lastGrid==nullptr && !catalog::live.contains(grid));
     SetWindowTextW(root,L"Terrain - [Test.SC2Map]");
     catalog::observe({0,MK_LBUTTON,WM_MOUSEMOVE,root});
     assert(GetPropW(root,L"SC2AccelActiveTick"));

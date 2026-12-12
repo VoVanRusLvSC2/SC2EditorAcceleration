@@ -391,11 +391,20 @@ class Library:
                               ("Data", None)):
             indices = [i for i,row in enumerate(self.rows)
                        if (row[0] in domains if domains else row[0] not in NON_DATA)]
-            self.groups[name] = (indices, SearchIndex([self.terms[i] for i in indices]))
+            self.groups[name] = (indices, self.native_index.subset(indices))
         models = [i for i,row in enumerate(self.rows)
                   if row[0] == "Model" or (row[0] == "Asset" and row[1].lower().endswith(".m3"))]
-        self.groups["Модели"] = (models, SearchIndex([self.terms[i] for i in models]))
+        self.groups["Модели"] = (models, self.native_index.subset(models))
+        self._query_context=threading.local()
         self.search = lru_cache(maxsize=128)(self._search)
+
+    def interactive_search(self,query,group,cancelled):
+        # The cache key must not retain a picker or a generation callback.
+        self._query_context.cancelled=cancelled
+        try:
+            return self.search(query,group)
+        finally:
+            del self._query_context.cancelled
 
     def _search(self, query, group="Все", limit=400):
         terms = query.casefold().replace("\\","/").split()
@@ -403,7 +412,7 @@ class Library:
         if not terms:
             return list(indices[:limit])
         result = []
-        hits = index.find(terms)
+        hits = index.find(terms,cancelled=getattr(self._query_context,"cancelled",None))
         i = hits.find(1)
         while i >= 0 and len(result) < limit:
             result.append(indices[i])

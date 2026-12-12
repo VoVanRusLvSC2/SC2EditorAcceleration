@@ -81,12 +81,31 @@ def start_editor(command):
     hook = None
     try:
         if tid:
-            try:
-                hook = user.SetWindowsHookExW(4, callback, extension._handle, tid)
-            except OSError as exc:
-                record("hook-error", code=exc.winerror)
-            else:
-                record("hook-registered" if hook else "hook-error", code=0 if hook else c.get_last_error())
+            # A new GUI thread may still be starting. Only retry error 87
+            # once on the very same live thread. Never launch another Editor.
+            import win32event
+            for attempt in (1,2):
+                try:
+                    hook = user.SetWindowsHookExW(4,callback,extension._handle,tid)
+                except OSError as exc:
+                    code=exc.winerror
+                else:
+                    code=0 if hook else c.get_last_error()
+                if hook or code!=87 or attempt==2:
+                    record("hook-registered" if hook else "hook-error",code=code,attempt=attempt)
+                    break
+                record("catalog-wait",code=code)
+                try:
+                    user.WaitForInputIdle.argtypes=[w.HANDLE,w.DWORD]
+                    user.WaitForInputIdle.restype=w.DWORD
+                    status=user.WaitForInputIdle(int(process),250)
+                    if status not in (0,win32event.WAIT_TIMEOUT) or \
+                            win32event.WaitForSingleObject(thread,0)!=win32event.WAIT_TIMEOUT:
+                        record("hook-error",code=code,attempt=attempt)
+                        break
+                except (OSError,ValueError):
+                    record("hook-error",code=code,attempt=attempt)
+                    break
         else:
             record("missing-editor-thread")
         yield pid

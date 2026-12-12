@@ -308,19 +308,26 @@ class Picker:
                 selected = (
                     self.results[int(prior[0])] if prior and self.results else None
                 )
-                previous = self.results
-                changed = payload != previous
+                detached=getattr(self,"_detached",[])
+                previous = detached or self.results
+                scope=self.scope.get()
+                same_scope=getattr(self,"_rendered_scope",None)==scope
+                changed = bool(detached) or not same_scope or payload != previous
+                self._rendered_scope=scope
+                self._detached=[]
                 self.results = payload
                 if changed:
                     if prior:
                         self.table.selection_remove(*prior)
                     if len(previous)>len(payload):
                         self.table.delete(*(str(i) for i in range(len(payload),len(previous))))
+                    if detached and payload:
+                        self.table.set_children("",*(str(i) for i in range(min(len(previous),len(payload)))))
                     for i, row in enumerate(payload):
-                        if i<len(previous) and row==previous[i]:
+                        if same_scope and i<len(previous) and row==previous[i]:
                             continue
                         name = row[1] or row[4]
-                        if self.scope.get() != "Модели" and row[4] and row[4] != name:
+                        if scope != "Модели" and row[4] and row[4] != name:
                             name = f"{row[4]} ({name})"
                         values = (row[0], name, row[2], row[3])
                         if i < len(previous):
@@ -536,6 +543,8 @@ class Picker:
         self.open_id = getattr(self, "open_id", 0) + 1
         self.scene_rows = []
         self.results = []
+        self._detached=[]
+        self._rendered_scope=None
         self.targets = {}
         self.busy = False
         self.window = win = tk.Toplevel(self.root)
@@ -666,8 +675,16 @@ class Picker:
         if not preserve:
             self.last_input = time.perf_counter()
             budget.interact(.055)
-            self.results = []
-            self.table.delete(*self.table.get_children())
+            # Hide old IDs immediately. Retain at most one screen of detached
+            # rows until the matching generation arrives or the window closes.
+            if self.results:
+                selected=self.table.selection()
+                if selected:
+                    self.table.selection_remove(*selected)
+                self.table.focus("")
+                self.table.detach(*self.table.get_children())
+                self._detached=self.results
+                self.results=[]
         terms = self.query.get().casefold().replace("\\", "/").split()
         query_path = " ".join(terms) if self.scope.get() == "Модели" else ""
         if self.asset_query != query_path:
@@ -694,7 +711,7 @@ class Picker:
                         return
                     hits = []
                     paths = {}
-                    for i in library.search(query, scope):
+                    for i in library.interactive_search(query,scope,cancelled=lambda:generation!=self.generation):
                         domain, ident, title, _, source, asset, _, component = (
                             library.rows[i]
                         )
@@ -713,7 +730,7 @@ class Picker:
             for rows, index in blocks:
                 if generation != self.generation:
                     return
-                mask = index.find(terms) if terms else None
+                mask = index.find(terms,cancelled=lambda:generation!=self.generation) if terms else None
                 i = 0 if mask is None else mask.find(1)
                 while 0 <= i < len(rows):
                     row = rows[i]
@@ -733,16 +750,27 @@ class Picker:
             started=time.perf_counter()
             try:
                 find()
+            except InterruptedError:
+                return
             finally:
                 if self.diagnostic:
                     record("search-complete", version=generation, elapsed=time.perf_counter()-started,
                            stale=generation!=self.generation)
 
         self.search_job = self.finder.submit(timed_search)
-        # Tk calls stay on the UI thread. Replace the idle timer instead of
-        # waiting up to 150 ms for an already completed short search.
+        # Tk stays on the UI thread. Windows can round a 5 ms timer up to
+        # a whole scheduler tick. Give short queries a bounded chance to
+        # complete between UI events, then fall back to the regular timer.
         self.root.after_cancel(self.timer)
-        self.timer = self.root.after(15, self.poll)
+        until=time.perf_counter()+.002
+        def dispatch(remaining=20):
+            if (not self.window or generation!=self.generation or self.search_job.done()):
+                self.poll()
+            elif remaining and time.perf_counter()<until:
+                self.timer=self.root.after(0,dispatch,remaining-1)
+            else:
+                self.timer=self.root.after(15,self.poll)
+        self.timer=self.root.after_idle(dispatch)
 
     def navigate(self):
         if self.busy or not self.window:
@@ -966,6 +994,8 @@ class Picker:
         if self.window:
             self.window.destroy()
         self.window = None
+        self._detached=[]
+        self.results=[]
         self.anchor = None
         self.root.withdraw()
 

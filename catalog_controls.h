@@ -14,6 +14,29 @@
 // Shared by the launcher extension and the private Toolkit worker.
 // All state is per control, owned by its UI thread.
 namespace catalog {
+// The paired harness selects one candidate per trial. Release builds only
+// compile in the accepted set. All control references are UI-thread local.
+enum Trial : unsigned {
+    MultiControl=1, ReserveTree=2, DirectLabel=4, ReuseLabel=8,
+    WidthCapacity=16, WidthHot=32, WidthReserve=64, TableLookup=128,
+    CompactMove=256, FastReveal=512, TableReserve=1024, PartialEvict=2048, RepeatOpen=4096, RootHandles=8192
+};
+#ifdef V9_BENCH
+static thread_local unsigned trials=0;
+#else
+// Only candidates with verified labels/row identity and a repeatable gain.
+static constexpr unsigned trials=MultiControl|DirectLabel|WidthCapacity|TableLookup|
+                                 RepeatOpen|RootHandles;
+#endif
+static inline bool enabled9(Trial x){return (trials & x)!=0;}
+struct LiveControls {
+    HWND slots[8]{};
+    unsigned cursor=0;
+    void add(HWND h){slots[cursor++%8]=h;}
+    void remove(HWND h){for (auto& s:slots) if(s==h) s=nullptr;}
+    bool contains(HWND h)const {for(auto s:slots) if(s==h) return true;return false;}
+};
+static thread_local LiveControls live;
 static thread_local HWND lastTree=nullptr, lastTable=nullptr, lastGrid=nullptr;
 
 // Read settings once per process. No diagnostic file or timer calls on the normal path.
@@ -34,6 +57,31 @@ static void trace(HWND h, const char* event, size_t count=0, size_t detail=0) {
     fprintf(log,"%llu %p %d %s %zu %zu pid=%lu tid=%lu\n",GetTickCount64(),h,h?GetDlgCtrlID(h):0,event,count,detail,GetCurrentProcessId(),GetCurrentThreadId());
     fflush(log);
 }
+
+// Sampling is opt-in. Time each synchronous message, including any nested
+// control work. Values on different channels must not be added together.
+enum class Channel { Dispatch,Insert,Sort,Expand,Cells,Filter,Show,Width,Count };
+struct Timing {
+    Channel key;
+    LARGE_INTEGER start;
+    explicit Timing(Channel channel):key(channel) {
+        if(tracing()) QueryPerformanceCounter(&start);
+    }
+    ~Timing() {
+        if(!tracing()) return;
+        struct Counts {unsigned long long calls,ticks;};
+        static thread_local Counts counters[static_cast<unsigned>(Channel::Count)]{};
+        static const char* const names[]={"dispatch-qpc","insert-qpc","sort-qpc","expand-qpc",
+                                          "cells-qpc","filter-qpc","show-qpc","width-qpc"};
+        auto index=static_cast<unsigned>(key);
+        auto& stat=counters[index];
+        LARGE_INTEGER now{};
+        QueryPerformanceCounter(&now);
+        stat.ticks+=now.QuadPart-start.QuadPart;
+        ++stat.calls;
+        if(!(stat.calls&(stat.calls-1))) trace(nullptr,names[index],stat.calls,stat.ticks);
+    }
+};
 
 struct Row {
     LPARAM data;
@@ -79,6 +127,7 @@ struct Table {
         if (!pending) return true;
         pending=false;
 
+        Timing timing(Channel::Show);
         trace(h,"materializing",rows.size(),writes);
         ListView_SetItemCount(h,static_cast<int>(rows.size()));
         // The native prefix owns its item data. Retry only the uncommitted suffix.
@@ -136,11 +185,20 @@ static bool validText(LPWSTR text) {
 }
 
 static LRESULT CALLBACK tableProc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
-    auto& table=*reinterpret_cast<Table*>(GetPropW(h,L"SC2AccelCatalogTable"));
+    static thread_local HWND cached=nullptr;
+    static thread_local Table* value=nullptr;
+    Table* current;
+    if(enabled9(TableLookup) && cached==h) current=value;
+    else {
+        current=reinterpret_cast<Table*>(GetPropW(h,L"SC2AccelCatalogTable"));
+        if(enabled9(TableLookup)) {cached=h;value=current;}
+    }
+    auto& table=*current;
     WNDPROC original=table.original;
     auto& rows=table.rows;
 
     if (msg==WM_NCDESTROY) {
+        if(enabled9(TableLookup) && cached==h) {cached=nullptr;value=nullptr;}
         if (lastTable==h) lastTable=nullptr;
         SetWindowLongPtrW(h,GWLP_WNDPROC,reinterpret_cast<LONG_PTR>(original));
         RemovePropW(h,L"SC2AccelCatalogTable");
@@ -167,6 +225,7 @@ static LRESULT CALLBACK tableProc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
         }
         switch(msg) {
         case LVM_DELETEITEM: {
+            Timing timing(Channel::Filter);
             if (wp>=rows.size()) return FALSE;
             int index=static_cast<int>(wp);
             if (rows.size()==1 || rows.size()%4096==0) trace(h,"remove",index,rows.size());
@@ -189,7 +248,13 @@ static LRESULT CALLBACK tableProc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
         case LVM_INSERTITEMW: {
             auto* item=reinterpret_cast<LVITEMW*>(lp);
             if (!item || item->mask!=LVIF_PARAM || static_cast<size_t>(item->iItem)>rows.size()) break;
-            if(static_cast<size_t>(item->iItem)==rows.size()) rows.push_back(Row{item->lParam,{}});
+            if(static_cast<size_t>(item->iItem)==rows.size()) {
+                if(enabled9(TableReserve) && !rows.capacity()) rows.reserve(1024);
+                if(enabled9(CompactMove)) {
+                    rows.emplace_back();
+                    rows.back().data=item->lParam;
+                } else rows.push_back(Row{item->lParam,{}});
+            }
             else rows.insert(rows.begin()+item->iItem,Row{item->lParam,{}});
             if (table.selectionMark>=item->iItem) ++table.selectionMark;
 
@@ -200,6 +265,7 @@ static LRESULT CALLBACK tableProc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
             break;
         case LVM_SETITEMW:
         case LVM_GETITEMW: {
+            Timing timing(Channel::Cells);
             auto* item=reinterpret_cast<LVITEMW*>(lp);
             if (!item || static_cast<size_t>(item->iItem)>=rows.size() || static_cast<unsigned>(item->iSubItem)>1) break;
             auto& row=rows[item->iItem];
@@ -276,6 +342,8 @@ struct Tree {
     // Normalize both representations of the root to TVI_ROOT.
     std::unordered_map<HTREEITEM,size_t> pendingChildren;
     void remember(HTREEITEM item,Branch branch) {
+        if(enabled9(ReserveTree) && pending.empty() && pending.bucket_count()<256)
+            pending.reserve(512);
         auto parent=branch.parent;
         if(pending.emplace(item,std::move(branch)).second) ++pendingChildren[parent];
     }
@@ -315,7 +383,11 @@ struct Tree {
 
     void clearBranches() {
         pendingChildren.clear();
+#ifdef V9_BENCH
+        const bool enabled=[] {
+#else
         static const bool enabled=[] {
+#endif
             wchar_t value[2]{};
             return GetEnvironmentVariableW(L"SC2_ACCEL_PARALLEL_CATALOG",value,2)==1 && value[0]==L'1';
         }();
@@ -365,13 +437,21 @@ struct Tree {
     }
     // Terrain has two hidden palettes whose root is expanded programmatically.
     bool hidden=false;
-    HTREEITEM prepared=nullptr;
+    HTREEITEM prepared=nullptr,prior=nullptr;
     unsigned long long generation=0;
     unsigned paints=0,resizes=0;
-    void invalidate(){prepared=nullptr;++generation;}
+    // Cache only root handles. Always fetch today's text and check for
+    // ambiguity again, even for an identical request on the same document.
+    std::vector<HTREEITEM> roots;
+    void invalidate(){
+        prior=prepared=nullptr;
+        if(enabled9(RootHandles)) roots.clear();
+        ++generation;
+    }
     void reveal(HTREEITEM first) {
         for(auto item=first;item;item=TreeView_GetNextSibling(h,item)) {
             bind(item);
+            if(enabled9(FastReveal) && pending.empty()) break;
             if (TreeView_GetItemState(h,item,TVIS_EXPANDED)&TVIS_EXPANDED)
                 reveal(TreeView_GetChild(h,item));
         }
@@ -406,15 +486,18 @@ struct Tree {
     }
 
     void expand(HTREEITEM parent) {
-        if (hidden || !parent || parent==prepared || pending.empty()) return;
+        Timing timing(Channel::Expand);
+        if (hidden || !parent || parent==prepared || pending.empty() ||
+                (enabled9(RepeatOpen) && prior==parent)) return;
         // TVM_EXPAND can immediately cause TVN_ITEMEXPANDING on the same parent.
         // Never reuse a pass across a mutation or a failed bind.
         auto epoch=generation;
+        if(enabled9(RepeatOpen)) prior=prepared;
         prepared=parent;
         size_t before=pending.size();
         bind(parent);
         bindChildren(parent);
-        if(epoch!=generation) prepared=nullptr;
+        if(epoch!=generation) prior=prepared=nullptr;
         if (before>pending.size()) trace(h,"branch",before-pending.size(),pending.size());
     }
 
@@ -549,21 +632,48 @@ static HTREEITEM modulePath(Tree& tree, const COPYDATASTRUCT& request) {
     auto epoch=tree.generation;
     HTREEITEM match=nullptr;
     unsigned depth=0,visited=0;
+    std::wstring scratch;
     while(part<end) {
         size_t length=wcsnlen_s(part,end-part);
         if(!length || length>510 || ++depth>48) return nullptr;
-        auto child=match ? TreeView_GetChild(tree.h,match) : TreeView_GetRoot(tree.h);
+        bool cached=enabled9(RootHandles) && depth==1 && !tree.roots.empty();
+        auto child=cached ? tree.roots.front() :
+            (match ? TreeView_GetChild(tree.h,match) : TreeView_GetRoot(tree.h));
         match=nullptr;
-        for(auto node=child;node;node=TreeView_GetNextSibling(tree.h,node)) {
+        std::vector<HTREEITEM> roots;
+        size_t position=0;
+        for(auto node=child;node;) {
             if(++visited>32768 || tree.generation!=epoch) return nullptr;
-            std::wstring name;
-            if(!catalogLabel(tree.h,node,name) || tree.generation!=epoch) return nullptr;
-            if(name==part) {
+            bool equal=false;
+            auto deferred=enabled9(DirectLabel) ? tree.pending.find(node) : tree.pending.end();
+            if(deferred!=tree.pending.end()) {
+                // Use exactly the same whitespace and truncation rules as catalogLabel.
+                const auto& text=deferred->second.text;
+                size_t first=0, last=text.size();
+                if(last>=511) return nullptr;
+                while(first<last && labelSpace(text[first])) ++first;
+                while(last>first && labelSpace(text[last-1])) --last;
+                equal=(last-first==length && !wmemcmp(text.data()+first,part,length));
+            } else {
+                std::wstring local;
+                auto& name=enabled9(ReuseLabel) ? scratch : local;
+                if(!catalogLabel(tree.h,node,name) || tree.generation!=epoch) return nullptr;
+                equal=name==part;
+            }
+            if(equal) {
                 if(match) return nullptr;
                 match=node;
             }
+            if(cached) {
+                node=++position<tree.roots.size() ? tree.roots[position] : nullptr;
+            } else {
+                if(enabled9(RootHandles) && depth==1 && roots.size()<=4096) roots.push_back(node);
+                node=TreeView_GetNextSibling(tree.h,node);
+            }
         }
-        if(!match) return nullptr;
+        if(tree.generation!=epoch || !match) return nullptr;
+        if(enabled9(RootHandles) && !cached && depth==1 && roots.size()<=4096)
+            tree.roots.swap(roots);
         part+=length+1;
     }
     return match;
@@ -594,6 +704,7 @@ static LRESULT CALLBACK treeProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id
             RemovePropW(h,navigationProperty);
             trace(h,"module-end",tree.deferred,tree.pending.size());
         }
+        if(enabled9(MultiControl)) live.remove(h);
         if (lastTree==h) lastTree=nullptr;
         RemoveWindowSubclass(GetParent(h),treeOwner,reinterpret_cast<UINT_PTR>(h));
         RemoveWindowSubclass(h,treeProc,id);
@@ -604,6 +715,7 @@ static LRESULT CALLBACK treeProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id
                 (reinterpret_cast<WINDOWPOS*>(lp)->flags&SWP_SHOWWINDOW)) || (msg==WM_PAINT && tree.hidden && (GetWindowLongW(h,GWL_STYLE)&WS_VISIBLE))) {
         tree.visible();
     } else if (msg==TVM_INSERTITEMW && lp) {
+        Timing timing(Channel::Insert);
         auto* src=reinterpret_cast<TVINSERTSTRUCTW*>(lp);
         auto parent=src->hParent;
         bool child=parent && parent!=TVI_ROOT;
@@ -647,8 +759,10 @@ static LRESULT CALLBACK treeProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id
     } else if (msg==TVM_EXPAND && (wp&TVE_EXPAND)) {
         tree.expand(reinterpret_cast<HTREEITEM>(lp));
     } else if (msg==TVM_SORTCHILDREN) {
+        Timing timing(Channel::Sort);
         // The common control compares its own label storage.
         tree.bindChildren(reinterpret_cast<HTREEITEM>(lp));
+        return DefSubclassProc(h,msg,wp,lp);
     } else if (msg==TVM_SELECTITEM || msg==TVM_ENSUREVISIBLE) {
         tree.bind(reinterpret_cast<HTREEITEM>(lp));
     } else if (msg==TVM_MAPHTREEITEMTOACCID) {
@@ -697,11 +811,15 @@ static LRESULT CALLBACK treeProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id
 struct WidthCache {
     std::unordered_map<std::wstring,LRESULT> widths;
     std::wstring scratch;
+    const std::pair<const std::wstring,LRESULT>* hot=nullptr;
+    unsigned long long generation=0;
     size_t hits=0,misses=0;
+    void clear(){hot=nullptr;++generation;widths.clear();}
 };
 static LRESULT CALLBACK widthsProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id,DWORD_PTR data) {
     auto owner=reinterpret_cast<std::shared_ptr<WidthCache>*>(data);
     if(msg==WM_NCDESTROY) {
+        if(enabled9(MultiControl)) live.remove(h);
         if (lastGrid==h) lastGrid=nullptr;
         trace(h,"width-end",(*owner)->hits,(*owner)->misses);
         RemoveWindowSubclass(h,widthsProc,id);
@@ -709,15 +827,28 @@ static LRESULT CALLBACK widthsProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR 
     } else if(msg==WM_SETFONT || msg==WM_THEMECHANGED || msg==WM_SETTINGCHANGE ||
               msg==WM_DPICHANGED || msg==WM_DPICHANGED_AFTERPARENT || msg==WM_FONTCHANGE ||
               msg==LVM_SETEXTENDEDLISTVIEWSTYLE || msg==WM_DISPLAYCHANGE) {
-        (*owner)->widths.clear();
+        (*owner)->clear();
+    } else if(msg==LVM_DELETEALLITEMS) {
+        (*owner)->clear();
+    } else if(msg==LVM_SETITEMTEXTW || msg==LVM_SETITEMTEXTA ||
+              ((msg==LVM_SETITEMW || msg==LVM_SETITEMA) && lp &&
+               (reinterpret_cast<LVITEMW*>(lp)->mask & LVIF_TEXT))) {
+        (*owner)->clear();
     } else if(msg==LVM_GETSTRINGWIDTHW && validText(reinterpret_cast<LPWSTR>(lp))) {
+        Timing timing(Channel::Width);
         const auto text=reinterpret_cast<LPCWSTR>(lp);
         const size_t length=wcsnlen_s(text,257);
         if(length>256) return DefSubclassProc(h,msg,wp,lp);
         auto& cache=**owner;
+        if(enabled9(WidthHot) && cache.hot && cache.hot->first.size()==length &&
+           wmemcmp(cache.hot->first.data(),text,length)==0) {
+            ++cache.hits;
+            return cache.hot->second;
+        }
         cache.scratch.assign(text,length);
         auto it=cache.widths.find(cache.scratch);
         if(it!=cache.widths.end()) {
+            if(enabled9(WidthHot)) cache.hot=&*it;
             auto width=it->second;
             ++cache.hits;
             if(!(cache.hits&(cache.hits-1))) trace(h,"width-hits",cache.hits,cache.misses);
@@ -726,10 +857,18 @@ static LRESULT CALLBACK widthsProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR 
         // Keep both the cache and this key alive across reentrant messages.
         auto state=*owner;
         std::wstring copy=std::move(cache.scratch);
+        auto version=state->generation;
         auto value=DefSubclassProc(h,msg,wp,lp);
-        if(value>0) {
-            if(state->widths.size()>=2048) state->widths.clear();
-            state->widths.emplace(std::move(copy),value);
+        if(value>0 && version==state->generation) {
+            if(enabled9(WidthReserve) && state->widths.bucket_count()<256) state->widths.reserve(512);
+            if(state->widths.size()>=(enabled9(WidthCapacity)?8192u:2048u)) {
+                if(enabled9(PartialEvict)) {
+                    state->hot=nullptr;
+                    for(unsigned n=0;n<128;++n) state->widths.erase(state->widths.begin());
+                } else state->clear();
+            }
+            auto stored=state->widths.emplace(std::move(copy),value);
+            if(enabled9(WidthHot)) state->hot=&*stored.first;
             ++state->misses;
         }
         return value;
@@ -768,6 +907,7 @@ static void attachModule(HWND h,int id,bool list,bool probe=false) {
         if(feature(L"SC2_ACCEL_BUFFERED") && !(GetWindowLongW(h,GWL_STYLE)&LVS_OWNERDATA))
             ListView_SetExtendedListViewStyleEx(h,LVS_EX_DOUBLEBUFFER,LVS_EX_DOUBLEBUFFER);
         lastGrid=h;
+        if(enabled9(MultiControl)) live.add(h);
         trace(h,"attached-widths",id);
     } else {
         const bool layout=id==18 && moduleTitle(root,L"UI - ") && feature(L"SC2_ACCEL_UI");
@@ -789,6 +929,7 @@ static void attachModule(HWND h,int id,bool list,bool probe=false) {
         trace(h,layout?"attached-ui":"attached-triggers",id,tree->defer);
         tree.release();
         lastTree=h;
+        if(enabled9(MultiControl)) live.add(h);
         if(feature(L"SC2_ACCEL_BUFFERED"))
             TreeView_SetExtendedStyle(h,TVS_EX_DOUBLEBUFFER,TVS_EX_DOUBLEBUFFER);
     }
@@ -817,13 +958,15 @@ static void observe(const CWPSTRUCT& m) {
                        m.message==LVM_SETITEMCOUNT || m.message==LVM_INSERTITEMW ||
                        m.message==LVM_INSERTITEMA || m.message==LVM_SETITEMW;
     if(!treeMsg && !listMsg) return;
+    Timing timing(Channel::Dispatch);
     static const bool enabled=[] {
         wchar_t flag[2]{};
         return GetEnvironmentVariableW(L"SC2_ACCEL_CATALOG",flag,2)!=1 || flag[0]!=L'0';
     }();
     if (!enabled) return;
     HWND h=m.hwnd;
-    if (!h || h==lastTree || h==lastTable || h==lastGrid) return;
+    if (!h || h==lastTree || h==lastTable || h==lastGrid ||
+        (enabled9(MultiControl) && live.contains(h))) return;
     auto id=GetDlgCtrlID(h);
     if(treeMsg && (id==18 || id==28)) {
         attachModule(h,id,false,m.message==TVM_GETCOUNT && InSendMessage());

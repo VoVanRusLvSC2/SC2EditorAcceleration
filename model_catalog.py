@@ -5,6 +5,7 @@ import ctypes as c
 from ctypes import wintypes as w
 import json
 import re
+import stat
 import subprocess
 import xml.etree.ElementTree as ET
 import zlib
@@ -149,7 +150,7 @@ def source_stamp(path):
     """Cheap revalidation hint. Persistent cache hits still use a content hash."""
     try:
         info = path.stat()
-        if path.is_dir():
+        if stat.S_ISDIR(info.st_mode):
             return fingerprint(path, "ruRU")
         return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns, change_time(path))
     except FileNotFoundError:

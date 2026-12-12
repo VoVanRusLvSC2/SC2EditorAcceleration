@@ -3,8 +3,8 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyVersion("8.0.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("8.0.0.0")]
+[assembly: System.Reflection.AssemblyVersion("9.0.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("9.0.0.0")]
 [assembly: System.Reflection.AssemblyProduct("SC2 Editor Acceleration")]
 
 internal static class Launcher {

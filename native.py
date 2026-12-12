@@ -19,23 +19,93 @@ MAX_WORKERS = 16
 WORKERS = max(1, min(MAX_WORKERS, int(os.getenv("SC2_ACCEL_THREADS", str(min(MAX_WORKERS, os.cpu_count() or 1))))))
 
 
+# Minimums selected by the paired full-dispatch tests. The standalone
+# harness can enable each candidate at other sizes without rewriting source.
+NARROW=True
+LONGEST=True
+NARROW_MIN=20000
+LONGEST_MIN=50000
+_subset=getattr(lib,"SearchRowsSubset",None)
+if _subset:
+    _subset.argtypes=[Ptr,c.c_int,Ptr,c.c_int,Ptr,c.c_int,Ptr,Ptr,c.c_int]
+    _subset.restype=c.c_int
+
+# Keep one immutable UTF-8 pool alive while any group refers to its rows.
 class SearchIndex:
     def __init__(self, rows):
-        self.rows = (c.c_char_p * len(rows))(*(row.encode() for row in rows))
+        self.rows=(c.c_char_p * len(rows))(*(row.encode() for row in rows))
+        self.indices=None
+        self.length=len(rows)
+        self._previous=None
 
-    def find(self, terms, workers=None):
+    def subset(self,indices):
+        from array import array
+        positions=array("I",indices)
+        if self.indices is not None or (positions and max(positions)>=len(self.rows)):
+            raise ValueError("Invalid native index positions")
+        group=object.__new__(SearchIndex)
+        group.rows=self.rows
+        group.indices=(U*len(positions)).from_buffer(positions)
+        group.length=len(positions)
+        group._previous=None
+        return group
+
+    def find(self, terms, workers=None, *, cancelled=None):
         if workers is None:
-            # Search saturates earlier than terrain decoding on the measured catalog.
-            workers = WORKERS if "SC2_ACCEL_THREADS" in os.environ else min(8, WORKERS)
-        words = (c.c_char_p * len(terms))(*(term.encode() for term in terms))
-        hits = bytearray(len(self.rows))
-        output = (c.c_ubyte * len(hits)).from_buffer(hits)
-        if not 1 <= workers <= MAX_WORKERS:
+            workers=WORKERS if "SC2_ACCEL_THREADS" in os.environ else min(8,WORKERS)
+        if not 1<=workers<=MAX_WORKERS:
             raise ValueError("Worker limit must be 1..16")
-        team = worker_count(workers,len(self.rows),512)
-        with budget.slots(WORKERS,team,foreground=True) as granted:
-            if not lib.SearchRows(self.rows, len(self.rows), words, len(words), output, granted):
+        terms=tuple(terms)
+        previous=self._previous
+        mask=None
+        # The complete mask (not the displayed top 400) is for this exact group.
+        if (NARROW and previous and terms and previous[0] != terms and len(terms)<=16 and
+                not any("\0" in term for term in terms) and
+                all(any(t in term for term in terms) for t in previous[0])):
+            mask=previous[1]
+        ordered=sorted(terms,key=len,reverse=True) if LONGEST and self.length>=LONGEST_MIN and len(terms)>1 else terms
+        words=(c.c_char_p*len(terms))(*(term.encode() for term in ordered))
+        hits=bytearray(self.length)
+        if not self.length:
+            return hits
+        output=(c.c_ubyte*self.length).from_buffer(hits)
+        team=worker_count(workers,self.length,512)
+        with budget.slots(WORKERS,team,foreground=True,cancelled=cancelled) as granted:
+            if not _subset:
+                rows=self.rows if self.indices is None else (c.c_char_p*self.length)(
+                    *(self.rows[i] for i in self.indices))
+                ok=lib.SearchRows(rows,self.length,words,len(terms),output,granted)
+            elif not cancelled or self.length<=65536:
+                if self.indices is None and mask is None:
+                    ok=lib.SearchRows(self.rows,self.length,words,len(terms),output,granted)
+                else:
+                    ok=_subset(self.rows,len(self.rows),self.indices,self.length,words,len(terms),
+                               mask,output,granted)
+            else:
+                # Match the team size between adjacent chunks. Changing the
+                # OpenMP team on every short tail can cost more than the search.
+                step=65536
+                mask_ptr=c.c_char_p(mask) if mask is not None else None
+                for pos in range(0,self.length,step):
+                    if cancelled and cancelled():
+                        raise InterruptedError("Superseded search")
+                    if self.indices is None:
+                        pool=c.byref(self.rows,pos*c.sizeof(Ptr))
+                        size,indices=self.length-pos,None
+                    else:
+                        pool,size=self.rows,len(self.rows)
+                        indices=c.byref(self.indices,pos*c.sizeof(U))
+                    ok=_subset(pool,size,indices,min(step,self.length-pos),words,len(terms),
+                               c.cast(mask_ptr,Ptr).value+pos if mask_ptr else None,
+                               c.byref(output,pos),granted)
+                    if not ok:
+                        break
+            if not ok:
                 raise ValueError("DLL отказалась выполнять поиск")
+        if cancelled and cancelled():
+            raise InterruptedError("Superseded search")
+        if NARROW and terms and len(terms)<=16 and self.length>=NARROW_MIN and _subset and not any("\0" in t for t in terms):
+            self._previous=(terms,bytes(hits))
         return hits
 
 

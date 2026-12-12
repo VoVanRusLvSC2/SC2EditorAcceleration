@@ -26,6 +26,27 @@ API int SearchRows(const char* const* rows, int count, const char* const* words,
     return 1;
 }
 
+// Optional subset iterates local positions; the UTF-8 pool stays with the caller.
+// A prior full mask may be supplied only when the query got strictly narrower.
+API int SearchRowsSubset(const char* const* rows, int count, const unsigned int* indices,
+                         int length, const char* const* words, int wordCount,
+                         const unsigned char* previous, unsigned char* matches, int workers) {
+    if (!rows || !matches || !words || count < 0 || length < 0 || (!indices && length > count) ||
+        wordCount < 0 || workers < 1 || workers > 16) return 0;
+    for (int j=0; j<wordCount; ++j) if (!words[j]) return 0;
+    const int team=(std::min)(workers,(std::max)(1,length/512));
+    int bad=0;
+    #pragma omp parallel for num_threads(team) if(team > 1) schedule(static) reduction(|:bad)
+    for (int i=0; i<length; ++i) {
+        const unsigned n=indices ? indices[i] : static_cast<unsigned>(i);
+        if(n>=static_cast<unsigned>(count) || !rows[n]) {bad=1;continue;}
+        bool hit=!previous || previous[i]!=0;
+        for(int j=0;hit && j<wordCount;++j) hit=std::strstr(rows[n],words[j])!=nullptr;
+        matches[i]=hit;
+    }
+    return !bad;
+}
+
 // HMAP v101 stores two unsigned height terms per vertex. Display relative relief.
 API int DecodeTerrain(const unsigned char* data, size_t bytes, unsigned int* out,
                       unsigned int w, unsigned int h, int workers) {
