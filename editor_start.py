@@ -16,7 +16,12 @@ def main():
     parser.add_argument("map", type=Path, nargs="?")
     args = parser.parse_args()
     profile = os.environ.pop("SC2_V11_FIRST_OPEN", None) == "1"
-    if (profile and os.getenv("SC2_V11_OVERLAP_IDENTITY", "1") == "1"
+    # No extra launcher window for a command-line or drag-and-drop document.
+    fast = os.getenv("SC2_V12_PIPELINE", "1") != "0"
+    if fast:
+        os.environ.setdefault("SC2_ACCEL_INDEX","on-demand")
+        os.environ.setdefault("SC2_V11_FAST_WARM","1")
+    if ((profile or (fast and not args.map)) and os.getenv("SC2_V11_OVERLAP_IDENTITY", "1") == "1"
             and os.getenv("SC2_ACCEL_CATALOG") != "0"):
         from opening_identity import OpeningIdentity
         from project_paths import GAME
@@ -66,7 +71,10 @@ def launch(args, profile, pending=None):
             prime(document,log=record)
         else:
             record("search-deferred")
-    except (OSError,ImportError) as exc:
+            if os.getenv("SC2_V12_PIPELINE","1") != "0" and os.getenv("SC2_V12_MAP_READ","1") != "0":
+                from opening_io import prepare
+                prepare(document, record)
+    except (OSError,ImportError,RuntimeError) as exc:
         record("archive-prime-skipped",reason=type(exc).__name__)
     session = start_editor(editor, pending) if pending else start_editor(editor)
     with session as pid:

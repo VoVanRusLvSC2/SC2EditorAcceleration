@@ -42,16 +42,18 @@ class FirstOpen(unittest.TestCase):
         self.assertTrue(self.args.warm)
         self.assertEqual(os.environ["SC2_ACCEL_WARM_MODULES"], "AI")
 
-    def test_launch_without_read_ahead(self):
+    def test_launch_without_search_index(self):
         import editor_start
         configure(self.args, "UI", [])
         with patch("sys.argv", ["start","--module","UI","Demo.SC2Map"]), \
              patch.object(editor_start, "command", return_value=["exe","-loadfile","Demo.SC2Map"]), \
              patch.object(editor_start, "start_editor", side_effect=InterruptedError) as launch, \
+             patch("opening_io.prepare") as ahead, \
              patch("launch_cache.prime") as prime:
             with self.assertRaises(InterruptedError):
                 editor_start.main()
             prime.assert_not_called()
+            ahead.assert_called_once()
             launch.assert_called_once()
 
     def fixture(self, quick):
