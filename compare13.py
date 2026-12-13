@@ -10,7 +10,7 @@ from direct_open import command,FLAGS
 from opening_io import prepare
 from session13 import monitor,warm_install
 
-ORDER=("Original","V14","V14","Original")
+ORDER=("Original","V15","V15","Original")
 
 
 def trial(args,arm,observer=None):
@@ -39,7 +39,7 @@ def trial(args,arm,observer=None):
             doc.set()
             install.set()
         if not registered:
-            raise RuntimeError("V14 не подключилась. Сравнение остановлено.")
+            raise RuntimeError("V15 не подключилась. Сравнение остановлено.")
     if not seen:
         raise RuntimeError("Нет подтверждения выбранной карты и модуля. Время не учтено.")
     return seen[0]
@@ -54,9 +54,9 @@ def report(module,values):
     count=len(values)//2*2
     if count:
         a,b=[median(v for arm,v in zip(ORDER,values[:count]) if arm==key) for key in ORDER[:2]]
-        lines.append(f"По полным парам ({count//2}) медианы Original {a:g} мс и V14 {b:g} мс.")
+        lines.append(f"По полным парам ({count//2}) медианы Original {a:g} мс и V15 {b:g} мс.")
         if a and b:
-            lines.append(f"Original / V14 = {a/b:.2f}×. Изменение времени {(b/a-1)*100:+.1f}%.")
+            lines.append(f"Original / V15 = {a/b:.2f}×. Изменение времени {(b/a-1)*100:+.1f}%.")
     lines.append("Порядок и файловый кэш влияют на результат. Для проверки повторите серию.")
     return "\n".join(lines)+"\n"
 
@@ -71,7 +71,7 @@ def compare(root,module):
     def identity():
         return [(s.st_size,s.st_mtime_ns,s.st_ino) for s in (Path(p).stat() for p in (args[0],args[4]))]
     initial=identity()
-    folder=Path(__file__).parent/"V14 Reports"
+    folder=Path(__file__).parent/"V15 Reports"
     folder.mkdir(exist_ok=True)
     file=folder/f"Compare-{time.time_ns()}-{module}.txt"
     values=[]
@@ -98,7 +98,7 @@ def main():
         os.environ.pop(key,None)
     os.environ["SC2_V13_REPORT"]="1"
     root=tk.Tk()
-    root.title("SC2 Editor · Original / V14")
+    root.title("SC2 Editor · Original / V15")
     ttk.Label(root,text="Первый модуль при открытии карты").pack(padx=28,pady=12)
     menu=ttk.Combobox(root,values=list(FLAGS),state="readonly")
     menu.set("Triggers")

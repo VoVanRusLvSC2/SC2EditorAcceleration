@@ -69,7 +69,7 @@ def warm_install(log):
     if os.getenv("SC2_V13_PRELOAD","1")=="1":
         for role in ("index","runtime"):
             try:
-                threading.Thread(target=work,args=(role,),daemon=True,name="V14-"+role).start()
+                threading.Thread(target=work,args=(role,),daemon=True,name="V15-"+role).start()
             except RuntimeError:
                 break
     return cancel
@@ -79,7 +79,7 @@ def start_report():
     if os.getenv("SC2_V13_REPORT","1")=="0":
         return
     try:
-        folder=Path(__file__).resolve().parent/"V14 Reports"
+        folder=Path(__file__).resolve().parent/"V15 Reports"
         folder.mkdir(exist_ok=True)
         stem=time.strftime("%Y%m%d-%H%M%S")+"-"+str(os.getpid())
         os.environ.setdefault("SC2_ACCEL_LAUNCH_LOG",str(folder/(stem+".jsonl")))

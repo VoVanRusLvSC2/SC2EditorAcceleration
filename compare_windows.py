@@ -37,6 +37,25 @@ def sample(frame,module):
     return (len(controls),tuple(sorted(counts)))
 
 
+def scene_proof(lines,expected):
+    seen=False
+    actual=[]
+    for line in lines:
+        fields=line.strip().split(",")
+        if len(fields)!=4:
+            return None
+        _,event,a,b=fields
+        if event=="scene-failure":
+            return None
+        if event=="asset-tree" and a=="25":
+            seen=True
+        if seen and event=="scene-count" and a==str(expected) and b.isdecimal():
+            actual.append(int(b))
+    if len(actual)<2 or expected<=0 or not 0<actual[0]<=expected:
+        return None
+    return actual[0]
+
+
 class Series:
     def __init__(self,path,notify):
         self.path=path
@@ -46,6 +65,22 @@ class Series:
         self.history=[]
         self.context={}
         self.counts={}
+        self.scene_verified=None
+
+    def verify_scene(self,path):
+        self.scene_verified=False
+        if "Cutscenes" not in self.counts:
+            return
+        expected=[n for k,n in self.counts["Cutscenes"][1] if k==25]
+        if len(expected)!=1:
+            return
+        try:
+            actual=scene_proof(path.read_text(encoding="ascii").splitlines(),expected[0])
+        except (OSError,ValueError):
+            actual=None
+        self.scene_verified=actual is not None
+        self.values["Каталог / строки Win32 при первой проверке"]=(
+            f"{expected[0]} / {actual}" if self.scene_verified else "V15 не подтверждена, замер исключён")
 
     def observe(self,pid,started,log,target,module):
         def event(kind,**e):
@@ -88,13 +123,13 @@ class Series:
 
 
 def render(runs):
-    lines=["SC2 Editor • Original / V14 • мс",
+    lines=["SC2 Editor • Original / V15 • мс",
            "Start включает запуск и карту. Остальные строки — от команды меню до первого",
            "ответа с повторным подтверждением числа контролов и строк через 150 мс.",
            "Опрос каждые 25 мс плюс время проверок. Загрузка всех панелей не гарантирована.",
            "Сравниваются только полные пары с одинаковой последовательностью окон.",
            "Коэффициент больше 1 означает ускорение. Время указано по медиане.","",
-           "Окно | Original | V14 | × | пар"]
+           "Окно | Original | V15 | × | пар"]
     keys=["Start Text","Cutscenes"] if len(WINDOWS)==2 else ["Start Text","Start Triggers",*WINDOWS]
     for key in keys:
         pairs=[]
@@ -102,6 +137,7 @@ def render(runs):
             a,b=runs[i:i+2][::1 if i==0 else -1]
             x,y=a.values.get(key),b.values.get(key)
             if (isinstance(x,(int,float)) and isinstance(y,(int,float)) and min(x,y)>0
+                    and (key!="Cutscenes" or b.scene_verified is not False)
                     and a.context.get(key)==b.context.get(key)
                     and a.counts.get(key.removeprefix("Start "))==b.counts.get(key.removeprefix("Start "))):
                 pairs.append((x,y))
@@ -134,7 +170,7 @@ def main():
                                         filetypes=[("StarCraft II","*.SC2Map *.SC2Mod")])
         if not path:
             return
-        folder=Path(__file__).parent/"V14 Reports"
+        folder=Path(__file__).parent/"V15 Reports"
         folder.mkdir(exist_ok=True)
         dest=folder/f"Windows-{time.time_ns()}.txt"
         def identity():
@@ -154,7 +190,15 @@ def main():
                 raise RuntimeError("Изменился файл карты или редактора.")
             run=Series(path,lambda status:messagebox.showinfo("Окна SC2",f"Результат — {status}. "
                         "Закройте редактор без сохранения для продолжения."))
-            trial(args,arm,run.observe)
+            marks=dest.with_suffix(f".{i+1}.csv")
+            if arm!="Original":
+                os.environ["SC2_V13_MARKS"]=str(marks.resolve())
+            try:
+                trial(args,arm,run.observe)
+            finally:
+                os.environ.pop("SC2_V13_MARKS",None)
+            if arm!="Original":
+                run.verify_scene(marks)
             if identity()!=initial:
                 raise RuntimeError("Файл изменился. Замер исключён.")
             runs.append(run)

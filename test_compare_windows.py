@@ -102,3 +102,15 @@ class Windows(unittest.TestCase):
         with patch.multiple(c.ui,children=lambda f:[25,26],control_id=lambda h:h,
                             cls=lambda h:"SysTreeView32" if h==25 else "SysListView32"),patch.object(c.win,"send_timeout",return_value=1):
             self.assertIsNone(c.sample(5,"Cutscenes"))
+
+    def test_require_two_native_counts(self):
+        marks=["1,asset-tree,25,0","2,scene-count,12182,30","3,scene-count,12182,30"]
+        self.assertEqual(c.scene_proof(marks,12182),30)
+        for incomplete in (marks[1:],marks[:2],marks+["4,scene-failure,10,0"],marks+["bad"]):
+            self.assertIsNone(c.scene_proof(incomplete,12182))
+        self.assertIsNone(c.scene_proof(marks,100))
+        a,_=self.simulate("Text")
+        b,_=self.simulate("Text")
+        b.scene_verified=False
+        self.assertIn("Cutscenes | нет сопоставимой",c.render([a,b]))
+        self.assertIn("Triggers | 50.0",c.render([a,b]))
