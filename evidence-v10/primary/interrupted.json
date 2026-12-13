@@ -1,0 +1,104 @@
+{
+  "harnessSHA": "e426f427a35527d4913393a6be03cde35bc956c5a8c46b85929ad69e12e5d95b",
+  "sequence": 2,
+  "desktop": "Default",
+  "editor": "5.0.17.33209",
+  "editorSHA": "c31f1ac714f237a0190179f5dbb49298c8e2dbcbda30008297a316b1b18394c4",
+  "variant": "V10",
+  "map": "DustlineJunction",
+  "mapSHA": "112565f32eda77d89fd4821d83a9585057783235695b9bb4ba631542fbf0d7e3",
+  "steps": [
+    {
+      "module": "Text",
+      "at": 18.625833500002045,
+      "seconds": 18.625833500002045,
+      "caption": 18.576674299998558,
+      "foreground": true,
+      "active": true,
+      "confirmedAt": 19.656750199996168,
+      "activeAtCheck": false,
+      "cpu": 13.5625,
+      "peakMiB": 800.99609375
+    },
+    {
+      "module": "UI",
+      "at": 25.01436200000171,
+      "seconds": 5.234711299999617,
+      "caption": 5.234575700000278,
+      "foreground": true,
+      "active": true,
+      "confirmedAt": 25.473165600000357,
+      "activeAtCheck": false,
+      "cpu": 14.84375,
+      "peakMiB": 841.65234375
+    }
+  ],
+  "clean": false,
+  "busy": [
+    {
+      "at": 4.012101000000257,
+      "document": false,
+      "cleared": 4.695543900001212
+    },
+    {
+      "at": 22.784603599997354,
+      "document": true,
+      "cleared": 25.007849000001443
+    }
+  ],
+  "overlap": [],
+  "launcherSHA": "e8c20fccff01b3a93779628ee34833cef61d5f2629364a0e60f561631ab7694f",
+  "catalogSHA": "df156af988566b63d8ffc73209bb1d3b3092188498b73835a60c70c0b26cad70",
+  "helperSHA": "6d60eea1d440aab028dc3bdc2ecaea806478a68c570697e7b789e63cb932ff8c",
+  "startUTC": "2026-12-13T10:26:58.027109+00:00",
+  "identityVerified": true,
+  "desktopVerified": true,
+  "editorCreated": 0.5101401756255655,
+  "firstWindow": 4.112617799997679,
+  "expectedDLLs": true,
+  "error": "(1400, 'GetClassName', 'Invalid window handle.')",
+  "duration": 26.323975499995868,
+  "endUnix": 1797157644.3526251,
+  "endClock": 42014.453,
+  "originalsOK": true,
+  "copyOK": true,
+  "receipt": {
+    "source": "launch.jsonl and catalog.log, limited to matching editor process and thread",
+    "catalog": {
+      "extension-ready": 1,
+      "dispatch-qpc": 7,
+      "label-start": 1
+    },
+    "events": [
+      {
+        "event": "editor-identity",
+        "sha256": "c31f1ac714f237a0190179f5dbb49298c8e2dbcbda30008297a316b1b18394c4"
+      },
+      {
+        "event": "compatibility",
+        "reason": "compatible"
+      },
+      {
+        "event": "editor-created"
+      },
+      {
+        "event": "catalog-wait",
+        "code": 87
+      },
+      {
+        "event": "hook-registered",
+        "code": 0,
+        "attempt": 2
+      },
+      {
+        "event": "first-open-priority",
+        "module": "Text",
+        "priority": 32768
+      },
+      {
+        "event": "anchor-ready"
+      }
+    ]
+  },
+  "excluded": true
+}

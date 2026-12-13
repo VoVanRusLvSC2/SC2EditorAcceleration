@@ -1,0 +1,45 @@
+{
+  "desktop": "Default",
+  "editor": "5.0.17.33209",
+  "editorSHA": "c31f1ac714f237a0190179f5dbb49298c8e2dbcbda30008297a316b1b18394c4",
+  "variant": "stock",
+  "map": "DustlineJunction",
+  "mapSHA": "112565f32eda77d89fd4821d83a9585057783235695b9bb4ba631542fbf0d7e3",
+  "steps": [
+    {
+      "module": "Text",
+      "at": 54.21575429999939,
+      "seconds": 54.21575429999939,
+      "foreground": false
+    },
+    {
+      "module": "UI",
+      "at": 57.52151050000248,
+      "seconds": 2.1205355000056443,
+      "foreground": false
+    }
+  ],
+  "clean": false,
+  "busy": [
+    {
+      "at": 4.324958899997,
+      "document": false,
+      "cleared": 5.101891700003762
+    },
+    {
+      "at": 14.593260100002226,
+      "document": false,
+      "cleared": 14.850564200001827
+    }
+  ],
+  "startUTC": "2026-12-13T09:58:43.124870+00:00",
+  "identityVerified": true,
+  "firstWindow": 4.426017899997532,
+  "expectedDLLs": true,
+  "error": "Unstable module",
+  "duration": 58.19868940000015,
+  "originalsOK": true,
+  "copyOK": true,
+  "excluded": true,
+  "reason": "Pilot required the module to be active. A concurrent game was observed, Text already answered before activation, and Messages took focus after UI. Harness ended the pilot. No sustained hang confirmed."
+}
