@@ -1,3 +1,9 @@
+# SC2 Editor Acceleration V15
+
+[Windows preview](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/releases/tag/v15) · [Measurements](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/tree/v15/evidence-v15) · [Инструкция](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/blob/v15/V15_RU.md) · [Setup](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/blob/v15/INSTALL_V15_EN.md)
+
+**First opening of Cutscenes after Text** took 18.40 s without the extension and 14.26 s with V15 by median across five paired trials. The difference between the two medians is 4.14 s (22.5%, 1.29×). The median of the five individual time savings was 3.04 s. V15 was faster in 4/5 pairs. These are isolated offscreen Editor tests with one fixture. Launch **Compare Cutscenes.cmd** to measure your map.
+
 # SC2 Editor Acceleration V14
 
 [Windows preview](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/releases/tag/v14) · [Measurements](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/tree/v14/evidence-v14) · [Инструкция](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/blob/v14/V14_RU.md) · [Setup](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/blob/v14/INSTALL_V14_EN.md)
