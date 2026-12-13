@@ -12,7 +12,12 @@ enum Candidate10 : unsigned { EagerText=1, RootNames=2, BranchNames=4, RecentPat
 #ifdef V9_BENCH
 #define SC2_V10_TRIAL 0
 #else
-#define SC2_V10_TRIAL (EagerText|RootNames|BranchNames|RecentPaths|LocalRename|PatchLabel|MorePaths|MoreGroups|WideGroups|ReuseFallback|ChildHandles|LateNavigation|ObserveLabels|NativePalette|RememberPalette)
+#ifdef SC2_V12_BASELINE
+#define SC2_BRANCH_POLICY 0
+#else
+#define SC2_BRANCH_POLICY ChildLists
+#endif
+#define SC2_V10_TRIAL (SC2_BRANCH_POLICY|EagerText|RootNames|BranchNames|RecentPaths|LocalRename|PatchLabel|MorePaths|MoreGroups|WideGroups|ReuseFallback|ChildHandles|LateNavigation|ObserveLabels|NativePalette|RememberPalette)
 #endif
 #endif
 static constexpr bool experiment(Candidate10 bit) {return (SC2_V10_TRIAL & bit)!=0;}

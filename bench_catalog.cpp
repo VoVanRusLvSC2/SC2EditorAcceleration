@@ -39,6 +39,9 @@ static void check(){
     control(L"EDIT",40);control(L"BUTTON",38);
     HWND list=control(WC_LISTVIEW,26,LVS_REPORT);
     for(int count:{1000,5000,20000}) for(int per:{count,100}) for(int mode:{0,1,2,3}) {
+#ifdef SC2_V12_PAIRS
+        if(mode!=2 || (count!=5000 && count!=1000)) continue;
+#endif
         if(GetEnvironmentVariableW(L"SC2_SHORT_TEST",nullptr,0) && (mode!=2 || count!=5000 || per!=count)) continue;
         HWND tree=control(WC_TREEVIEW,25,WS_VISIBLE);
         if(mode==2) catalog::observe({0,0,TVM_INSERTITEMW,tree});
@@ -80,6 +83,10 @@ static void check(){
         auto mem=bytes();
         visits=0;t=ms();
         TreeView_Expand(tree,first,TVE_EXPAND);
+#ifdef SC2_V12_PAIRS
+        for(auto p=TreeView_GetNextSibling(tree,first);p;p=TreeView_GetNextSibling(tree,p))
+            assert(TreeView_Expand(tree,p,TVE_EXPAND));
+#endif
         auto expand=ms()-t;
         unsigned v=visits;
         TreeView_Expand(tree,first,TVE_COLLAPSE);
@@ -103,6 +110,10 @@ static void check(){
         TreeView_DeleteAllItems(tree);assert(!TreeView_GetCount(tree));
         DestroyWindow(tree);fflush(stdout);
     }
+#ifdef SC2_V12_PAIRS
+    DestroyWindow(root);assert(SetThreadDesktop(old));CloseDesktop(desk);
+    return;
+#endif
     HWND probe=control(WC_TREEVIEW,25);
     if(GetEnvironmentVariableW(L"SC2_OBSERVER_BENCH",nullptr,0)) {
         const auto start=ms();

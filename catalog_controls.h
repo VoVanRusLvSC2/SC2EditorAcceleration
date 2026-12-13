@@ -373,6 +373,15 @@ struct Tree {
     bool fixedLabels=false;
     bool navigation=false;
     bool defer=true;
+#ifndef SC2_V12_BASELINE
+    // Scoped to consecutive append bursts on the asset tree. No cross-control state.
+    HTREEITEM collapsedParent=nullptr;
+    unsigned long long burstEpoch=0;
+    void breakBurst() noexcept { collapsedParent=nullptr; ++burstEpoch; }
+#endif
+    bool collapsed(HTREEITEM parent) {
+        return !(TreeView_GetItemState(h,parent,TVIS_EXPANDED)&TVIS_EXPANDED);
+    }
     size_t deferred=0;
     HWND h;
     // Stable HTREEITEMs and editor-owned lParams are needed immediately for
@@ -603,6 +612,9 @@ static LRESULT CALLBACK treeOwner(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR i
     auto* tree=reinterpret_cast<Tree*>(data);
     if (msg==WM_NOTIFY && lp) {
         auto* n=reinterpret_cast<NMTREEVIEWW*>(lp);
+#ifndef SC2_V12_BASELINE
+        if(n->hdr.hwndFrom==tree->h) tree->breakBurst();
+#endif
         if (n->hdr.hwndFrom==tree->h && (n->hdr.code==TVN_ITEMEXPANDINGW || n->hdr.code==TVN_ITEMEXPANDINGA)
             && (n->action&TVE_EXPAND)) tree->expand(n->itemNew.hItem);
     }
@@ -801,6 +813,13 @@ static HTREEITEM modulePath(Tree& tree, const COPYDATASTRUCT& request) {
 #include "catalog_active.h"
 static LRESULT CALLBACK treeProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id,DWORD_PTR data) {
     auto& tree=*reinterpret_cast<Tree*>(data);
+#ifndef SC2_V12_BASELINE
+    // Keep only inert metadata updates between siblings. Any expansion,
+    // input, sort, deletion, nested insert or other message expires the hint.
+    const bool metadata=msg==TVM_SETITEMW && lp &&
+        !(reinterpret_cast<const TVITEMW*>(lp)->mask & ~(TVIF_PARAM|TVIF_IMAGE|TVIF_SELECTEDIMAGE));
+    if(msg!=TVM_INSERTITEMW && !metadata) tree.breakBurst();
+#endif
     // Save the procedure, never the tree object, across synchronous calls or deletion.
     const auto pass=[original=tree.originalTree](HWND window,UINT code,WPARAM first,LPARAM second) {
         return original?CallWindowProcW(original,window,code,first,second):
@@ -962,8 +981,15 @@ static LRESULT CALLBACK treeProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id
             }
             tree.captured.reset();
         }
+#ifndef SC2_V12_BASELINE
+        const bool sameBurst=child && tree.collapsedParent==parent;
+        tree.breakBurst();
+        const auto appendEpoch=tree.burstEpoch;
+#else
+        constexpr bool sameBurst=false;
+#endif
         if (tree.defer && src->hInsertAfter==TVI_LAST && src->item.mask==TVIF_TEXT && validText(src->item.pszText) &&
-            (tree.hidden || (child && !(TreeView_GetItemState(h,parent,TVIS_EXPANDED)&TVIS_EXPANDED)))) {
+            (tree.hidden || (child && (sameBurst || tree.collapsed(parent))))) {
             Branch branch;
             branch.parent=parent ? parent : TVI_ROOT;
             tree.assignLabel(branch.text,src->item.pszText);
@@ -977,12 +1003,20 @@ static LRESULT CALLBACK treeProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id
             insert.item.mask=TVIF_TEXT;
             wchar_t empty[]=L"";
             insert.item.pszText=empty;
+#ifndef SC2_V12_BASELINE
+            const auto stable=tree.burstEpoch;
+#endif
             auto result=pass(h,msg,wp,reinterpret_cast<LPARAM>(&insert));
             if (result) {
                 if(cursor && cursor->epoch==epoch) {
                     cursor->parent=parent;
                     cursor->item=reinterpret_cast<HTREEITEM>(result);
                 }
+#ifndef SC2_V12_BASELINE
+                if(!tree.navigation && !tree.hidden && child && stable==tree.burstEpoch &&
+                   (stable==appendEpoch || stable==appendEpoch+1))
+                    tree.collapsedParent=parent;
+#endif
                 tree.remember(reinterpret_cast<HTREEITEM>(result),std::move(branch));
                 ++tree.deferred;
                 if(tree.navigation && !(tree.deferred&(tree.deferred-1)))

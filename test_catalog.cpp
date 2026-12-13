@@ -228,6 +228,32 @@ static void check() {
         TreeView_DeleteAllItems(view);
     };
     exercise(tree,false);
+    // V12 asset burst: do not carry the collapsed state across an expansion,
+    // a delete/reinsert sequence, an unrelated parent or a native sort.
+    {
+        DWORD_PTR ref=0;
+        assert(GetWindowSubclass(tree,catalog::treeProc,1,&ref));
+        auto& pending=reinterpret_cast<catalog::Tree*>(ref)->pending;
+        auto add=[&](HTREEITEM parent) {
+            TVINSERTSTRUCTW x{};x.hParent=parent;x.hInsertAfter=TVI_LAST;
+            x.item.mask=TVIF_TEXT;x.item.pszText=label;
+            auto item=TreeView_InsertItem(tree,&x);assert(item);return item;
+        };
+        auto top=add(TVI_ROOT);
+        for(int i=0;i<256;++i) {
+            auto item=add(top);
+            if(i%3==0) assert(TreeView_DeleteItem(tree,item));
+        }
+        assert(!pending.empty());
+        assert(TreeView_Expand(tree,top,TVE_EXPAND));
+        assert(pending.empty());
+        add(top);add(top);assert(pending.empty());
+        auto other=add(TVI_ROOT);
+        add(other);add(other);add(top);assert(pending.size()==2);
+        assert(TreeView_SortChildren(tree,other,FALSE));
+        assert(pending.empty());
+        assert(TreeView_DeleteAllItems(tree));
+    }
     auto hiddenPalette=control(WC_TREEVIEW,1442);
     exercise(hiddenPalette,true);
     if(catalog::experiment(catalog::RememberPalette)) {
