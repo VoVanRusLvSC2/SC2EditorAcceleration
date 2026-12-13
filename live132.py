@@ -29,7 +29,8 @@ def counts(h):
     return len(controls),rows
 import toolkit
 from contextlib import contextmanager
-toolkit.SDK=ROOT.parent/".work/sdk-launch-v7"
+release=os.getenv("SC2_LAB_RELEASE")=="1"
+toolkit.SDK=ROOT/".work/sdk-lab15" if release else ROOT.parent/".work/sdk-launch-v7"
 
 @contextmanager
 def extension(pid,h):
@@ -45,7 +46,13 @@ def extension(pid,h):
         note("schedule",schedule)
         return
     if ui.pid_of(h)!=pid:raise RuntimeError("Wrong worker")
-    dll=c.WinDLL(str(ROOT/".work/live-native/ready.dll"))
+    library=ROOT/"bin/SC2EditorCatalog.dll" if release else ROOT/".work/live-native/ready.dll"
+    if release and os.getenv("SC2_LAB_REFERENCE")=="14":
+        library=ROOT/".work/unpacked14/bin/SC2EditorCatalog.dll"
+        if hashlib.sha256(library.read_bytes()).hexdigest()!="1ca5c65d639feb1ae8571a6c4e9b49ee871f901fac57f96a81c73c1481085448":
+            raise ValueError("Reference DLL mismatch")
+    note("dll",hashlib.sha256(library.read_bytes()).hexdigest())
+    dll=c.WinDLL(str(library))
     hook=m.api("SetWindowsHookExW",m.w.HANDLE,c.c_int,c.c_void_p,m.w.HMODULE,m.w.DWORD)
     remove=m.api("UnhookWindowsHookEx",m.w.BOOL,m.w.HANDLE)
     if sys.argv[2] in ("fill","counts","assets","plain"):
@@ -133,6 +140,29 @@ def measure(pid,desk,started):
                     ui.tree_message(tree.tree,0x110B,9,node)
                     assert ui.tree_message(tree.tree,0x110A,9)==node and responsive(active,ui.caption(active))
                     note("selection",len(route),hashlib.sha256(repr(route).encode()).hexdigest())
+                    if os.getenv("SC2_TEST_FILTER")=="1":
+                        full=ui.tree_message(tree.tree,0x1105)
+                        for query in ("Marine",""):
+                            ui.cutscene_filter(pid,active,query)
+                            deadline=clock()+20
+                            while clock()<deadline:
+                                time.sleep(.2)
+                                total=ui.tree_message(tree.tree,0x1105)
+                                if (0<total<full if query else total==full) and responsive(active,ui.caption(active)):
+                                    time.sleep(.3)
+                                    if ui.tree_message(tree.tree,0x1105)==total:break
+                            else:raise RuntimeError("filter did not settle")
+                            note("filter" if query else "restored",total)
+                            if query:
+                                deadline=clock()+180
+                                items=list(ui.tree_rows(tree,lambda:clock()>deadline))
+                                assert len(items)==total
+                                note("filtered-digest",hashlib.sha256(repr([(t,b) for _,t,b in items]).encode()).hexdigest())
+                                match=next(i for i,s,b in items if not b and "marine" in s.casefold())
+                                ui.tree_message(tree.tree,0x110B,9,match)
+                                assert ui.tree_message(tree.tree,0x110A,9)==match
+                            else:
+                                assert closed_folder() and ui.tree_message(tree.tree,0x1105)==full
     finally:
         proc.Close()
 
@@ -165,9 +195,10 @@ def run():
     from catalog_launch import compatibility,control_defaults
     exe=Path(command(copy,"Text")[0])
     if compatibility(exe)!="compatible":raise RuntimeError("Unsupported editor")
-    os.environ["SC2_ACCEL_CATALOG"]="0"
+    os.environ["SC2_LAB_BUILTIN"]="0"
+    os.environ["SC2_ACCEL_CATALOG"]="1" if release and sys.argv[2]=="assets" else "0"
     if sys.argv[2] not in ("stock","base","plain"):
-        os.environ["SC2_ASSET_INDEX"]=str(directory.parent/"assets14.dat")
+        os.environ["SC2_ASSET_INDEX"]=str(directory.parent/("assets15final.dat" if release else "assets14.dat"))
         os.environ["SC2_TRAFFIC"]=str(directory/"ops.txt")
         control_defaults(os.environ)
         os.environ.update(SC2_CATALOG_LOG=str(directory/"native.log"),SC2_LAB_CATALOG="1",SC2_ACCEL_CATALOG_HOST=str(exe),SC2_V13_MARKS=str(directory/"events.csv"))
