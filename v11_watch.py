@@ -239,6 +239,7 @@ class WindowView:
         ordered = []
         failed = []
         blocked = False
+        dialogs = Counter()
 
         @win.Callback
         def visit(h, _):
@@ -256,6 +257,10 @@ class WindowView:
                         self.work["dialog_" + role] += 1
                         if role != "messages":
                             blocked = True
+                            owner = gui.GetWindow(h, 4)  # GW_OWNER
+                            scope = ("none" if not owner else
+                                     "editor" if identity(owner)[1] == stream.pid else "external")
+                            dialogs[role + "_" + scope] += 1
                     return True
                 module = name.split(" - [", 1)[0]
                 key = stream.bind(h)
@@ -287,6 +292,7 @@ class WindowView:
             raise c.WinError(c.get_last_error())
         stop = Clock()
         self._bill("collect", start)
+        self.blockers = dict(dialogs)
         return Observation(stop, tuple(ordered), blocked)
 
     def still_matches(self, frame):

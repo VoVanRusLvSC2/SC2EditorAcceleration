@@ -476,7 +476,10 @@ class Owned:
         while events.WaitForSingleObject(self.handle, 800) != 0 and self.elapsed() < deadline:
             display()
             observed = self.view.collect()
-            enforce(not observed.blocked, "Dialog on exit")
+            if observed.blocked:
+                self.record["exitDialog"] = dict(at=self.elapsed(), counts=self.view.blockers)
+                self.save()
+                raise InvalidRun("Dialog on exit")
             for frame in observed.frames:
                 key = frame.window
                 if key.hwnd in closed or not frame.visible or not frame.menu:
