@@ -1,0 +1,127 @@
+{
+  "start": "2026-12-13T07:05:56.215931+00:00",
+  "settings": {
+    "name": "branch-v9-final",
+    "cases": [
+      "UI:repeat:1000:1:10",
+      "UI:varied:5000:1:100",
+      "Triggers:repeat:5000:6:100",
+      "Triggers:varied:20000:6:1000",
+      "UI:reset:50000:1:100"
+    ],
+    "events": 12,
+    "pairs": 21,
+    "reverse": true
+  },
+  "owners": [
+    "efb7ae456e0c3b97749f3dcadbe683f047b4d5982bea044fe6fea59eee8208b5",
+    "1718da639e93c806cbb2e51df5761552ee0fea7e72fa2fb5847c49b0b9752b7b"
+  ],
+  "helpers": [
+    "0213a69a7292af866f703e9ee58ee09005955f4095b63767b9c107f5dbd5b1e0",
+    "10edb9849a66db8fb827f1854700edabf15a3c70e54c6885aeab6453372c0b0a"
+  ],
+  "first": [
+    {
+      "case": "UI:repeat:1000:1:10",
+      "arm": 0,
+      "ms": 104.8159999991185,
+      "cpu_ms": 31.25,
+      "private": 1748992,
+      "rss": 7753728,
+      "handles": 106,
+      "route": 0
+    },
+    {
+      "case": "UI:repeat:1000:1:10",
+      "arm": 1,
+      "ms": 46.121100000164006,
+      "cpu_ms": 0.0,
+      "private": 1585152,
+      "rss": 7610368,
+      "handles": 106,
+      "route": 0
+    },
+    {
+      "case": "UI:varied:5000:1:100",
+      "arm": 1,
+      "ms": 14.083599999139551,
+      "cpu_ms": 0.0,
+      "private": 2265088,
+      "rss": 8273920,
+      "handles": 106,
+      "route": 0
+    },
+    {
+      "case": "UI:varied:5000:1:100",
+      "arm": 0,
+      "ms": 11.8456000018341,
+      "cpu_ms": 0.0,
+      "private": 3080192,
+      "rss": 9072640,
+      "handles": 106,
+      "route": 0
+    },
+    {
+      "case": "Triggers:repeat:5000:6:100",
+      "arm": 0,
+      "ms": 27.74180000051274,
+      "cpu_ms": 0.0,
+      "private": 3219456,
+      "rss": 9216000,
+      "handles": 106,
+      "route": 0
+    },
+    {
+      "case": "Triggers:repeat:5000:6:100",
+      "arm": 1,
+      "ms": 44.68549999728566,
+      "cpu_ms": 0.0,
+      "private": 2281472,
+      "rss": 8294400,
+      "handles": 106,
+      "route": 0
+    },
+    {
+      "case": "Triggers:varied:20000:6:1000",
+      "arm": 1,
+      "ms": 51.69989999922109,
+      "cpu_ms": 0.0,
+      "private": 4587520,
+      "rss": 10452992,
+      "handles": 106,
+      "route": 0
+    },
+    {
+      "case": "Triggers:varied:20000:6:1000",
+      "arm": 0,
+      "ms": 46.71589999998105,
+      "cpu_ms": 0.0,
+      "private": 7860224,
+      "rss": 13705216,
+      "handles": 106,
+      "route": 0
+    },
+    {
+      "case": "UI:reset:50000:1:100",
+      "arm": 0,
+      "ms": 20.62139999907231,
+      "cpu_ms": 0.0,
+      "private": 17084416,
+      "rss": 22548480,
+      "handles": 106,
+      "route": 0
+    },
+    {
+      "case": "UI:reset:50000:1:100",
+      "arm": 1,
+      "ms": 14.807999999902677,
+      "cpu_ms": 0.0,
+      "private": 9330688,
+      "rss": 14954496,
+      "handles": 106,
+      "route": 0
+    }
+  ],
+  "end": "2026-12-13T07:06:56.892040+00:00"
+}

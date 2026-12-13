@@ -160,11 +160,26 @@ def tree_message(tree, message, action=0, item=0):
     raise TreeBusy("Дерево редактора занято.")
 
 
+_access_interface=None
+
+def access_interface():
+    # Cache only the Python definition of the COM interface. Every tree
+    # still obtains its own object from the window and calling apartment.
+    global _access_interface
+    current=_access_interface
+    cache=os.getenv("SC2_ACCEL_ACCESS_TYPE","1")=="1"
+    if cache and current is not None:
+        return current
+    from comtypes.client import GetModule
+    current=GetModule("oleacc.dll").IAccessible
+    if cache:
+        _access_interface=current
+    return current
+
+
 class NativeTree:
     def __init__(self, tree):
-        from comtypes.client import GetModule
-
-        accessible = GetModule("oleacc.dll").IAccessible
+        accessible = access_interface()
         self.tree = tree
         self.access = c.POINTER(accessible)()
         get = c.oledll.oleacc.AccessibleObjectFromWindow
@@ -591,6 +606,24 @@ def module_candidate(tree, parts):
     return None
 
 
+def selected_module_path(tree,node,parts):
+    """Preserve the MSAA preflight. Use the owning control for literal labels on readback."""
+    if (os.getenv("SC2_ACCEL_NATIVE_READBACK","1")!="1" or
+            not _catalog_prop(tree.tree,"SC2AccelSelectedPathV10")):
+        return native_branch(tree,node)==tuple(parts)
+    parts=tuple(parts)
+    if not node or not 0<len(parts)<=48 or any(not p or "\0" in p for p in parts):
+        return False
+    raw=("\0".join(parts)+"\0").encode("utf-16-le")
+    if len(raw)>4096:
+        return False
+    buf=c.create_string_buffer(raw)
+    req=CatalogRequest(0x53435041,len(raw),c.addressof(buf))
+    reply=c.c_size_t()
+    return bool(send(tree.tree,0x4A,0,c.addressof(req),2,2000,c.byref(reply))
+                and reply.value==node)
+
+
 def navigate_module(pid,frame,filename,parts,cancelled):
     """Select a uniquely resolved branch of the currently displayed document."""
     def valid():
@@ -613,6 +646,6 @@ def navigate_module(pid,frame,filename,parts,cancelled):
         raise ValueError("Окно изменилось.")
     tree_message(tree.tree,0x110B,9,node)
     if (not valid() or tree_message(tree.tree,0x110A,9)!=node or
-            native_branch(tree,node)!=tuple(parts)):
+            not selected_module_path(tree,node,parts)):
         raise ValueError("Редактор не подтвердил выбор.")
     return node

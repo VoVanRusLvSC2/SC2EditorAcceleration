@@ -7,8 +7,11 @@
 #include <memory>
 #include <algorithm>
 #include <limits>
+#include "archive_names.h"
+#include "archive_stamp.h"
 using Microsoft::WRL::ComPtr;
 #define API extern "C" __declspec(dllexport)
+#include "search_rows.h"
 
 // Input strings are immutable UTF-8 normalized by the caller. One output byte per row.
 API int SearchRows(const char* const* rows, int count, const char* const* words,
@@ -16,13 +19,15 @@ API int SearchRows(const char* const* rows, int count, const char* const* words,
     if (!rows || !matches || !words || count < 0 || wordCount < 0 || workers < 1 || workers > 16)
         return 0;
     const int team = (std::min)(workers, (std::max)(1, count / 512));
-    #pragma omp parallel for num_threads(team) if(team > 1) schedule(static)
-    for (int i = 0; i < count; ++i) {
+    row_search::partition(team,[&](int stripe) noexcept {
+      const auto last=row_search::boundary(count,stripe+1,team);
+      for (int i = row_search::boundary(count,stripe,team); i < last; ++i) {
         bool hit = true;
         for (int j = 0; hit && j < wordCount; ++j)
             hit = std::strstr(rows[i], words[j]) != nullptr;
         matches[i] = hit;
-    }
+      }
+    });
     return 1;
 }
 
@@ -35,16 +40,21 @@ API int SearchRowsSubset(const char* const* rows, int count, const unsigned int*
         wordCount < 0 || workers < 1 || workers > 16) return 0;
     for (int j=0; j<wordCount; ++j) if (!words[j]) return 0;
     const int team=(std::min)(workers,(std::max)(1,length/512));
-    int bad=0;
-    #pragma omp parallel for num_threads(team) if(team > 1) schedule(static) reduction(|:bad)
-    for (int i=0; i<length; ++i) {
+    int errors[row_search::maxTeam]{};
+    row_search::partition(team,[&](int stripe) noexcept {
+      int bad=0;
+      const auto last=row_search::boundary(length,stripe+1,team);
+      for (int i=row_search::boundary(length,stripe,team); i<last; ++i) {
         const unsigned n=indices ? indices[i] : static_cast<unsigned>(i);
         if(n>=static_cast<unsigned>(count) || !rows[n]) {bad=1;continue;}
         bool hit=!previous || previous[i]!=0;
         for(int j=0;hit && j<wordCount;++j) hit=std::strstr(rows[n],words[j])!=nullptr;
         matches[i]=hit;
-    }
-    return !bad;
+      }
+      errors[stripe]=bad;
+    });
+    for(int i=0;i<team;++i) if(errors[i]) return 0;
+    return 1;
 }
 
 // HMAP v101 stores two unsigned height terms per vertex. Display relative relief.
@@ -211,3 +221,5 @@ API int ProjectModelXml(const unsigned char* input, unsigned bytes, wchar_t* out
         return hr==S_FALSE && used<=32*1024*1024 ? static_cast<int>(used) : -1;
     } catch(...) {return -1;}
 }
+
+#include "xml_records.h"

@@ -8,9 +8,11 @@ for /f "usebackq tokens=*" %%I in (`"%ProgramFiles(x86)%\Microsoft Visual Studio
 if not defined VSROOT exit /b 2
 call "%VSROOT%\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
 if not exist bin mkdir bin
-cl /nologo /std:c++17 /EHsc /O2 /MT /W4 /DUNICODE /D_UNICODE /LD catalog_controls.cpp /Fobin\catalog_controls.obj /Febin\SC2EditorCatalog.dll /link user32.lib comctl32.lib || exit /b 1
-cl /nologo /std:c++17 /EHsc /O2 /openmp /MT /LD accelerator.cpp /Fobin\accelerator.obj /Febin\SC2EditorAccelerator.dll /link d3d11.lib d3dcompiler.lib || exit /b 1
+rc /nologo /d CATALOG_DLL /fo .work\catalog.res versions.rc || exit /b 1
+rc /nologo /fo .work\accelerator.res versions.rc || exit /b 1
+rem Keep compiler-generated symbols independent of the checkout path for both DLLs.
+cl /nologo /experimental:deterministic /pathmap:"%CD%=C:\src" /utf-8 /std:c++17 /EHsc /O2 /MT /W4 /DUNICODE /D_UNICODE /LD catalog_controls.cpp .work\catalog.res /Fobin\catalog_controls.obj /Febin\SC2EditorCatalog.dll /link /Brepro user32.lib comctl32.lib gdi32.lib || exit /b 1
+rem Stabilize compiler-generated OpenMP names across checkout paths.
+cl /nologo /experimental:deterministic /pathmap:"%CD%=C:\src" /utf-8 /std:c++17 /EHsc /O2 /openmp /MT /LD accelerator.cpp .work\accelerator.res /Fobin\accelerator.obj /Febin\SC2EditorAccelerator.dll /link /Brepro d3d11.lib d3dcompiler.lib || exit /b 1
 
-"%SystemRoot%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /reference:System.Windows.Forms.dll /out:SC2EditorAccelerator.exe Launcher.cs || exit /b 1
-"%SystemRoot%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /reference:System.Windows.Forms.dll /define:FAST_EDITOR /out:"SC2 Editor Acceleration.exe" Launcher.cs || exit /b 1
-"%SystemRoot%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /reference:System.Windows.Forms.dll /define:FAST_EDITOR,WARM_START /out:"SC2 Editor Warm Start.exe" Launcher.cs || exit /b 1
+call compile-launchers-v10.cmd --package || exit /b 1

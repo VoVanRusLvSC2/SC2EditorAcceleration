@@ -18,6 +18,7 @@ def library():
     }
     for name, args in signatures.items():
         getattr(lib, name).argtypes = args
+        getattr(lib, name).restype = c.c_bool
     lib.SFileGetFileSize.restype = word
     return lib
 

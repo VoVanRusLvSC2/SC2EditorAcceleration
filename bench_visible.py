@@ -16,6 +16,20 @@ import modules
 from core import GAME
 from counters import snapshot
 from direct_open import command, FLAGS
+from launch_evidence import classify, MODERN, STOCK, DISABLED
+
+def version(path):
+    import win32api
+    info=win32api.GetFileVersionInfo(str(path), "\\")
+    parts=info["FileVersionMS"],info["FileVersionLS"]
+    return ".".join(str(k) for x in parts for k in (x>>16,x&65535))
+
+def desktop_name(desk):
+    name=c.create_unicode_buffer(256)
+    used=w.DWORD()
+    if not c.windll.user32.GetUserObjectInformationW(w.HANDLE(desk),2,name,c.sizeof(name),c.byref(used)):
+        raise OSError("Unavailable desktop name")
+    return name.value
 
 
 def digest(path):
@@ -53,12 +67,12 @@ def configuration(mode, build, document, module, folder):
     for key in list(env):
         if key.startswith(("SC2_ACCEL_","SC2_CATALOG_")):
             env.pop(key)
-    if mode == "V0":
+    if mode in STOCK:
         return args, env
     exe = build / "SC2 Editor Acceleration.exe"
     if not exe.is_file():
         raise FileNotFoundError(exe)
-    env.update(SC2_ACCEL_CATALOG="0" if mode == "off" else "1",
+    env.update(SC2_ACCEL_CATALOG="0" if mode in DISABLED else "1",
                SC2_ACCEL_LAUNCH_LOG=str(folder / "launch.jsonl"),
                SC2_CATALOG_LOG=str(folder / "catalog.log"))
     return [str(exe), "--module", module, str(document)], env
@@ -83,7 +97,13 @@ def run(args):
                   buildInfo=digest(GAME/".build.info") if (GAME/".build.info").is_file() else None,
                   build={}, cache=args.cache, timing="manual confirmation includes operator delay",
                   verified=False, fps=None, pairsEligible=False)
-    if args.variant != "V0":
+    report.update(editorVersion=version(editor),fixture=source.name,copyName=copy.name)
+    if args.variant not in STOCK:
+        if args.variant in MODERN or args.variant in {"V9-off","V10-off"}:
+            actual=version(build/"SC2 Editor Acceleration.exe")
+            if actual.split(".")[0]!=args.variant.split("-")[0][1:]:
+                raise ValueError(f"Launcher version mismatch {actual}")
+            report["launcherVersion"]=actual
         for name in ("SC2 Editor Acceleration.exe", "editor_start.py", "catalog_launch.py",
                      "bin/SC2EditorCatalog.dll", "bin/SC2EditorAccelerator.dll", "model_picker.py",
                      "native.py", "workload.py", "document_index.py", "core.py", "model_catalog.py",
@@ -98,9 +118,9 @@ def run(args):
         if digest(copy) != report["source"]:
             raise ValueError("Copy mismatch")
         cmd, env = configuration(args.variant, build, copy, args.module, folder)
-        if args.variant!="V0":
+        if args.variant not in STOCK:
             env["SC2_ACCEL_CACHE"]=str(folder/"cache" if args.cache=="empty" else build/".work/cache")
-            if args.variant=="V5":
+            if args.variant in {"V5","V9-off","V10-off"} | MODERN:
                 env["SC2_ACCEL_INDEX"]=args.index
                 env["SC2_ACCEL_THREADS"]=str(args.threads)
         report["acceleratorSettings"]={k:v for k,v in env.items() if k.startswith("SC2_ACCEL_")}
@@ -109,6 +129,8 @@ def run(args):
         if editors():
             raise RuntimeError("Editor appeared during setup")
         desk = modules.thread_desk(modules.kernel.GetCurrentThreadId())
+        report["desktop"]=desktop_name(desk)
+        report["desktopType"]="interactive primary" if report["desktop"].casefold()=="default" else "other"
         start = time.perf_counter()
         proc = subprocess.Popen(cmd, cwd=Path(cmd[0]).parent, env=env)
         report.update(startQpc=start, launcherPid=proc.pid)
@@ -119,8 +141,11 @@ def run(args):
                 raise RuntimeError("Ambiguous Editor or process ended")
             if pids:
                 pid, = pids
-                if args.variant == "V0" and pid != proc.pid:
+                if args.variant in STOCK and pid != proc.pid:
                     raise RuntimeError("Unexpected launch PID")
+                visible=modules.frames(desk,pid,menu_only=False)
+                if visible:
+                    report.setdefault("firstWindowSeconds",time.perf_counter()-start)
                 matches = [h for h,t in modules.frames(desk,pid)
                            if modules.map_caption(t)==copy.name.casefold() and t.startswith(args.module+" - [")]
                 if len(matches)==1:
@@ -138,7 +163,8 @@ def run(args):
         info = snapshot(pid)
         if not info:
             raise RuntimeError("No process identity")
-        report.update(pid=pid, created=info["created"], captionSeconds=time.perf_counter()-start,
+        report.update(editorCreatedSeconds=info["created"]/1e7-11644473600-time.time()+time.perf_counter()-start,
+                      pid=pid, created=info["created"], captionSeconds=time.perf_counter()-start,
                       presentation=presentation(frame), conditions=args.conditions)
         save()
         until=time.perf_counter()+180
@@ -181,7 +207,7 @@ def run(args):
             raise RuntimeError("Launcher evidence mismatch")
         log = folder/"catalog.log"
         lines = log.read_text("utf8").splitlines() if log.exists() else []
-        if args.variant in ("V2","V4","V5"):
+        if args.variant in {"V2","V4","V5"} | MODERN | DISABLED:
             lines = [line for line in lines if f"pid={pid}" in line.split()]
         report["catalogEvents"] = [s for s in lines if any(m in s for m in
                                     ("extension-ready","attached-","fallback","failed","module-deferred","width-hits"))]
@@ -199,7 +225,13 @@ def run(args):
                 and any("extension-ready" in s for s in lines)
                 and (not expected_attachment or report["moduleAttached"])
             )
-        if args.variant in ("off","V0") and report["catalogObserved"]:
+        if args.variant in MODERN | DISABLED | STOCK:
+            from catalog_launch import SUPPORTED
+            report.update(classify(args.variant,args.module,pid,events,lines,start,end,report["editor"],SUPPORTED))
+            report["manualConfirmation"]=report.pop("verified")
+            report["verified"]=False
+            report["timing"]="automated response only, human confirmation stored separately"
+        if args.variant in DISABLED | STOCK and report["catalogObserved"]:
             raise RuntimeError("Unexpected catalog activity on control")
         if editors() != {pid} or digest(copy) != report["source"]:
             raise RuntimeError("Test copy changed or ambiguous editor")
@@ -215,7 +247,7 @@ def run(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("variant", choices=("V0","V1","V2","V4","V5","off"))
+    parser.add_argument("variant", choices=sorted({"V1","V2","V4","V5"} | MODERN | DISABLED | STOCK))
     parser.add_argument("map", type=Path)
     parser.add_argument("--build", type=Path)
     parser.add_argument("--index",choices=("auto","early","ready","idle","off"),default="auto")

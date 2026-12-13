@@ -1,0 +1,45 @@
+{
+  "start": "2026-12-13T07:11:36.963456+00:00",
+  "scenarios": [
+    [
+      "paintSort",
+      50000,
+      100
+    ],
+    [
+      "mixed",
+      20000,
+      1000
+    ],
+    [
+      "churn",
+      5000,
+      100
+    ],
+    [
+      "deep",
+      5000,
+      100
+    ]
+  ],
+  "pairs": 21,
+  "count": false,
+  "warmups": 0,
+  "variants": [
+    {
+      "binary": "ctl9-final.exe",
+      "sha256": "b85633c0ab1c3d58c841a5f33387d03fcf34ec77252e4558b2b107d6dad257b6",
+      "options": {
+        "SC2_ACCEL_TEST_MESSAGE": "1"
+      }
+    },
+    {
+      "binary": "ctl10-final.exe",
+      "sha256": "213d98fea08b6c32067c5ea4b4ca31f5696b4430d747cf878dc7aadb2b0ca7e5",
+      "options": {
+        "SC2_ACCEL_TEST_MESSAGE": "1"
+      }
+    }
+  ],
+  "end": "2026-12-13T07:17:00.628394+00:00"
+}

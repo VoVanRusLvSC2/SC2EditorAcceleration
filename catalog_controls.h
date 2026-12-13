@@ -10,6 +10,7 @@
 #include <future>
 #include <atomic>
 #include <chrono>
+#include <algorithm>
 
 // Shared by the launcher extension and the private Toolkit worker.
 // All state is per control, owned by its UI thread.
@@ -38,6 +39,7 @@ struct LiveControls {
 };
 static thread_local LiveControls live;
 static thread_local HWND lastTree=nullptr, lastTable=nullptr, lastGrid=nullptr;
+static thread_local HWND ignoredPalette=nullptr;
 
 // Read settings once per process. No diagnostic file or timer calls on the normal path.
 static bool tracing(){
@@ -83,12 +85,13 @@ struct Timing {
     }
 };
 
-struct Row {
-    LPARAM data;
-    std::wstring cells[2];
-};
+#include "catalog_blocks.h"
+#include "catalog_grid.h"
+#include "catalog_rows.h"
+
+static LRESULT CALLBACK tableProc(HWND,UINT,WPARAM,LPARAM);
 struct Table {
-    std::vector<Row> rows;
+    HiddenRows rows;
     bool pending=true;
     WNDPROC original=nullptr;
 
@@ -98,7 +101,7 @@ struct Table {
     bool needsCell=false;
     size_t removed=0, shifted=0;
 #ifdef CATALOG_TEST
-    int failAt=-1;
+    int failAt=-1, failCell=-1;
 #endif
 
     // Filtering often removes almost every row, in descending order.
@@ -123,6 +126,16 @@ struct Table {
         selectionMark=-1;
     }
 
+    LRESULT apply(HWND h,UINT message,WPARAM index,LVITEMW* item) {
+        auto param=reinterpret_cast<LPARAM>(item);
+        if(gridOption(NativeRows) && IsWindowUnicode(h) &&
+           GetWindowLongPtrW(h,GWLP_WNDPROC)==reinterpret_cast<LONG_PTR>(tableProc)) {
+            return CallWindowProcW(original,h,message,index,param);
+        }
+        // Preserve the chain whenever another owner has added a subclass.
+        return SendMessageW(h,message,index,param);
+    }
+
     bool show(HWND h) {
         if (!pending) return true;
         pending=false;
@@ -141,9 +154,9 @@ struct Table {
             item.pszText=row.cells[0].data();
             if(!needsCell) {
 #ifdef CATALOG_TEST
-                int result=index==failAt ? -1 : ListView_InsertItem(h,&item);
+                int result=index==failAt ? -1 : static_cast<int>(apply(h,LVM_INSERTITEMW,0,&item));
 #else
-                int result=ListView_InsertItem(h,&item);
+                int result=static_cast<int>(apply(h,LVM_INSERTITEMW,0,&item));
 #endif
                 if(result<0) {
                     pending=true;
@@ -155,7 +168,11 @@ struct Table {
             item.iSubItem=1;
             item.mask=LVIF_TEXT;
             item.pszText=row.cells[1].data();
-            if(!SendMessageW(h,LVM_SETITEMTEXTW,index,reinterpret_cast<LPARAM>(&item))) {
+            if(
+#ifdef CATALOG_TEST
+               index==failCell ||
+#endif
+               !apply(h,LVM_SETITEMTEXTW,index,&item)) {
                 pending=true;
                 trace(h,"cell-failed",index,rows.size());
                 return false;
@@ -174,7 +191,7 @@ struct Table {
             trace(h,"checked-cells",matched,6);
         }
         if(tracing()) trace(h,"materialized",index,ListView_GetItemCount(h));
-        std::vector<Row>().swap(rows);
+        rows.release();
         return true;
 
     }
@@ -231,8 +248,7 @@ static LRESULT CALLBACK tableProc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
             if (rows.size()==1 || rows.size()%4096==0) trace(h,"remove",index,rows.size());
             table.notifyRemoval(h,index);
             if(tracing()) {++table.removed;table.shifted+=rows.size()-wp-1;}
-            if(wp+1==rows.size()) rows.pop_back();
-            else rows.erase(rows.begin()+index);
+            rows.remove(wp);
             if (table.selectionMark==index) table.selectionMark=-1;
             else if (table.selectionMark>index) --table.selectionMark;
             return TRUE;
@@ -248,14 +264,8 @@ static LRESULT CALLBACK tableProc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
         case LVM_INSERTITEMW: {
             auto* item=reinterpret_cast<LVITEMW*>(lp);
             if (!item || item->mask!=LVIF_PARAM || static_cast<size_t>(item->iItem)>rows.size()) break;
-            if(static_cast<size_t>(item->iItem)==rows.size()) {
-                if(enabled9(TableReserve) && !rows.capacity()) rows.reserve(1024);
-                if(enabled9(CompactMove)) {
-                    rows.emplace_back();
-                    rows.back().data=item->lParam;
-                } else rows.push_back(Row{item->lParam,{}});
-            }
-            else rows.insert(rows.begin()+item->iItem,Row{item->lParam,{}});
+            if(enabled9(TableReserve) && !rows.capacity()) rows.reserve(1024);
+            rows.insert(static_cast<size_t>(item->iItem),item->lParam);
             if (table.selectionMark>=item->iItem) ++table.selectionMark;
 
             return item->iItem;
@@ -276,7 +286,7 @@ static LRESULT CALLBACK tableProc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
             if (item->mask!=LVIF_TEXT || !validText(item->pszText)) break;
             auto& text=row.cells[item->iSubItem];
             if (msg==LVM_SETITEMW) {
-                text=item->pszText;
+                rows.set(text,item->pszText);
                 ++table.writes;
             } else {
                 if (item->cchTextMax<=0) break;
@@ -316,8 +326,10 @@ static LRESULT CALLBACK tableProc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
     return CallWindowProcW(original,h,msg,wp,lp);
 }
 
+#include "catalog_paths.h"
+
 struct Branch {
-    std::wstring text;
+    std::conditional_t<experiment(BlockLabels),BlockText,std::wstring> text;
     HTREEITEM parent=nullptr;
     int image=0,selected=0;
     bool icons=false;
@@ -330,6 +342,12 @@ static bool feature(const wchar_t* name) {
 static constexpr wchar_t navigationProperty[] = L"SC2AccelModulePathV5";
 static constexpr ULONG_PTR navigationTag = 0x53433550;
 struct Tree {
+    std::shared_ptr<PathIndex> paths;
+    std::shared_ptr<unsigned long long> readEpoch;
+    std::shared_ptr<PathIndex> topology;
+    std::shared_ptr<CapturedGroups> captured;
+    std::shared_ptr<InsertCursor> tail;
+    bool fixedLabels=false;
     bool navigation=false;
     bool defer=true;
     size_t deferred=0;
@@ -340,21 +358,55 @@ struct Tree {
     Branches pending;
     // A sort or expansion needs only the unresolved labels of its own children.
     // Normalize both representations of the root to TVI_ROOT.
-    std::unordered_map<HTREEITEM,size_t> pendingChildren;
+    using GroupInfo = std::conditional_t<experiment(ChildLists),PendingGroup,size_t>;
+    std::unordered_map<HTREEITEM,GroupInfo> pendingChildren;
+    LabelBlocks labels;
+    size_t buildSize=0;
+    void assignLabel(std::wstring& text,const wchar_t* s) {text=s;}
+    void assignLabel(BlockText& text,const wchar_t* s) {text.assign(s,&labels);}
+    static void addTo(size_t& count,HTREEITEM) {++count;}
+    static void addTo(PendingGroup& group,HTREEITEM item) {group.add(item);}
+    void rememberSize() {
+        if(experiment(LearnSize) && buildSize>=512) lastBuildSize[navigation]=(std::min)(buildSize,size_t(65536));
+        buildSize=0;
+    }
     void remember(HTREEITEM item,Branch branch) {
         if(enabled9(ReserveTree) && pending.empty() && pending.bucket_count()<256)
             pending.reserve(512);
         auto parent=branch.parent;
-        if(pending.emplace(item,std::move(branch)).second) ++pendingChildren[parent];
+        if(experiment(LearnSize) && ++buildSize==512 && lastBuildSize[navigation]>pending.bucket_count())
+            pending.reserve(lastBuildSize[navigation]);
+        if(pending.emplace(item,std::move(branch)).second) addTo(pendingChildren[parent],item);
     }
     void forget(Branches::iterator it) {
         auto count=pendingChildren.find(it->second.parent);
         if(count!=pendingChildren.end() && !--count->second) pendingChildren.erase(count);
         pending.erase(it);
     }
+    static bool snapshotGroup(size_t, std::vector<HTREEITEM>&) {return false;}
+    static bool snapshotGroup(const PendingGroup& group,std::vector<HTREEITEM>& items) {
+        if(!group.complete) return false;
+        try {
+            items=group.order;
+            return true;
+        } catch(const std::bad_alloc&) {
+            return false;
+        }
+    }
     void bindChildren(HTREEITEM parent) {
         if(!parent) parent=TVI_ROOT;
-        if(!pendingChildren.count(parent)) return;
+        auto found=pendingChildren.find(parent);
+        if(found==pendingChildren.end()) return;
+        if(experiment(ChildLists)) {
+            std::vector<HTREEITEM> order;
+            if(snapshotGroup(found->second,order)) {
+                for(auto item:order) {
+                    auto child=pending.find(item);
+                    if(child!=pending.end() && child->second.parent==parent) bind(item);
+                }
+                return;
+            }
+        }
         auto item=parent==TVI_ROOT ? TreeView_GetRoot(h) : TreeView_GetChild(h,parent);
         while(item) {
             bind(item);
@@ -379,9 +431,11 @@ struct Tree {
             trace(h,"release-worker-cycles",timing.cycles,timing.tid);
         }
     }
-    ~Tree() { finishRelease(true); }
+    ~Tree() { rememberSize(); finishRelease(true); }
 
     void clearBranches() {
+        rememberSize();
+        if(experiment(BlockLabels)) labels.reset();
         pendingChildren.clear();
 #ifdef V9_BENCH
         const bool enabled=[] {
@@ -443,7 +497,14 @@ struct Tree {
     // Cache only root handles. Always fetch today's text and check for
     // ambiguity again, even for an identical request on the same document.
     std::vector<HTREEITEM> roots;
-    void invalidate(){
+    void invalidate(HTREEITEM label=nullptr){
+        if(readEpoch) ++*readEpoch;
+        if(experiment(ChildHandles)) topology.reset();
+        if(paths) {
+            ++paths->epoch;
+            if(experiment(LocalRename) && label) paths->forgetLabel(label);
+            else paths.reset();
+        }
         prior=prepared=nullptr;
         if(enabled9(RootHandles)) roots.clear();
         ++generation;
@@ -629,7 +690,16 @@ static HTREEITEM modulePath(Tree& tree, const COPYDATASTRUCT& request) {
     auto part=static_cast<const wchar_t*>(request.lpData);
     const auto end=part+request.cbData/sizeof(wchar_t);
     if(end[-1]) return nullptr;
-    auto epoch=tree.generation;
+    if(writingTree) return nullptr;
+    TreeMutation lookupGuard(true);
+    if(!tree.readEpoch) tree.readEpoch=std::make_shared<unsigned long long>(0);
+    auto stamp=tree.readEpoch;
+    const auto epoch=*stamp;
+    // In editable or callback trees, reuse only sibling handles. Read every
+    // displayed label again on each request. No results survive a mutation.
+    if(experiment(ChildHandles) && !tree.defer && !tree.topology)
+        tree.topology=std::make_shared<PathIndex>();
+    const auto topology=tree.topology;
     HTREEITEM match=nullptr;
     unsigned depth=0,visited=0;
     std::wstring scratch;
@@ -637,13 +707,16 @@ static HTREEITEM modulePath(Tree& tree, const COPYDATASTRUCT& request) {
         size_t length=wcsnlen_s(part,end-part);
         if(!length || length>510 || ++depth>48) return nullptr;
         bool cached=enabled9(RootHandles) && depth==1 && !tree.roots.empty();
-        auto child=cached ? tree.roots.front() :
-            (match ? TreeView_GetChild(tree.h,match) : TreeView_GetRoot(tree.h));
+        const auto parent=match;
+        auto group=parent && topology ? topology->find(parent):nullptr;
+        std::vector<PathIndex::Entry> children;
+        auto child=cached ? tree.roots.front() : (group ? group->names.front().item :
+            (parent ? TreeView_GetChild(tree.h,parent) : TreeView_GetRoot(tree.h)));
         match=nullptr;
         std::vector<HTREEITEM> roots;
         size_t position=0;
         for(auto node=child;node;) {
-            if(++visited>32768 || tree.generation!=epoch) return nullptr;
+            if(++visited>32768 || *stamp!=epoch) return nullptr;
             bool equal=false;
             auto deferred=enabled9(DirectLabel) ? tree.pending.find(node) : tree.pending.end();
             if(deferred!=tree.pending.end()) {
@@ -656,8 +729,8 @@ static HTREEITEM modulePath(Tree& tree, const COPYDATASTRUCT& request) {
                 equal=(last-first==length && !wmemcmp(text.data()+first,part,length));
             } else {
                 std::wstring local;
-                auto& name=enabled9(ReuseLabel) ? scratch : local;
-                if(!catalogLabel(tree.h,node,name) || tree.generation!=epoch) return nullptr;
+                auto& name=(enabled9(ReuseLabel)||experiment(ReuseFallback)) ? scratch : local;
+                if(!catalogLabel(tree.h,node,name) || *stamp!=epoch) return nullptr;
                 equal=name==part;
             }
             if(equal) {
@@ -666,12 +739,16 @@ static HTREEITEM modulePath(Tree& tree, const COPYDATASTRUCT& request) {
             }
             if(cached) {
                 node=++position<tree.roots.size() ? tree.roots[position] : nullptr;
+            } else if(group) {
+                node=++position<group->names.size() ? group->names[position].item : nullptr;
             } else {
+                if(parent && topology && children.size()<=4096) children.push_back({node,0});
                 if(enabled9(RootHandles) && depth==1 && roots.size()<=4096) roots.push_back(node);
                 node=TreeView_GetNextSibling(tree.h,node);
             }
         }
-        if(tree.generation!=epoch || !match) return nullptr;
+        if(*stamp!=epoch || !match) return nullptr;
+        if(parent && topology && !group) topology->add(parent,children);
         if(enabled9(RootHandles) && !cached && depth==1 && roots.size()<=4096)
             tree.roots.swap(roots);
         part+=length+1;
@@ -679,12 +756,26 @@ static HTREEITEM modulePath(Tree& tree, const COPYDATASTRUCT& request) {
     return match;
 }
 
+#include "catalog_lookup.h"
+#include "catalog_observation.h"
+
 static LRESULT CALLBACK treeProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id,DWORD_PTR data) {
     auto& tree=*reinterpret_cast<Tree*>(data);
     if (tree.navigation && msg==WM_COPYDATA && lp) {
         const auto& request=*reinterpret_cast<const COPYDATASTRUCT*>(lp);
-        if(request.dwData==navigationTag)
-            return reinterpret_cast<LRESULT>(modulePath(tree,request));
+        if(request.dwData==verifyPathTag) {
+            try {return reinterpret_cast<LRESULT>(selectedPath(tree,request));}
+            catch(const std::bad_alloc&) {return 0;}
+        }
+        if(request.dwData==navigationTag) {
+            try {
+                auto result=tree.fixedLabels?indexedPath(tree,request):modulePath(tree,request);
+                if(result && tracing()) trace(h,"path-hit",1);
+                return reinterpret_cast<LRESULT>(result);
+            } catch(const std::bad_alloc&) {
+                return 0; // let the caller use its ordinary navigation path
+            }
+        }
     }
     if (msg==WM_COPYDATA && lp && GetPropW(h,lookupProperty)) {
         tree.finishRelease();
@@ -692,8 +783,68 @@ static LRESULT CALLBACK treeProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id
         if(request.dwData==lookupTag) return reinterpret_cast<LRESULT>(catalogLookup(h,request));
     }
 
-    if(msg==TVM_INSERTITEMW || msg==TVM_INSERTITEMA || msg==TVM_DELETEITEM ||
-       msg==TVM_SORTCHILDREN || msg==TVM_SORTCHILDRENCB) tree.invalidate();
+    bool structural=msg==TVM_INSERTITEMW || msg==TVM_INSERTITEMA || msg==TVM_DELETEITEM ||
+        msg==TVM_SORTCHILDREN || msg==TVM_SORTCHILDRENCB ||
+        (msg==TVM_EXPAND && (wp&TVE_COLLAPSERESET));
+    bool writing=false;
+    HTREEITEM rename=nullptr;
+    if(tree.fixedLabels) {
+        bool uncertain=msg==TVM_INSERTITEMA || msg==TVM_EDITLABELW || msg==TVM_EDITLABELA ||
+                       msg==TVM_ENDEDITLABELNOW || (msg==WM_STYLECHANGED && textStyleChanged(h,wp,lp));
+        if(msg==TVM_INSERTITEMW && lp) {
+            auto& item=reinterpret_cast<TVINSERTSTRUCTW*>(lp)->item;
+            uncertain=!(item.mask&TVIF_TEXT) || !validText(item.pszText);
+        }
+        if(msg==TVM_SETITEMW && lp) {
+            auto& item=*reinterpret_cast<TVITEMW*>(lp);
+            writing=(item.mask&TVIF_TEXT)!=0;
+            uncertain=writing && !validText(item.pszText);
+            if(writing && !uncertain) rename=item.hItem;
+        }
+        if(msg==TVM_SETITEMA && lp)
+            uncertain=(reinterpret_cast<TVITEMA*>(lp)->mask&TVIF_TEXT)!=0;
+        writing=structural || writing || uncertain;
+        if(uncertain) {
+            if(tracing()) trace(h,"label-invalidated",msg);
+            tree.fixedLabels=false;
+            RemovePropW(h,verifyPathProperty);
+        }
+    }
+    if(experiment(CaptureNames) && tree.captured &&
+       (msg==WM_NCDESTROY || (writing && (writingTree || !tree.fixedLabels ||
+         (msg!=TVM_INSERTITEMW && msg!=TVM_SORTCHILDREN && msg!=TVM_SORTCHILDRENCB))))) {
+        tree.captured.reset();
+    }
+    // A literal read in a callback or editable tree can re-enter here.
+    // Invalidate that in-flight lookup even on non-structural text writes.
+    if(!tree.fixedLabels && tree.readEpoch && lp &&
+       ((msg==TVM_SETITEMW && (reinterpret_cast<TVITEMW*>(lp)->mask&TVIF_TEXT)) ||
+        (msg==TVM_SETITEMA && (reinterpret_cast<TVITEMA*>(lp)->mask&TVIF_TEXT))))
+        ++*tree.readEpoch;
+    bool plainAppend=false;
+    if(experiment(AppendTail) && tree.tail && (writing || structural || msg==WM_NCDESTROY)) {
+        auto& cursor=*tree.tail;
+        ++cursor.epoch;
+        if(!writingTree && msg==TVM_INSERTITEMW && lp && tree.fixedLabels) {
+            auto* src=reinterpret_cast<TVINSERTSTRUCTW*>(lp);
+            plainAppend=src->hInsertAfter==TVI_LAST && src->item.mask==TVIF_TEXT;
+        }
+        if(!plainAppend) cursor.item=nullptr;
+    }
+    bool paletteAppend=false;
+    if(experiment(PaletteTail) && !tree.navigation && tree.tail &&
+       (structural || msg==WM_NCDESTROY)) {
+        auto& cursor=*tree.tail;
+        ++cursor.epoch;
+        if(!writingTree && msg==TVM_INSERTITEMW && lp) {
+            auto* src=reinterpret_cast<TVINSERTSTRUCTW*>(lp);
+            paletteAppend=tree.hidden && src->hInsertAfter==TVI_LAST && src->item.mask==TVIF_TEXT &&
+                validText(src->item.pszText);
+        }
+        if(!paletteAppend) cursor.item=nullptr;
+    }
+    TreeMutation guard(writing || (experiment(PaletteTail) && !tree.navigation && structural));
+    if(structural || writing || msg==WM_NCDESTROY) tree.invalidate(rename);
     if(tracing()) {
         if(msg==WM_PAINT) ++tree.paints;
         if(msg==WM_SIZE) ++tree.resizes;
@@ -701,6 +852,7 @@ static LRESULT CALLBACK treeProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id
     if (msg==WM_NCDESTROY) {
         RemovePropW(h,lookupProperty);
         if(tree.navigation) {
+            RemovePropW(h,verifyPathProperty);
             RemovePropW(h,navigationProperty);
             trace(h,"module-end",tree.deferred,tree.pending.size());
         }
@@ -719,19 +871,64 @@ static LRESULT CALLBACK treeProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id
         auto* src=reinterpret_cast<TVINSERTSTRUCTW*>(lp);
         auto parent=src->hParent;
         bool child=parent && parent!=TVI_ROOT;
+        if(experiment(AppendTail) && plainAppend) {
+            auto cursor=tree.tail;
+            auto epoch=cursor->epoch;
+            TVINSERTSTRUCTW copy{};
+            if(cursor->item && cursor->parent==parent) {
+                copy.hParent=parent;
+                copy.hInsertAfter=cursor->item;
+                copy.item=src->item;
+                lp=reinterpret_cast<LPARAM>(&copy);
+            }
+            cursor->item=nullptr;
+            auto result=DefSubclassProc(h,msg,wp,lp);
+            if(result && cursor->epoch==epoch) {
+                cursor->parent=parent;
+                cursor->item=reinterpret_cast<HTREEITEM>(result);
+            }
+            return result;
+        }
+        if(experiment(CaptureNames) && tree.captured) {
+            if(tree.captured->complete) {
+                auto source=tree.captured;
+                size_t hash=0;
+                if(experiment(CaptureHash)) {
+                    const auto* label=src->item.pszText;
+                    size_t begin=0, end=wcsnlen_s(label,511);
+                    if(end<511) {
+                        while(begin<end && labelSpace(label[begin])) ++begin;
+                        while(end>begin && labelSpace(label[end-1])) --end;
+                        hash=PathIndex::key(label+begin,end-begin);
+                    }
+                }
+                auto result=DefSubclassProc(h,msg,wp,lp);
+                source->add(child?parent:TVI_ROOT,reinterpret_cast<HTREEITEM>(result),hash);
+                return result;
+            }
+            tree.captured.reset();
+        }
         if (tree.defer && src->hInsertAfter==TVI_LAST && src->item.mask==TVIF_TEXT && validText(src->item.pszText) &&
             (tree.hidden || (child && !(TreeView_GetItemState(h,parent,TVIS_EXPANDED)&TVIS_EXPANDED)))) {
             Branch branch;
             branch.parent=parent ? parent : TVI_ROOT;
-            branch.text=src->item.pszText;
+            tree.assignLabel(branch.text,src->item.pszText);
             TVINSERTSTRUCTW insert{};
             insert.hParent=parent;
             insert.hInsertAfter=TVI_LAST;
+            auto cursor=paletteAppend?tree.tail:nullptr;
+            const auto epoch=cursor?cursor->epoch:0;
+            if(cursor && cursor->item && cursor->parent==parent) insert.hInsertAfter=cursor->item;
+            if(cursor) cursor->item=nullptr;
             insert.item.mask=TVIF_TEXT;
             wchar_t empty[]=L"";
             insert.item.pszText=empty;
             auto result=DefSubclassProc(h,msg,wp,reinterpret_cast<LPARAM>(&insert));
             if (result) {
+                if(cursor && cursor->epoch==epoch) {
+                    cursor->parent=parent;
+                    cursor->item=reinterpret_cast<HTREEITEM>(result);
+                }
                 tree.remember(reinterpret_cast<HTREEITEM>(result),std::move(branch));
                 ++tree.deferred;
                 if(tree.navigation && !(tree.deferred&(tree.deferred-1)))
@@ -808,39 +1005,55 @@ static LRESULT CALLBACK treeProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id
 
 // Cache only measurements. Item values, state and control notifications
 // remain the Editor's, including for unsaved edits and inherited fields.
-struct WidthCache {
-    std::unordered_map<std::wstring,LRESULT> widths;
-    std::wstring scratch;
-    const std::pair<const std::wstring,LRESULT>* hot=nullptr;
-    unsigned long long generation=0;
-    size_t hits=0,misses=0;
-    void clear(){hot=nullptr;++generation;widths.clear();}
-};
+static LRESULT CALLBACK documentWidths(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id,DWORD_PTR data){
+    if(msg==WM_SETTEXT || msg==WM_NCDESTROY) {
+        auto state=*reinterpret_cast<std::shared_ptr<WidthCache>*>(data);
+        state->clear();
+        if(msg==WM_NCDESTROY) {
+            state->frame=nullptr;
+            RemoveWindowSubclass(h,documentWidths,id);
+        }
+        auto result=DefSubclassProc(h,msg,wp,lp);
+        state->clear();
+        return result;
+    }
+    return DefSubclassProc(h,msg,wp,lp);
+}
 static LRESULT CALLBACK widthsProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id,DWORD_PTR data) {
     auto owner=reinterpret_cast<std::shared_ptr<WidthCache>*>(data);
     if(msg==WM_NCDESTROY) {
         if(enabled9(MultiControl)) live.remove(h);
         if (lastGrid==h) lastGrid=nullptr;
         trace(h,"width-end",(*owner)->hits,(*owner)->misses);
+        (*owner)->clear();
+        if((*owner)->frame)
+            RemoveWindowSubclass((*owner)->frame,documentWidths,reinterpret_cast<UINT_PTR>(h));
         RemoveWindowSubclass(h,widthsProc,id);
         delete owner;
     } else if(msg==WM_SETFONT || msg==WM_THEMECHANGED || msg==WM_SETTINGCHANGE ||
               msg==WM_DPICHANGED || msg==WM_DPICHANGED_AFTERPARENT || msg==WM_FONTCHANGE ||
-              msg==LVM_SETEXTENDEDLISTVIEWSTYLE || msg==WM_DISPLAYCHANGE) {
-        (*owner)->clear();
-    } else if(msg==LVM_DELETEALLITEMS) {
-        (*owner)->clear();
+              msg==LVM_SETEXTENDEDLISTVIEWSTYLE || msg==WM_DISPLAYCHANGE ||
+              msg==LVM_DELETEALLITEMS) {
+        auto state=*owner;
+        state->clear();
+        // Another subclass can synchronously ask for a measurement while
+        // the font, scale or contents are changing. Retire that value too.
+        auto result=DefSubclassProc(h,msg,wp,lp);
+        state->clear();
+        return result;
     } else if(msg==LVM_SETITEMTEXTW || msg==LVM_SETITEMTEXTA ||
               ((msg==LVM_SETITEMW || msg==LVM_SETITEMA) && lp &&
                (reinterpret_cast<LVITEMW*>(lp)->mask & LVIF_TEXT))) {
-        (*owner)->clear();
+        if(gridOption(ChangedText) && lp && (msg==LVM_SETITEMTEXTW || msg==LVM_SETITEMW)) {
+            (*owner)->forget(reinterpret_cast<LVITEMW*>(lp)->pszText);
+        } else (*owner)->clear();
     } else if(msg==LVM_GETSTRINGWIDTHW && validText(reinterpret_cast<LPWSTR>(lp))) {
         Timing timing(Channel::Width);
         const auto text=reinterpret_cast<LPCWSTR>(lp);
         const size_t length=wcsnlen_s(text,257);
         if(length>256) return DefSubclassProc(h,msg,wp,lp);
         auto& cache=**owner;
-        if(enabled9(WidthHot) && cache.hot && cache.hot->first.size()==length &&
+        if((enabled9(WidthHot)||gridOption(LastWidth)) && cache.hot && cache.hot->first.size()==length &&
            wmemcmp(cache.hot->first.data(),text,length)==0) {
             ++cache.hits;
             return cache.hot->second;
@@ -848,27 +1061,51 @@ static LRESULT CALLBACK widthsProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR 
         cache.scratch.assign(text,length);
         auto it=cache.widths.find(cache.scratch);
         if(it!=cache.widths.end()) {
-            if(enabled9(WidthHot)) cache.hot=&*it;
+            if((enabled9(WidthHot)||gridOption(LastWidth))) cache.hot=&*it;
             auto width=it->second;
             ++cache.hits;
             if(!(cache.hits&(cache.hits-1))) trace(h,"width-hits",cache.hits,cache.misses);
             return width;
         }
+        if(gridOption(DualGenerations)) {
+            auto old=cache.older.find(cache.scratch);
+            if(old!=cache.older.end()) {
+                ++cache.hits;
+                return old->second;
+            }
+        }
         // Keep both the cache and this key alive across reentrant messages.
         auto state=*owner;
         std::wstring copy=std::move(cache.scratch);
         auto version=state->generation;
-        auto value=DefSubclassProc(h,msg,wp,lp);
+        LRESULT value=0;
+        if(gridOption(MeasuredDC)) {
+            int extent=state->probe.extent(h,copy.data(),length,version,state->generation);
+            if(version!=state->generation) {
+                DWORD_PTR check=0;
+                if(!IsWindow(h) || !GetWindowSubclass(h,widthsProc,id,&check) || check!=data) return 0;
+                return DefSubclassProc(h,msg,wp,lp);
+            }
+            // The first sixteen eligible misses calibrate against the real
+            // control. One disagreement disables the shortcut for this epoch.
+            if(extent>0 && state->probe.confirmations>=16) {
+                ++state->probe.beyond;
+                value=extent;
+            } else {
+                value=DefSubclassProc(h,msg,wp,lp);
+                if(extent>0 && version==state->generation) {
+                    if(value==extent) ++state->probe.confirmations;
+                    else state->probe.blocked=true;
+                }
+            }
+        } else value=DefSubclassProc(h,msg,wp,lp);
         if(value>0 && version==state->generation) {
             if(enabled9(WidthReserve) && state->widths.bucket_count()<256) state->widths.reserve(512);
-            if(state->widths.size()>=(enabled9(WidthCapacity)?8192u:2048u)) {
-                if(enabled9(PartialEvict)) {
-                    state->hot=nullptr;
-                    for(unsigned n=0;n<128;++n) state->widths.erase(state->widths.begin());
-                } else state->clear();
-            }
+            state->makeRoom(WidthCache::bytes(copy));
             auto stored=state->widths.emplace(std::move(copy),value);
-            if(enabled9(WidthHot)) state->hot=&*stored.first;
+            if(gridOption(LimitBytes) && stored.second)
+                state->charge+=WidthCache::bytes(stored.first->first);
+            if((enabled9(WidthHot)||gridOption(LastWidth))) state->hot=&*stored.first;
             ++state->misses;
         }
         return value;
@@ -901,7 +1138,15 @@ static void attachModule(HWND h,int id,bool list,bool probe=false) {
     if(list) {
         if(!feature(L"SC2_ACCEL_DATA") || !moduleTitle(root,L"Data - ")) return;
         auto state=std::make_unique<std::shared_ptr<WidthCache>>(std::make_shared<WidthCache>());
-        if(!SetWindowSubclass(h,widthsProc,5,reinterpret_cast<DWORD_PTR>(state.get()))) return;
+        auto reference=reinterpret_cast<DWORD_PTR>(state.get());
+        if(!SetWindowSubclass(h,widthsProc,5,reference)) return;
+        if(gridOption(ContentEpoch)) {
+            if(!SetWindowSubclass(root,documentWidths,reinterpret_cast<UINT_PTR>(h),reference)) {
+                RemoveWindowSubclass(h,widthsProc,5);
+                return;
+            }
+            (*state)->frame=root;
+        }
         state.release();
         SetPropW(h,L"SC2AccelModuleV5",HANDLE(1));
         if(feature(L"SC2_ACCEL_BUFFERED") && !(GetWindowLongW(h,GWL_STYLE)&LVS_OWNERDATA))
@@ -918,7 +1163,8 @@ static void attachModule(HWND h,int id,bool list,bool probe=false) {
         auto tree=std::make_unique<Tree>();
         tree->h=h;
         tree->navigation=true;
-        tree->defer=feature(L"SC2_ACCEL_DEFER_MODULES") && !(GetWindowLongW(h,GWL_STYLE)&TVS_EDITLABELS);
+        const bool editable=(GetWindowLongW(h,GWL_STYLE)&TVS_EDITLABELS)!=0;
+        tree->defer=!experiment(EagerText) && feature(L"SC2_ACCEL_DEFER_MODULES") && !editable;
         auto ref=reinterpret_cast<DWORD_PTR>(tree.get());
         if(!SetWindowSubclass(GetParent(h),treeOwner,reinterpret_cast<UINT_PTR>(h),ref)) return;
         if(!SetWindowSubclass(h,treeProc,1,ref)) {
@@ -926,9 +1172,28 @@ static void attachModule(HWND h,int id,bool list,bool probe=false) {
             return;
         }
         SetPropW(h,navigationProperty,HANDLE(1));
+        lastTree=h;
+        // lastTree is set before this synchronous message, so observation
+        // can't recursively attach another subclass to the same control.
+        if(!tree->defer && !editable && (experiment(RootNames)||experiment(BranchNames)||experiment(RecentPaths))) {
+            const unsigned total=TreeView_GetCount(h);
+            tree->fixedLabels=total==0 || (experiment(ObserveLabels) && initialTree.matches(h,total));
+            if(tree->fixedLabels) SetPropW(h,verifyPathProperty,HANDLE(1));
+            if(tracing()) {
+                trace(h,"insert-count",static_cast<size_t>(initialTree.inserted),total);
+                trace(h,"label-index",tree->fixedLabels);
+            }
+        }
+        if(experiment(AppendTail) && !experiment(CaptureNames) && tree->fixedLabels) {
+            try { tree->tail=std::make_shared<InsertCursor>(); }
+            catch(const std::bad_alloc&) {}
+        }
+        if(experiment(CaptureNames) && tree->fixedLabels && IsWindowUnicode(h)) {
+            try { tree->captured=std::make_shared<CapturedGroups>(); }
+            catch(const std::bad_alloc&) {} // retain ordinary lookup
+        }
         trace(h,layout?"attached-ui":"attached-triggers",id,tree->defer);
         tree.release();
-        lastTree=h;
         if(enabled9(MultiControl)) live.add(h);
         if(feature(L"SC2_ACCEL_BUFFERED"))
             TreeView_SetExtendedStyle(h,TVS_EX_DOUBLEBUFFER,TVS_EX_DOUBLEBUFFER);
@@ -1035,9 +1300,21 @@ static void observe(const CWPSTRUCT& m) {
             trace(h,"attached-list",style,ListView_GetItemCount(h));
         }
     } else {
+        // This experiment applies only to the hidden palette controls.
+        // Leave the asset tree and any separate lookup window unchanged.
+        if(experiment(NativePalette) && terrain && (id==1442 || id==1642) && !(style&WS_VISIBLE)) {
+            if(SetPropW(h,L"SC2AccelIgnore",HANDLE(1)) && experiment(RememberPalette))
+                ignoredPalette=h;
+            return;
+        }
         auto tree=std::make_unique<Tree>();
         tree->h=h;
         tree->hidden=terrain && id!=25 && !(style&WS_VISIBLE);
+        if(tree->hidden && experiment(EagerPalette)) tree->defer=false;
+        if(tree->hidden && experiment(PaletteTail)) {
+            try { tree->tail=std::make_shared<InsertCursor>(); }
+            catch(const std::bad_alloc&) {}
+        }
         auto ref=reinterpret_cast<DWORD_PTR>(tree.get());
         if (!SetWindowSubclass(GetParent(h),treeOwner,reinterpret_cast<UINT_PTR>(h),ref)) return;
         if (!SetWindowSubclass(h,treeProc,1,ref)) {
@@ -1049,5 +1326,42 @@ static void observe(const CWPSTRUCT& m) {
         lastTree=h;
         trace(h,"attached-tree",style);
     }
+}
+
+// Until the helper actually asks for navigation, let Windows populate
+// the control without entering a per-message tree subclass.
+static inline void observeWindow(const CWPSTRUCT& m) {
+    if(experiment(RememberPalette) && ignoredPalette && m.hwnd==ignoredPalette) {
+        if(m.message==WM_NCDESTROY) ignoredPalette=nullptr;
+        return;
+    }
+    if(experiment(LateNavigation)) {
+        const auto h=m.hwnd;
+        if(h && h==initialTree.window) {
+            if(m.message==WM_NCDESTROY) {
+                initialTree={};
+                return;
+            }
+            if(experiment(ObserveLabels)) initialTree.note(m);
+        }
+        if(h && (m.message==TVM_INSERTITEMW || m.message==TVM_INSERTITEMA ||
+                 m.message==TVM_GETCOUNT)) {
+            if(h==lastTree || (enabled9(MultiControl) && live.contains(h))) return;
+            if(m.message==TVM_GETCOUNT && InSendMessage() && !initialTree.reading) {
+                observe(m);
+                if(initialTree.window==h && lastTree==h) initialTree={};
+                return;
+            }
+            if(h==initialTree.window) return;
+            int id=GetDlgCtrlID(h);
+            if(id==18 || id==28) {
+                initialTree={};
+                initialTree.window=h;
+                if(experiment(ObserveLabels)) initialTree.begin(m);
+                return;
+            }
+        }
+    }
+    observe(m);
 }
 }

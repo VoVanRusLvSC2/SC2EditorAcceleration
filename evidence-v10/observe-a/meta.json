@@ -1,0 +1,73 @@
+{
+  "start": "2026-12-13T02:34:11.711191+00:00",
+  "sha256": "191a5d79f8d2ac178d3ae9c07ed1dd531cc2230a2768f51445d7872a87da719b",
+  "runs": [
+    {
+      "case": "access",
+      "n": 1000,
+      "width": 10,
+      "events": [
+        "label-start 4402 0",
+        "label-fallback 125 188",
+        "insert-count 188 1100",
+        "label-index 0 0",
+        "attached-ui 18 0",
+        "tree-end 0 0"
+      ],
+      "repeatedReads": 11100
+    },
+    {
+      "case": "deep",
+      "n": 5000,
+      "width": 100,
+      "events": [
+        "label-start 4402 0",
+        "label-fallback 125 1803",
+        "insert-count 1803 5300",
+        "label-index 0 0",
+        "attached-triggers 28 0",
+        "tree-end 0 0"
+      ],
+      "repeatedReads": 15600
+    },
+    {
+      "case": "mixed",
+      "n": 20000,
+      "width": 1000,
+      "events": [
+        "label-start 4402 0",
+        "label-fallback 125 17018",
+        "insert-count 17018 20020",
+        "label-index 0 0",
+        "attached-triggers 28 0",
+        "tree-end 0 0"
+      ],
+      "repeatedReads": 102100
+    },
+    {
+      "case": "paintSort",
+      "n": 5000,
+      "width": 100,
+      "events": [
+        "label-start 4402 0",
+        "label-fallback 125 1718",
+        "insert-count 1718 5050",
+        "label-index 0 0",
+        "attached-ui 18 0",
+        "tree-end 0 0"
+      ],
+      "repeatedReads": 15100
+    },
+    {
+      "case": "editable",
+      "n": 1000,
+      "width": 100,
+      "events": [
+        "attached-ui 18 0",
+        "tree-end 0 0"
+      ],
+      "repeatedReads": 11100
+    }
+  ],
+  "end": "2026-12-13T02:34:26.978714+00:00"
+}

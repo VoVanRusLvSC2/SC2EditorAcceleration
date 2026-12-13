@@ -1,0 +1,43 @@
+{
+  "start": "2026-12-13T07:19:18.879255+00:00",
+  "settings": {
+    "name": "branch-v9-small",
+    "cases": [
+      "UI:repeat:1000:1:10"
+    ],
+    "events": 24,
+    "pairs": 42,
+    "reverse": false
+  },
+  "owners": [
+    "efb7ae456e0c3b97749f3dcadbe683f047b4d5982bea044fe6fea59eee8208b5",
+    "1718da639e93c806cbb2e51df5761552ee0fea7e72fa2fb5847c49b0b9752b7b"
+  ],
+  "helpers": [
+    "0213a69a7292af866f703e9ee58ee09005955f4095b63767b9c107f5dbd5b1e0",
+    "10edb9849a66db8fb827f1854700edabf15a3c70e54c6885aeab6453372c0b0a"
+  ],
+  "first": [
+    {
+      "case": "UI:repeat:1000:1:10",
+      "arm": 0,
+      "ms": 96.24439999970491,
+      "cpu_ms": 62.5,
+      "private": 1761280,
+      "rss": 7753728,
+      "handles": 106,
+      "route": 0
+    },
+    {
+      "case": "UI:repeat:1000:1:10",
+      "arm": 1,
+      "ms": 44.65360000176588,
+      "cpu_ms": 0.0,
+      "private": 1589248,
+      "rss": 7606272,
+      "handles": 106,
+      "route": 0
+    }
+  ],
+  "end": "2026-12-13T07:20:17.945645+00:00"
+}

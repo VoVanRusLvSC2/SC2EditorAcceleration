@@ -92,13 +92,14 @@ def start_editor(command):
                 else:
                     code=0 if hook else c.get_last_error()
                 if hook or code!=87 or attempt==2:
-                    record("hook-registered" if hook else "hook-error",code=code,attempt=attempt)
+                    record("hook-registered" if hook else "hook-error",code=code,attempt=attempt,pid=pid,tid=tid)
                     break
-                record("catalog-wait",code=code)
+                record("catalog-wait",code=code,pid=pid,tid=tid)
                 try:
                     user.WaitForInputIdle.argtypes=[w.HANDLE,w.DWORD]
                     user.WaitForInputIdle.restype=w.DWORD
                     status=user.WaitForInputIdle(int(process),250)
+                    record("catalog-idle",status=status,pid=pid,tid=tid)
                     if status not in (0,win32event.WAIT_TIMEOUT) or \
                             win32event.WaitForSingleObject(thread,0)!=win32event.WAIT_TIMEOUT:
                         record("hook-error",code=code,attempt=attempt)

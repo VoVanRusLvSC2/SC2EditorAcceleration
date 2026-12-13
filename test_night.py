@@ -108,6 +108,16 @@ class Lifecycle(unittest.TestCase):
         self.assertFalse(panel.pending)
 
     def test_incremental_directory_and_locales(self):
+        # Keep the original assertion about ElementTree on the fallback path.
+        with patch.dict(os.environ,SC2_ACCEL_SAVED_XML="off"):
+            self.incremental_directory(core.ET,"fromstring")
+
+    def test_incremental_directory_native(self):
+        import native
+        with patch.dict(os.environ,SC2_ACCEL_SAVED_XML="all"):
+            self.incremental_directory(native,"saved_records")
+
+    def incremental_directory(self,parser,method):
         with tempfile.TemporaryDirectory() as temp,patch.dict(os.environ,SC2_ACCEL_COMPONENTS="1"):
             base=Path(temp)
             doc=base/"Карта с пробелами.SC2Map"
@@ -120,7 +130,7 @@ class Lifecycle(unittest.TestCase):
             stamp=b.stat()
             b.write_text('<Catalog><CUnit id="xyz"/></Catalog>')
             os.utime(b,ns=(stamp.st_atime_ns,stamp.st_mtime_ns))
-            with patch.object(core.ET,"fromstring",wraps=core.ET.fromstring) as decode:
+            with patch.object(parser,method,wraps=getattr(parser,method)) as decode:
                 after,other=core.build(doc,"ruRU",base/"cache")
                 self.assertEqual(decode.call_count,1)
             self.assertNotEqual(key,other)

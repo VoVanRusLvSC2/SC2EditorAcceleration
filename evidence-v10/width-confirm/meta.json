@@ -1,0 +1,45 @@
+{
+  "start": "2026-12-13T03:22:51.789843+00:00",
+  "scenarios": [
+    [
+      "properties",
+      1000,
+      1000
+    ],
+    [
+      "tables",
+      5000,
+      1000
+    ],
+    [
+      "properties",
+      20000,
+      10000
+    ],
+    [
+      "repeated",
+      50000,
+      192
+    ]
+  ],
+  "pairs": 21,
+  "count": false,
+  "warmups": 0,
+  "variants": [
+    {
+      "binary": "grid9b.exe",
+      "sha256": "d98fdd952a7e80892b3ecd070b3b034bc5987ec66e802a34c0f421c334b52b12",
+      "options": {
+        "SC2_ACCEL_TEST_MESSAGE": "1"
+      }
+    },
+    {
+      "binary": "grid79.exe",
+      "sha256": "535db031a5cc16b12a2adbafb65468a4c3d30f856dd6371ff957f9083cfad6c9",
+      "options": {
+        "SC2_ACCEL_TEST_MESSAGE": "1"
+      }
+    }
+  ],
+  "end": "2026-12-13T03:31:58.388925+00:00"
+}

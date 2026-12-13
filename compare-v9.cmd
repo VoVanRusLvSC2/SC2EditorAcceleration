@@ -7,5 +7,5 @@ set "TMP=%TEMP%"
 for /f "usebackq tokens=*" %%I in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSROOT=%%I"
 if not defined VSROOT exit /b 2
 call "%VSROOT%\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
-cl /nologo /std:c++17 /EHsc /O2 /MT /W4 /UNDEBUG /DUNICODE /D_UNICODE /DV9_REFERENCE /I"%~1" bench_v9_controls.cpp /Fo.work\baseline.obj /Fe.work\baseline.exe /link user32.lib comctl32.lib || exit /b 1
-cl /nologo /std:c++17 /EHsc /O2 /MT /W4 /UNDEBUG /DUNICODE /D_UNICODE /DV9_FINAL /I. bench_v9_controls.cpp /Fo.work\final.obj /Fe.work\final.exe /link user32.lib comctl32.lib || exit /b 1
+cl /nologo /std:c++17 /EHsc /O2 /MT /W4 /UNDEBUG /DUNICODE /D_UNICODE /DV9_REFERENCE /I"%~1" bench_v9_controls.cpp /Fo.work\baseline.obj /Fe.work\baseline.exe /link user32.lib comctl32.lib gdi32.lib || exit /b 1
+cl /nologo /std:c++17 /EHsc /O2 /MT /W4 /UNDEBUG /DUNICODE /D_UNICODE /DV9_FINAL /I. bench_v9_controls.cpp /Fo.work\final.obj /Fe.work\final.exe /link user32.lib comctl32.lib gdi32.lib || exit /b 1

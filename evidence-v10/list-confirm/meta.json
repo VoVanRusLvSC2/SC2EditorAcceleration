@@ -1,0 +1,55 @@
+{
+  "start": "2026-12-13T03:48:26.317861+00:00",
+  "scenarios": [
+    [
+      "allRows",
+      1000,
+      0
+    ],
+    [
+      "every",
+      5000,
+      4
+    ],
+    [
+      "front",
+      5000,
+      2000
+    ],
+    [
+      "middle",
+      20000,
+      13000
+    ],
+    [
+      "random",
+      20000,
+      5000
+    ],
+    [
+      "suffix",
+      50000,
+      400
+    ]
+  ],
+  "pairs": 21,
+  "count": false,
+  "warmups": 0,
+  "variants": [
+    {
+      "binary": "grid9d.exe",
+      "sha256": "b57a5105d7afcd41fe706f19997f21094b4f545a6fb37a25131b92de0167fe64",
+      "options": {
+        "SC2_ACCEL_TEST_MESSAGE": "1"
+      }
+    },
+    {
+      "binary": "grid7631.exe",
+      "sha256": "17aca32e50f32638da3b9c09e660dd8cbce08810d1b3b3babd4879b2637833c8",
+      "options": {
+        "SC2_ACCEL_TEST_MESSAGE": "1"
+      }
+    }
+  ],
+  "end": "2026-12-13T03:54:59.092273+00:00"
+}

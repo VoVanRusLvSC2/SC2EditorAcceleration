@@ -56,7 +56,8 @@ class Picker:
         self.next_state_check = 0
         self.anchor = self.context = None
         self.window = None
-        self.events = queue.SimpleQueue()
+        from ui_delivery import inbox
+        self.events = inbox(root,self._deliver)
         self.blocks = []
         self.scene_rows = []
         self.version = self.generation = 0
@@ -224,6 +225,8 @@ class Picker:
             self.button.configure(text=f"Стоп {index}/{index+len(route.todo)}")
 
     def poll(self):
+        if self.closed:
+            return
         if self.diagnostic:
             self.wakeups += 1
             now = time.monotonic()
@@ -236,7 +239,8 @@ class Picker:
             self.close()
             return
         # Poll more closely only during a pending query or active preparation.
-        active = self.window and self.search_job and not self.search_job.done()
+        active = (self.window and self.search_job and not self.search_job.done()
+                  and not getattr(self.events,"enabled",False))
         self.timer = self.root.after(25 if active else 75 if self.warm else 150, self.poll)
         interacting = not self.private and editor_activity(self.pid)
         if interacting:
@@ -257,6 +261,11 @@ class Picker:
             if now >= self.next_source_check:
                 self.next_source_check = now + 2
                 self.check_sources()
+        self._deliver()
+
+    def _deliver(self):
+        if getattr(self,"closed",False):
+            return
         dirty = False
         while not self.events.empty():
             kind, version, payload = self.events.get()
@@ -323,6 +332,8 @@ class Picker:
                         self.table.delete(*(str(i) for i in range(len(payload),len(previous))))
                     if detached and payload:
                         self.table.set_children("",*(str(i) for i in range(min(len(previous),len(payload)))))
+                    from tk_rows import apply
+                    additions,changes=[],[]
                     for i, row in enumerate(payload):
                         if same_scope and i<len(previous) and row==previous[i]:
                             continue
@@ -330,10 +341,9 @@ class Picker:
                         if scope != "Модели" and row[4] and row[4] != name:
                             name = f"{row[4]} ({name})"
                         values = (row[0], name, row[2], row[3])
-                        if i < len(previous):
-                            self.table.item(str(i), values=values)
-                        else:
-                            self.table.insert("", "end", iid=str(i), values=values)
+                        target=changes if i<len(previous) else additions
+                        target.extend((str(i),values))
+                    apply(self.table,changes,additions)
                     if selected is not None and selected in payload:
                         self.table.selection_set(str(payload.index(selected)))
                 summary = (
@@ -417,18 +427,30 @@ class Picker:
                 self.root.withdraw()
             self.anchor = None
 
+    def request_document(self,key):
+        if getattr(self,"_requested",None)!=key:
+            with budget.condition:
+                self._requested=key
+                budget.condition.notify_all()
+
     def prepare_saved(self,key):
         if self.map_library is not None and self.map_key==key:
             return self.map_library
         from core import Library
         def cancelled():
             return self.closed or key[1]!=self.version
-        budget.checkpoint(cancelled)
+        try:
+            maximum=min(16,max(0,int(os.getenv("SC2_ACCEL_DEMAND","8"))))
+        except ValueError:
+            maximum=8
+        def demand():
+            return maximum if getattr(self,"_requested",None)==key else 0
+        budget.checkpoint(cancelled,demand=demand)
         watched={}
         def watch(path):
             if path!=self.document and path not in watched:
                 watched[path]=source_stamp(path)
-        loaded=Library(self.document,cancelled=cancelled,watch=watch)
+        loaded=Library(self.document,cancelled=cancelled,watch=watch,demand=demand)
         if cancelled():
             raise InterruptedError("Document changed")
         self.events.put(("sources",key[1],watched))
@@ -699,6 +721,8 @@ class Picker:
         scope = self.scope.get()
         query = self.query.get()
         key = (self.signature, self.version)
+        models=scope=="Модели"
+        self.request_document(None if models else key)
 
         def find():
             if getattr(self,"plan","auto")=="off":
@@ -730,9 +754,11 @@ class Picker:
             for rows, index in blocks:
                 if generation != self.generation:
                     return
-                mask = index.find(terms,cancelled=lambda:generation!=self.generation) if terms else None
-                i = 0 if mask is None else mask.find(1)
-                while 0 <= i < len(rows):
+                # Continue past the first page when earlier candidates were
+                # duplicates or lacked a value for the requested field.
+                positions=(index.iter_positions(terms,cancelled=lambda:generation!=self.generation)
+                           if terms else range(len(rows)))
+                for i in positions:
                     row = rows[i]
                     if not field or row[2]:
                         identity = tuple(row)
@@ -741,7 +767,6 @@ class Picker:
                             seen.add(identity)
                         if len(hits) >= 400:
                             break
-                    i = i + 1 if mask is None else mask.find(1, i + 1)
                 if len(hits) >= 400:
                     break
             self.events.put(("results", generation, hits[:400]))
@@ -757,7 +782,14 @@ class Picker:
                     record("search-complete", version=generation, elapsed=time.perf_counter()-started,
                            stale=generation!=self.generation)
 
-        self.search_job = self.finder.submit(timed_search)
+        target=self.finder
+        if models and os.getenv("SC2_ACCEL_SEPARATE_MODELS","1")=="1":
+            if getattr(self,"_model_finder",None) is None:
+                self._model_finder=ThreadPoolExecutor(1,thread_name_prefix="model-results")
+            target=self._model_finder
+        self.search_job = target.submit(timed_search)
+        if getattr(self.events,"enabled",False):
+            return
         # Tk stays on the UI thread. Windows can round a 5 ms timer up to
         # a whole scheduler tick. Give short queries a bounded chance to
         # complete between UI events, then fall back to the regular timer.
@@ -990,6 +1022,7 @@ class Picker:
             ui.post(field[1], 0x00F5, 0, 0)
 
     def dismiss(self):
+        self.request_document(None)
         self.generation += 1
         if self.window:
             self.window.destroy()
@@ -1003,15 +1036,21 @@ class Picker:
         if self.closed:
             return
         self.closed = True
+        self.request_document(None)
         if self.layout:
             self.layout.restore()
         self.index_stop.set()
         self.generation += 1
         self.indexer.shutdown(wait=False, cancel_futures=True)
         self.finder.shutdown(wait=False, cancel_futures=True)
+        if getattr(self,"_model_finder",None) is not None:
+            self._model_finder.shutdown(wait=False,cancel_futures=True)
         self.scenes.shutdown(wait=False, cancel_futures=True)
         try:
-            self.root.destroy()
+            if getattr(self.events,"close",None):
+                self.events.close(self.root.destroy)
+            else:
+                self.root.destroy()
         except tk.TclError:
             pass
 

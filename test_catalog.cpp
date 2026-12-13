@@ -3,6 +3,9 @@
 #error Assertions must be enabled
 #endif
 #include "catalog_controls.h"
+#include "test_paths_v10.h"
+#include "test_observation_v10.h"
+#include "test_rows_v10.h"
 #include <cassert>
 #include <thread>
 
@@ -28,6 +31,11 @@ static void check() {
         assert(h);
         return h;
     };
+    testHiddenRows();
+    checkTableCleanup(root,control);
+    checkPathsV10(root,control);
+    checkObservedNavigation(root,control);
+    SetWindowTextW(root,L"");
     HWND tree=control(WC_TREEVIEW,25,WS_VISIBLE);
     HWND table=control(WC_LISTVIEW,26,LVS_REPORT);
     catalog::observe({0,0,LVM_SETITEMCOUNT,table});
@@ -88,6 +96,10 @@ static void check() {
     assert(ListView_GetItemCount(table)==5 && !state->show(table));
     assert(CallWindowProcW(state->original,table,LVM_GETITEMCOUNT,0,0)==2);
     state->failAt=-1;
+    state->failCell=3;
+    assert(!state->show(table) && state->pending && state->needsCell && state->inserted==3);
+    assert(CallWindowProcW(state->original,table,LVM_GETITEMCOUNT,0,0)==4);
+    state->failCell=-1;
     ShowWindow(table,SW_SHOWNA);
     for(int i=1;i<5;++i){
         LVITEMW next{};next.mask=LVIF_PARAM;next.iItem=i;
@@ -125,8 +137,13 @@ static void check() {
     auto exercise=[&](HWND view,bool palette) {
         catalog::observe({0,0,TVM_INSERTITEMW,view});
         DWORD_PTR data=0;
-        assert(GetWindowSubclass(view,catalog::treeProc,1,&data));
-        auto& pending=reinterpret_cast<catalog::Tree*>(data)->pending;
+        const bool plain=palette && catalog::experiment(catalog::NativePalette);
+        assert(bool(GetWindowSubclass(view,catalog::treeProc,1,&data))!=plain);
+        catalog::Tree::Branches none;
+        auto& pending=plain?none:reinterpret_cast<catalog::Tree*>(data)->pending;
+        const bool deferred=!plain && !(palette && catalog::experiment(catalog::EagerPalette));
+        if(plain) assert(GetPropW(view,L"SC2AccelIgnore"));
+        else assert(deferred==reinterpret_cast<catalog::Tree*>(data)->defer);
         auto insert=[&](HTREEITEM parent){
             TVINSERTSTRUCTW item{};
             item.hInsertAfter=TVI_LAST;
@@ -173,7 +190,7 @@ static void check() {
         } else {
             assert(!GetPropW(view,catalog::lookupProperty));
         }
-        assert(pending.size()==(palette ? 3 : 2));
+        assert(pending.size()==(palette ? (deferred?3:0) : 2));
         TVITEMW item{};
         item.mask=TVIF_TEXT;
         item.hItem=leaf;
@@ -183,19 +200,19 @@ static void check() {
         assert(TreeView_GetItem(view,&item) && wcscmp(text,label)==0);
         TreeView_Expand(view,top,TVE_EXPAND);
         if(palette) {
-            assert(pending.size()==3);
+            assert(pending.size()==(deferred?3:0));
             ShowWindow(view,SW_SHOWNA);
         }
-        assert(pending.size()==1 && pending.count(leaf));
+        assert(pending.size()==size_t(deferred) && pending.count(leaf)==size_t(deferred));
         TreeView_Expand(view,folder,TVE_EXPAND);
         assert(pending.empty());
         auto sibling=insert(top);
         insert(sibling);
         TreeView_Expand(view,folder,TVE_COLLAPSE);
         auto extra=insert(folder);
-        assert(pending.count(extra));
+        assert(pending.count(extra)==size_t(deferred));
         TreeView_Expand(view,folder,TVE_EXPAND);
-        assert(!pending.count(extra) && pending.size()==1);
+        assert(!pending.count(extra) && pending.size()==size_t(deferred));
         TreeView_Expand(view,folder,TVE_COLLAPSE);
         auto selected=insert(folder);
         TreeView_SelectItem(view,selected);
@@ -205,13 +222,19 @@ static void check() {
         assert(pending.empty());
         auto other=insert(top);
         insert(other);
-        assert(pending.size()==1);
+        assert(pending.size()==size_t(deferred));
         TreeView_DeleteItem(view,other);
         assert(pending.empty());
         TreeView_DeleteAllItems(view);
     };
     exercise(tree,false);
-    exercise(control(WC_TREEVIEW,1442),true);
+    auto hiddenPalette=control(WC_TREEVIEW,1442);
+    exercise(hiddenPalette,true);
+    if(catalog::experiment(catalog::RememberPalette)) {
+        assert(catalog::ignoredPalette==hiddenPalette);
+        catalog::observeWindow({0,0,WM_NCDESTROY,hiddenPalette});
+        assert(!catalog::ignoredPalette);
+    }
     auto foreign=control(WC_LISTVIEW,26,LVS_REPORT);
     catalog::observe({0,0,LVM_SETITEMCOUNT,foreign});
     assert(!GetPropW(foreign,L"SC2AccelCatalogTable"));
@@ -316,6 +339,34 @@ static void check() {
     assert(ListView_GetStringWidth(grid,label)>0);
     ListView_DeleteAllItems(grid);
     assert(stateWidth->widths.empty());
+    if(catalog::gridOption(catalog::ContentEpoch)) {
+        auto first=ListView_GetStringWidth(grid,L"First label");
+        auto second=ListView_GetStringWidth(grid,L"Second label");
+        assert(first>0 && second>0 && stateWidth->widths.size()==2);
+        SetWindowTextW(root,L"Data - [Next.SC2Map]");
+        assert(stateWidth->widths.empty() && stateWidth->older.empty() && !stateWidth->hot && !stateWidth->charge);
+        HFONT larger=CreateFontW(-27,0,0,0,FW_BOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,0,0,L"Segoe UI");
+        assert(larger);
+        assert(ListView_GetStringWidth(grid,L"First label")==first);
+        SendMessageW(grid,WM_SETFONT,reinterpret_cast<WPARAM>(larger),FALSE);
+        assert(stateWidth->widths.empty());
+        auto ref=control(WC_LISTVIEW,5555,LVS_REPORT);
+        SendMessageW(ref,WM_SETFONT,reinterpret_cast<WPARAM>(larger),FALSE);
+        for(auto caption:{L"First label",L"Другое поле",L"  123  "}) {
+            auto expect=ListView_GetStringWidth(ref,caption);
+            assert(expect>0 && expect==ListView_GetStringWidth(grid,caption));
+        }
+        assert(DestroyWindow(ref));
+        SendMessageW(grid,WM_SETFONT,0,FALSE);
+        assert(DeleteObject(larger));
+        if(catalog::gridOption(catalog::ChangedText)) {
+            assert(ListView_InsertItem(grid,&newValue)==0);
+            assert(ListView_GetStringWidth(grid,L"Second label")==second);
+            assert(ListView_GetStringWidth(grid,L"First label")==first);
+            ListView_SetItemText(grid,0,0,const_cast<LPWSTR>(L"First label"));
+            assert(!stateWidth->widths.count(L"First label") && stateWidth->widths.count(L"Second label"));
+        }
+    }
     assert(catalog::lastGrid==grid);
     assert(catalog::live.contains(grid));
     DestroyWindow(grid);
@@ -328,6 +379,7 @@ static void check() {
     CloseDesktop(desktop);
 }
 int main() {
+    SetErrorMode(SEM_NOGPFAULTERRORBOX|SEM_FAILCRITICALERRORS);
     std::thread thread(check);
     thread.join();
     puts("Private catalog checks passed");

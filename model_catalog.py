@@ -9,7 +9,9 @@ import stat
 import subprocess
 import xml.etree.ElementTree as ET
 import zlib
-from collections import deque
+from collections import OrderedDict, deque
+from threading import Lock
+from archive_identity import coarse_clock
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
@@ -146,13 +148,61 @@ def change_time(path):
         handle.Close()
 
 
+def _watch_fields(record):
+    # CPython 3.11 exposes the low 32 bits of the volume ID and nanoseconds
+    # since the Unix epoch. The native key keeps the full 128-bit file ID.
+    serial,number,size,written,created,changed=record
+    return (serial&0xffffffff,int.from_bytes(number,"little"),size,
+            (written-116444736000000000)*100,(created-116444736000000000)*100,changed)
+
+# Multiple equal-size writes can share the same NTFS ChangeTime. Capture the
+# system tick before querying the file. Only stamps first seen in that tick
+# need a content check. Once it ends, seal the digest with one last read.
+_guarded=OrderedDict()
+_guard_lock=Lock()
+
+def _guard_stamp(path,fields,observed):
+    changed=fields[-1]
+    if not isinstance(changed,int):
+        return fields  # change_time already returned a fingerprint
+    settled=changed<observed
+    if settled and not _guarded:
+        return fields
+    key=(str(path),fields)
+    with _guard_lock:
+        if settled:
+            if key not in _guarded:
+                return fields
+            digest=_guarded[key]
+            if digest is not None:
+                return (*fields,digest)
+        else:
+            _guarded[key]=None
+            _guarded.move_to_end(key)
+            if len(_guarded)>64:
+                _guarded.popitem(last=False)
+    # No lock held across I/O. Eviction can trigger a conservative refresh
+    # (different tuple lengths), never an unchecked seven-field match.
+    digest=fingerprint(path,"ruRU")
+    if settled:
+        with _guard_lock:
+            if key in _guarded:
+                _guarded[key]=digest
+    return (*fields,digest)
+
 def source_stamp(path):
     """Cheap revalidation hint. Persistent cache hits still use a content hash."""
+    from launch_cache import native_stamp
+    observed=coarse_clock()
+    data=native_stamp(path)
+    if data is not False:
+        return _guard_stamp(path,_watch_fields(data),observed) if data is not None else None
     try:
         info = path.stat()
         if stat.S_ISDIR(info.st_mode):
             return fingerprint(path, "ruRU")
-        return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns, change_time(path))
+        fields=(info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns, change_time(path))
+        return _guard_stamp(path,fields,observed)
     except FileNotFoundError:
         return None
 
@@ -184,9 +234,18 @@ def batches(document, installed=False, *, priority=None, cancelled=lambda:False,
         if source in seen:
             continue
         seen.add(source)
-        watch(source)
-        from launch_cache import index_key
-        key = index_key(source,"ruRU")
+        from launch_cache import index_key,native_stamp
+        initial=None
+        if watched is not None and source not in watched:
+            observed=coarse_clock()
+            record=native_stamp(source)
+            if record:
+                watched[source]=_guard_stamp(source,_watch_fields(record),observed)
+                if record[-1]<observed:
+                    initial=record
+            else:
+                watch(source)
+        key=index_key(source,"ruRU",cancelled=cancelled,initial=initial)
         dest = CACHE / "model-rows-v1" / (key + ".z")
         try:
             rows, deps = json.loads(zlib.decompress(dest.read_bytes()))
@@ -202,10 +261,14 @@ def batches(document, installed=False, *, priority=None, cancelled=lambda:False,
                 if path:
                     rows.append(("Файл", "", path, str(source), Path(path).stem))
             deps = data["deps"]
-            atomic(
-                dest,
-                zlib.compress(json.dumps([rows, deps], ensure_ascii=False).encode(), 1),
-            )
+            packed=zlib.compress(json.dumps([rows,deps],ensure_ascii=False).encode(),1)
+            check()
+            from launch_cache import verify_saved
+            verify_saved(source,"ruRU",key)
+            atomic(dest,packed)
+        else:
+            from launch_cache import verify_saved
+            verify_saved(source,"ruRU",key)
         check()
         yield rows
         if source == document and before_dependencies:

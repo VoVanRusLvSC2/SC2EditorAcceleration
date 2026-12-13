@@ -1,5 +1,6 @@
 import argparse
 import json
+import os
 import queue
 import threading
 import tkinter as tk
@@ -23,7 +24,8 @@ class Panel:
         self.editor_pid = None
         self.pool = ThreadPoolExecutor(max_workers=3, thread_name_prefix="accelerator")
         self.editor_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix='hidden-editor')
-        self.events = queue.SimpleQueue()
+        from ui_delivery import inbox
+        self.events = inbox(root,self._deliver)
         self.version = self.selection = 0
         self.lib = None
         self.pending = {}
@@ -123,13 +125,20 @@ class Panel:
         root.protocol("WM_DELETE_WINDOW", self.close)
 
     def close(self):
+        if getattr(self,"_closing",False):
+            return
+        self._closing=True
+        self.stop_search()
         self.version += 1
         self.direct_stop.set()
         self.stop_warmup()
         self.pool.shutdown(wait=False, cancel_futures=True)
         self.editor_pool.submit(self.editor.close)
         self.editor_pool.shutdown(wait=False)
-        self.root.destroy()
+        if getattr(self.events,"close",None):
+            self.events.close(self.root.destroy)
+        else:
+            self.root.destroy()
 
     def set_threads(self, _):
         native.WORKERS = int(self.threads.get())
@@ -174,10 +183,17 @@ class Panel:
         future.add_done_callback(lambda f: self.events.put((name, version, token, f, callback)))
 
     def poll(self):
+        if getattr(self,"_closing",False) is True:
+            return
         if isinstance(getattr(self,"editor_pid",None), int):
             from workload import editor_activity
             if editor_activity(self.editor_pid):
                 budget.interact()
+        Panel._deliver(self)
+        active=self.pending and not getattr(self.events,"enabled",False)
+        self.root.after(12 if active else 80,self.poll)
+
+    def _deliver(self):
         while not self.events.empty():
             name, version, token, future, cb = self.events.get()
             if self.pending.get(name) is not future:
@@ -192,9 +208,9 @@ class Panel:
                 cb(future.result())
             except Exception as exc:
                 self.status.set(str(exc)[:900])
-        self.root.after(12 if self.pending else 80,self.poll)
 
     def load(self, path):
+        self.stop_search()
         self.version += 1
         self.stop_warmup()
         for name in ("preview", "load", "search"):
@@ -232,7 +248,15 @@ class Panel:
         self.root.title(f"{lib.path.name} — SC2 Editor Accelerator")
         self.search()
 
+    def stop_search(self):
+        if getattr(self,"_query_marker",None) is not None:
+            self._query_marker=None
+            previous=self.pending.pop("search",None)
+            if previous is not None:
+                previous.cancel()
+
     def schedule_search(self, *_):
+        self.stop_search()
         budget.interact(.075)
         if self.after:
             self.root.after_cancel(self.after)
@@ -240,9 +264,22 @@ class Panel:
 
     def search(self):
         self.after = None
+        self.stop_search()
         if self.lib:
             lib, q, group = self.lib, self.query.get(), self.group.get()
-            self.task("search", lambda:lib.search(q,group),
+            if (len(lib.rows)>65536 and os.getenv("SC2_ACCEL_PANEL_CANCEL","1")=="1"
+                    and hasattr(lib,"interactive_search")):
+                self._query_marker=mark=object()
+                def cancelled():
+                    return self._query_marker is not mark
+                def find():
+                    if cancelled():
+                        raise InterruptedError("Superseded search")
+                    return lib.interactive_search(q,group,cancelled=cancelled)
+            else:
+                def find():
+                    return lib.search(q,group)
+            self.task("search", find,
                       lambda rows: self.results(rows) if (q,group)==(self.query.get(),self.group.get()) else None)
 
     def results(self, rows):
@@ -254,9 +291,12 @@ class Panel:
             self.table.delete(*removed)
         if not self.table.selection():
             self.clear()
+        from tk_rows import apply
+        additions=[]
         for i, key in zip(rows,ordered):
             if key not in existing:
-                self.table.insert("", "end", iid=key, values=self.lib.rows[i][:3])
+                additions.extend((key,self.lib.rows[i][:3]))
+        apply(self.table,(),additions)
         if ordered != previous_order:
             self.table.set_children("", *ordered)
         self.status.set(f"По сохранению · записей {len(self.lib.rows)} · показано {len(rows)} из первых 400 совпадений"

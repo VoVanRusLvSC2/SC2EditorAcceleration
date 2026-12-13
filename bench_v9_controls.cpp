@@ -273,5 +273,5 @@ static void check(int argc,char** argv){
 }
 int main(int argc,char** argv){
     SetErrorMode(SEM_NOGPFAULTERRORBOX|SEM_FAILCRITICALERRORS);
-    std::thread t(check,argc,argv);t.join();
+    std::thread t(check,argc,argv);t.join();return 0;
 }
