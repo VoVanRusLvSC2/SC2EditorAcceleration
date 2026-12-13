@@ -103,6 +103,36 @@ def measure(pid,desk,started):
                 start=clock()
                 if ui.pid_of(active)!=pid or not m.post(active,0x111,item,0):raise RuntimeError("post")
                 active=wait(name,start)
+                if name=="Cutscenes" and sys.argv[2] in ("plain","assets"):
+                    trees=[k for k in ui.children(active) if ui.cls(k)=="SysTreeView32" and ui.control_id(k)==25]
+                    assert len(trees)==1 and m.visible(trees[0])
+                    tree=ui.NativeTree(trees[0])
+                    route=[]
+                    # Pick a genuinely closed folder with a child rather than
+                    # the default selection that may already be visible.
+                    def closed_folder(parent=0,depth=0):
+                        for item in tree.children(parent):
+                            if not next(tree.children(item),0):
+                                continue
+                            if not ui.tree_message(tree.tree,0x1127,item,32)&32:
+                                return item
+                            if depth<5:
+                                nested=closed_folder(item,depth+1)
+                                if nested:return nested
+                    node=closed_folder()
+                    assert node
+                    note("closed-folder",True)
+                    for level in range(8):
+                        route.append(tree.label(node))
+                        child=next(tree.children(node),0)
+                        if not child:break
+                        ui.tree_message(tree.tree,0x1102,2,node)
+                        assert ui.tree_message(tree.tree,0x1127,node,32)&32
+                        node=child
+                    assert len(route)>1 and all(route) and not next(tree.children(node),0)
+                    ui.tree_message(tree.tree,0x110B,9,node)
+                    assert ui.tree_message(tree.tree,0x110A,9)==node and responsive(active,ui.caption(active))
+                    note("selection",len(route),hashlib.sha256(repr(route).encode()).hexdigest())
     finally:
         proc.Close()
 
@@ -113,7 +143,7 @@ def worker_desktop(result):
         raise ValueError("Invalid worker identity")
     name="SC2Native-"+identity
     # Request DESKTOP_HOOKCONTROL for this specific test desktop.
-    d=m.open_desk(name,0,False,0xc1|0x8)
+    d=m.open_desk(name,0,False,0xc1|0x8|0x2)
     if not d: raise c.WinError(c.get_last_error())
     original=m.thread_desk(m.kernel.GetCurrentThreadId())
     try:
@@ -137,6 +167,8 @@ def run():
     if compatibility(exe)!="compatible":raise RuntimeError("Unsupported editor")
     os.environ["SC2_ACCEL_CATALOG"]="0"
     if sys.argv[2] not in ("stock","base","plain"):
+        os.environ["SC2_ASSET_INDEX"]=str(directory.parent/"assets14.dat")
+        os.environ["SC2_TRAFFIC"]=str(directory/"ops.txt")
         control_defaults(os.environ)
         os.environ.update(SC2_CATALOG_LOG=str(directory/"native.log"),SC2_LAB_CATALOG="1",SC2_ACCEL_CATALOG_HOST=str(exe),SC2_V13_MARKS=str(directory/"events.csv"))
     with toolkit.worker() as (call,session):
