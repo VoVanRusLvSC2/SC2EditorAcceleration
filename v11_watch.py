@@ -23,6 +23,7 @@ _GET_CLASS = win.api("GetClassNameW", c.c_int, w.HWND, w.LPWSTR, c.c_int)
 _CHILD_ID = win.api("GetDlgCtrlID", c.c_int, w.HWND)
 _ANCESTOR = win.api("GetAncestor", w.HWND, w.HWND, w.UINT)
 _ICONIC = win.api("IsIconic", w.BOOL, w.HWND)
+_WINDOW = win.api("GetWindow", w.HWND, w.HWND, w.UINT)
 _ACTIVE = win.api("GetForegroundWindow", w.HWND)
 _CHILDREN = win.api("EnumChildWindows", w.BOOL, w.HWND, win.Callback, w.LPARAM)
 _EVENT_TYPE = c.WINFUNCTYPE(None, w.HANDLE, w.DWORD, w.HWND, w.LONG, w.LONG, w.DWORD, w.DWORD)
@@ -54,7 +55,8 @@ NATIVE_PID = os.environ.get("SC2_V11_NATIVE_PID") == "1"
 def identity(h):
     if NATIVE_PID:
         try:
-            return win32process.GetWindowThreadProcessId(h)
+            thread, pid = win32process.GetWindowThreadProcessId(h)
+            return (thread, pid) if thread else (0, 0)
         except win32process.error:
             # A window can disappear during enumeration. Retry the original API.
             pass
@@ -268,7 +270,7 @@ class WindowView:
                         self.work["dialog_" + role] += 1
                         if role != "messages":
                             blocked = True
-                            owner = gui.GetWindow(h, 4)  # GW_OWNER
+                            owner = _WINDOW(h, 4)  # GW_OWNER
                             scope = ("none" if not owner else
                                      "editor" if identity(owner)[1] == stream.pid else "external")
                             dialogs[role + "_" + scope] += 1
