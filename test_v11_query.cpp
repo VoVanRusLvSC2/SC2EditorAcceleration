@@ -39,7 +39,7 @@ static void exercise(int id,bool depth,int mode) {
     auto h=child(frame,WC_TREEVIEWW,id,TVS_HASBUTTONS);
     auto parent=depth?put(h,TVI_ROOT,L"   Раздел  ",1):TVI_ROOT;
     auto pathPrefix=depth?std::wstring(L"Раздел")+wchar_t(0):L"";
-    std::array<HTREEITEM,530> nodes{};
+    std::array<HTREEITEM,4096> nodes{};
     for(auto j=nodes.size();j-->0;) nodes[j]=add(h,parent,name(unsigned(j)),unsigned(j)+2);
     assert(TreeView_GetCount(h)==nodes.size()+unsigned(depth));
     late(h,static_cast<unsigned>(nodes.size()+depth));
@@ -56,17 +56,23 @@ static void exercise(int id,bool depth,int mode) {
     assert(state && state->order==!!(mode&2) && state->groupSize==((mode&1)?65536:4096));
     auto group=state->find(parent);
     assert(group && group->ordered==!!(mode&2) && group->names.size()==nodes.size());
+    assert(bool(group->offsets)==state->buckets);
     assert(TreeView_SelectItem(h,nodes[7]));
     assert(query(h,catalog::verifyPathTag,pathPrefix+name(7))==nodes[7]);
     // Inject a false hash candidate while retaining the genuine, unique target.
     auto hash=[](unsigned j){auto v=name(j);return PathIndex::key(v.data(),v.size());};
     auto it=std::find_if(group->names.begin(),group->names.end(),[&](auto& e){return e.item==nodes[520];});
     assert(it!=group->names.end());
+    // Inject only before rebuilding the partition. Never mutate a live partition.
+    group->offsets.reset();
+    group->scans=0;
     it->key=hash(500);
     group->ordered=false;
     for(unsigned j=40;j<51;++j) match(name(j),nodes[j]);
+    assert(bool(group->offsets)==state->buckets);
     match(name(500),nodes[500]);
     rename(h,nodes[520],name(520).c_str());
+    assert(!group->offsets);
     match(name(520),nodes[520]);
     assert(!group->dirty);
     // Duplicate paths must remain ambiguous even when the previous scan

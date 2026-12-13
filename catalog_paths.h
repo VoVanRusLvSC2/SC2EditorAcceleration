@@ -28,6 +28,30 @@ struct PathIndex {
         mutable std::vector<Entry> names;
         mutable unsigned scans=0;
         mutable bool ordered=false,dirty=false;
+        // Bound repeated scans of broad groups without extra copies of labels or handles.
+        // Entries in one bucket still require full hash and native text comparisons.
+        mutable std::unique_ptr<unsigned[]> offsets;
+        void partition() const {
+            if(offsets || ordered || dirty || names.size()<4096 || ++scans<8) return;
+            std::unique_ptr<unsigned[]> ranges(new(std::nothrow) unsigned[257]{});
+            if(!ranges) return;
+            for(const auto& e:names) ++ranges[(e.key&255)+1];
+            unsigned next[256];
+            for(unsigned i=0;i<256;++i) {
+                next[i]=ranges[i];
+                ranges[i+1]+=ranges[i];
+            }
+            // Each step places exactly one entry in its final bucket.
+            for(unsigned i=0;i<256;++i) while(next[i]<ranges[i+1]) {
+                const auto dest=names[next[i]].key&255;
+                if(dest==i) ++next[i];
+                else {
+                    std::swap(names[next[i]],names[next[dest]]);
+                    ++next[dest];
+                }
+            }
+            offsets=std::move(ranges);
+        }
         // Sorting is local to the index. The Win32 order never changes.
         void prepare() const {
             if(ordered || dirty || names.size()<512 || ++scans<8) return;
@@ -51,7 +75,7 @@ struct PathIndex {
     unsigned long long epoch=0;
     size_t cursor=0,last=0;
     size_t visitLimit=32768,groupSize=4096;
-    bool order=false,inlineRead=false,inlineLarge=false;
+    bool buckets=false,order=false,inlineRead=false,inlineLarge=false;
     size_t reserveHint=0;
 
     void configure(unsigned observed=0) {
@@ -64,6 +88,7 @@ struct PathIndex {
             groupSize=65536;
         }
         order=enabled(L"SC2_V11_QUERY_ORDER");
+        buckets=!order && enabled(L"SC2_V11_QUERY_BUCKETS");
         inlineRead=enabled(L"SC2_V11_QUERY_INLINE");
         inlineLarge=enabled(L"SC2_V11_QUERY_LARGE");
         if(observed>4096 && groupSize>4096 && enabled(L"SC2_V11_QUERY_RESERVE"))
@@ -82,6 +107,7 @@ struct PathIndex {
                     // Zero forces one verified native read on the next lookup.
                     // This also handles a vetoed or adjusted rename.
                     name.key=0;
+                    g.offsets.reset();
                     g.ordered=false;
                     g.dirty=true;
                     g.scans=0;
@@ -123,6 +149,7 @@ struct PathIndex {
         g.parent=parent;
         g.scans=0;
         g.ordered=g.dirty=false;
+        g.offsets.reset();
         g.names.swap(names);
     }
     HTREEITEM previous(const wchar_t* text,size_t size) const {

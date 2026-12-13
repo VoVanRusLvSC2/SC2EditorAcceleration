@@ -76,8 +76,14 @@ static HTREEITEM indexedPath(Tree& tree,const COPYDATASTRUCT& request) {
             if(visited>cache->visitLimit) return nullptr;
             const size_t key=PathIndex::key(part,length);
             if(cache->order && !experiment(CaptureNames)) group->prepare();
+            if(cache->buckets && !experiment(CaptureNames)) group->partition();
             auto firstName=group->names.begin();
-            const auto lastName=group->names.end();
+            auto lastName=group->names.end();
+            if(group->offsets) {
+                const auto bucket=key&255;
+                lastName=firstName+group->offsets[bucket+1];
+                firstName+=group->offsets[bucket];
+            }
             if(group->ordered)
                 firstName=std::lower_bound(firstName,lastName,key,[](const auto& a,size_t b){return a.key<b;});
             for(auto it=firstName;it!=lastName;++it) {

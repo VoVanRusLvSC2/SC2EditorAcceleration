@@ -17,6 +17,7 @@ from v11_series import enforce, exclusive, read, stamp
 ARMS = {
     "base": (),
     "wide": ("WIDE",),
+    "buckets": ("WIDE", "BUCKETS"),
     "order": ("WIDE", "ORDER"),
     "reserve": ("WIDE", "RESERVE"),
     "inline": ("WIDE", "INLINE"),
@@ -212,7 +213,7 @@ if __name__ == "__main__":
     p.add_argument("folder", type=Path)
     p.add_argument("--groups", type=int, default=8)
     p.add_argument("--case", nargs=6, type=int, default=[18, 1, 0, 5000, 101, 0])
-    p.add_argument("--arms", nargs="+", choices=ARMS, default=list(ARMS))
+    p.add_argument("--arms", nargs="+", choices=ARMS, default=[a for a in ARMS if a != "buckets"])
     p.add_argument("--first-only", action="store_true")
     p.add_argument("--cold", action="store_true")
     p.add_argument("--check", action="store_true")
