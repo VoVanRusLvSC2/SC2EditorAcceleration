@@ -1,6 +1,8 @@
 """Start Galaxy Editor and run its document search in the launcher process."""
 
 import argparse
+import sys
+import time
 import os
 from pathlib import Path
 from catalog_launch import start_editor, record
@@ -8,7 +10,29 @@ from catalog_launch import start_editor, record
 from direct_open import FLAGS, command
 
 
+def normal_session(started):
+    # A bare launcher opens the installed Editor. Keep its normal File and
+    # Modules menus and keep our session alive until this child exits.
+    from project_paths import GAME
+    from session13 import monitor
+    executable=(GAME/"Support64/SC2Editor_x64.exe").resolve(strict=True)
+    with start_editor([str(executable),"-product","SC2"]) as pid:
+        record("regular-session",pid=pid)
+        monitor(pid,started,record)
+
+
 def main():
+    from session13 import start_report,warm_install
+    started=time.perf_counter()
+    if __name__=="__main__":
+        start_report()
+        warm_install(record)
+        try:
+            origin=int(os.getenv("SC2_ACCEL_LAUNCH_TICKS","0"))/int(os.getenv("SC2_ACCEL_LAUNCH_HZ","0"))
+            if 0<=started-origin<60:
+                started=origin
+        except (ValueError,ZeroDivisionError):
+            pass
     record("python-entry", ticks=os.getenv("SC2_ACCEL_LAUNCH_TICKS"), hz=os.getenv("SC2_ACCEL_LAUNCH_HZ"))
     parser = argparse.ArgumentParser(exit_on_error=False)
     parser.add_argument("--module", choices=FLAGS, default="Terrain")
@@ -16,6 +40,8 @@ def main():
     parser.add_argument("map", type=Path, nargs="?")
     args = parser.parse_args()
     profile = os.environ.pop("SC2_V11_FIRST_OPEN", None) == "1"
+    if not profile and len(sys.argv)==1 and os.getenv("SC2_V13_NORMAL","1")=="1":
+        return normal_session(started)
     # No extra launcher window for a command-line or drag-and-drop document.
     fast = os.getenv("SC2_V12_PIPELINE", "1") != "0"
     if fast:
@@ -76,6 +102,7 @@ def launch(args, profile, pending=None):
                 prepare(document, record)
     except (OSError,ImportError,RuntimeError) as exc:
         record("archive-prime-skipped",reason=type(exc).__name__)
+    prepared_at=time.perf_counter()
     session = start_editor(editor, pending) if pending else start_editor(editor)
     with session as pid:
         import win32api
@@ -83,13 +110,18 @@ def launch(args, profile, pending=None):
         win32process.SetPriorityClass(
             win32api.GetCurrentProcess(), win32process.BELOW_NORMAL_PRIORITY_CLASS
         )
+        if os.getenv("SC2_V13_MARKS"):
+            from session13 import Observations
+            observations=Observations(prepared_at,record)
+        else:
+            observations=None
         try:
             from opening_burst import temporary_priority
             with temporary_priority(pid,args.module) as priority:
                 from model_picker import run_picker
                 record("picker-imported", pid=pid)
                 run_picker(pid, document, early_index=True, warm=args.module if args.warm else None,
-                           priority=priority)
+                           priority=priority,observations=observations)
         except (OSError, ImportError) as exc:
             # One launch only. Keep the existing UI observer alive if an optional
             # dependency is missing, without controlling an existing Editor.
@@ -113,3 +145,6 @@ if __name__ == "__main__":
         messagebox.showerror("SC2 Editor Acceleration", str(exc), parent=root)
         root.destroy()
         raise SystemExit(1)
+    finally:
+        from session_summary import finish
+        finish()

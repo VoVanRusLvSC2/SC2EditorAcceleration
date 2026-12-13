@@ -382,6 +382,10 @@ class Picker:
         context = self.locate()
         if context:
             hwnd, field = context
+            observation=getattr(self,"observations",None)
+            if observation and not field and not self.warm:
+                from modules import responsive_document
+                observation.visit(hwnd,ui.caption(hwnd),time.perf_counter(),responsive_document)
             expected=self.priority.expected if self.priority else None
             if expected and not self.warm and not field:
                 from modules import responsive_document
@@ -1080,6 +1084,7 @@ def run_picker(
     early_index=False,
     warm=None,
     priority=None,
+    observations=None,
 ):
     kernel.OpenProcess.argtypes = [w.DWORD, w.BOOL, w.DWORD]
     kernel.OpenProcess.restype = w.HANDLE
@@ -1118,6 +1123,7 @@ def run_picker(
             warm,
             priority,
         )
+        picker.observations = observations
         picker.process = handle
         try:
             if early_index and picker.plan not in ("ready","idle","off","on-demand"):

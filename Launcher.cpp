@@ -127,7 +127,7 @@ void launch(){
     auto temp=root+L".work";
     folder(temp);temp+=L"\\temp";folder(temp);
     set(L"TEMP",temp);set(L"TMP",temp);
-    if(GetEnvironmentVariableW(L"SC2_ACCEL_LAUNCH_LOG",nullptr,0)>1 && QueryPerformanceFrequency(&hz)){
+    if(QueryPerformanceFrequency(&hz)){
         set(L"SC2_ACCEL_LAUNCH_TICKS",std::to_wstring(entry.QuadPart));
         set(L"SC2_ACCEL_LAUNCH_HZ",std::to_wstring(hz.QuadPart));
     }

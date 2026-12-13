@@ -1,4 +1,4 @@
-"""Opt-in first-open profile. Runs inside the normal V12 launcher process."""
+"""Opt-in first-open profile. Runs inside the normal V13 launcher process."""
 import os
 from direct_open import FLAGS
 
@@ -19,7 +19,7 @@ def choose(args):
     import tkinter as tk
     from tkinter import ttk
     root = tk.Tk()
-    root.title("SC2 Editor Acceleration   •   V12")
+    root.title("SC2 Editor Acceleration   •   V13")
     root.resizable(False, False)
     body = ttk.Frame(root, padding=20)
     body.pack()
