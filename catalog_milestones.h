@@ -8,7 +8,7 @@ using diagnostic::Tick;
 // Only count message kinds. Never copy a path or a control's message payload.
 struct Traffic {
     Tick total=0,next=0,item=0,count=0,rect=0,insert=0,update=0;
-    unsigned boundaries=0;
+    unsigned boundaries=0,early=0;
     void sample(HWND h) const noexcept {
         auto& p=diagnostic::session;
         if(!p.page || !total) return;
@@ -31,6 +31,11 @@ struct Traffic {
             case TVM_SELECTITEM: bit=2;break;
             case WM_SETFOCUS: bit=4;break;
             default: break;
+        }
+        // Preserve the later filled boundary. Paint or focus can precede population.
+        if(bit && !insert && !(early&bit)) {
+            early|=bit;
+            diagnostic::session.record(h,"tree-before-fill",total,code);
         }
         if(bit && !(boundaries&bit) && insert) {
             boundaries|=bit;

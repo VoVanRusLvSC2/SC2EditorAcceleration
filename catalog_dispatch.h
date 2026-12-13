@@ -199,6 +199,8 @@ static LRESULT deliver(HWND h,UINT message,WPARAM wp,LPARAM lp,DWORD_PTR context
     } else if(message==WM_CREATE) {
         if(tree) {
             active.add(h);
+            if(diagnostic::session.page)
+                diagnostic::session.record(h,"tree-create",id,active.find(h)?1:0);
             if(original) {
                 if(auto rec=active.find(h)) rec->forwarded=true;
                 else if(!SetWindowSubclass(h,local,token,context)) trace(h,"tracker-declined",id);
