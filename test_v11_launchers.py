@@ -1,4 +1,4 @@
-"""Copy only three V12 launchers into a new private folder with stand-in scripts. Never start the editor."""
+"""Copy only three V13 launchers into a new private folder with stand-in scripts. Never start the editor."""
 
 import argparse
 import json
@@ -23,6 +23,7 @@ with Path("test.tmp").open("x",encoding="utf8") as f:json.dump(data,f)
 Path("test.tmp").replace("observed.json")
 """
 CASES = (
+    ("SC2 Editor Acceleration.exe","editor_start.py",[],[],None),
     (
         "SC2 Editor Acceleration.exe",
         "editor_start.py",
@@ -63,7 +64,7 @@ def verify(base, source):
     for exe in {row[0] for row in CASES}:
         target = base / exe
         shutil.copyfile(source / exe, target)
-        enforce(version(target) == "12.0.0.0", "Wrong launcher version")
+        enforce(version(target) == "13.0.0.0", "Wrong launcher version")
         files[exe] = digest(target)
     env = {
         k: v for k, v in os.environ.items() if not k.startswith(("SC2_", "PYTHON", "VIRTUAL_ENV"))
@@ -80,7 +81,7 @@ def verify(base, source):
             )
         for exe, script, args, expected, boost in CASES:
             name = base / ("Тест с пробелами " + uuid4().hex + ".SC2Map")
-            extra = [] if script == "panel.py" else [str(name)]
+            extra = [] if not args else [str(name)]
             record = base / "observed.json"
             enforce(not record.exists(), "Stale test file")
             sp.run(

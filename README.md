@@ -1,19 +1,13 @@
-# SC2 Editor Acceleration V12
+# SC2 Editor Acceleration V13
 
-[Windows x64 preview](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/releases/tag/v12) · [Install and roll back](INSTALL_V12_EN.md) · [Инструкция и результаты на русском](V12_RU.md) · [Benchmark data](evidence-v12/README.md)
+[Windows x64 preview](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/releases/tag/v13) · [Install and compare](INSTALL_V13_EN.md) · [Инструкция на русском](V13_RU.md) · [Raw benchmarks](evidence-v13/README.md) · [V12](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/tree/v12)
 
-Open a map directly in one of nine modules, including Cutscenes. V12 overlaps verification with the file dialog, reads a bounded part of the selected local archive in the background and postpones search indexing. New native paths target flat UI and Triggers trees and asset branch expansion.
+Launch **SC2 Editor Acceleration.exe** to use Galaxy Editor normally. Open maps and modules yourself. V13 adds parallel reads of installed index and runtime files, extends redraw batching to short nested Triggers and UI groups and handles more text operations in hidden asset lists.
 
-**Preview limits.** Benchmarks cover launch preparation and Windows controls. End-to-end map loading and first actions in Galaxy Editor are unverified. Keep V11 and test on copies.
+Use **Compare Original vs V13.cmd** to time the original and accelerated Editor with the same map and initial module. Each run needs your confirmation. Results stay in V13 Reports.
 
-## Quick start
+**Preview limits** — Live startup, map loading and first use in the Editor remain unverified. In isolated Windows controls with 4,000 synthetic rows, the original tree took 2.13–3.82 times as long for two nested shapes and 10.10 times as long for a flat tree. The flat case performed similarly in V12. Other shapes can show no gain. Test on copies.
 
-Install 64-bit Python 3.13 with Tk, unpack the release ZIP in a new directory and run setup-v12.cmd. Open **SC2 First Open.cmd** to pick the first module. For the shortest route, leave all extra boxes empty. Optional preparation opens the chosen modules visibly in sequence.
+## Build and test
 
-~~~powershell
-& '.\SC2 Editor Acceleration.exe' --module Cutscenes 'D:\Maps\Example.SC2Map'
-~~~
-
-If StarCraft II is installed elsewhere, set SC2_INSTALL to the directory containing Support64. The binary ZIP includes two project DLLs and Unicode StormLib. GitHub source archives require a native build.
-
-[Previous V11 release and evidence](README_V11.md) · [Toolkit source](https://github.com/VoVanRusLvSC2/SC2EditorToolkit) · [License](third_party/SC2EditorToolkit/LICENSE) · [Notices](third_party/SC2EditorToolkit/NOTICE).
+Use Windows x64, Visual Studio C++ tools, Python 3.13 x64 and Tk. Run setup-v13.cmd then build.cmd. See [measurements](evidence-v13/README.md) for reproduction. Run test-catalog.cmd and use the virtual environment to run python -m unittest test_v13 test_compare13 test_v12 test_catalog_launch. Package with package_v13.py supplying an empty output folder and a folder containing StormLib 9.40 Unicode x64 DLL and LICENSE.
