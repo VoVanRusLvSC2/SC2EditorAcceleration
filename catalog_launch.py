@@ -32,7 +32,7 @@ def record(event, **fields):
             pass
 
 
-def compatibility(executable):
+def compatibility(executable, pending=None):
     if os.getenv("SC2_ACCEL_CATALOG") == "0":
         return "disabled"
     if not LIBRARY.is_file():
@@ -40,10 +40,14 @@ def compatibility(executable):
     try:
         if not executable.samefile(GAME / "Support64/SC2Editor_x64.exe"):
             return "wrong-editor"
-        record("hash-begin")
-        with executable.open("rb") as stream:
-            digest = hashlib.file_digest(stream, "sha256").hexdigest()
-        record("hash-end")
+        digest = pending.get(executable) if pending else None
+        if digest is None:
+            record("hash-begin")
+            with executable.open("rb") as stream:
+                digest = hashlib.file_digest(stream, "sha256").hexdigest()
+            record("hash-end")
+        else:
+            record("hash-overlapped")
         record("editor-identity", sha256=digest)
         return "compatible" if digest == SUPPORTED else "unsupported-version"
     except OSError:
@@ -55,13 +59,13 @@ def compatible(executable):
 
 
 @contextmanager
-def start_editor(command):
+def start_editor(command, pending=None):
     import win32process
 
     exe = Path(command[0])
     extension = None
     localized = os.getenv("SC2_V11_DISPATCH", "1") == "1"
-    reason = compatibility(exe)
+    reason = compatibility(exe, pending)
     record("compatibility", reason=reason)
     if reason == "compatible":
         try:

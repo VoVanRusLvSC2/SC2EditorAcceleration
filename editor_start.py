@@ -15,7 +15,18 @@ def main():
     parser.add_argument("--warm",action="store_true")
     parser.add_argument("map", type=Path, nargs="?")
     args = parser.parse_args()
-    if os.environ.pop('SC2_V11_FIRST_OPEN', None) == '1':
+    profile = os.environ.pop("SC2_V11_FIRST_OPEN", None) == "1"
+    if (profile and os.getenv("SC2_V11_OVERLAP_IDENTITY", "1") == "1"
+            and os.getenv("SC2_ACCEL_CATALOG") != "0"):
+        from opening_identity import OpeningIdentity
+        from project_paths import GAME
+        with OpeningIdentity(GAME / "Support64/SC2Editor_x64.exe") as pending:
+            return launch(args, profile, pending)
+    return launch(args, profile)
+
+
+def launch(args, profile, pending=None):
+    if profile:
         from first_open import choose
         if not choose(args):
             return
@@ -57,7 +68,8 @@ def main():
             record("search-deferred")
     except (OSError,ImportError) as exc:
         record("archive-prime-skipped",reason=type(exc).__name__)
-    with start_editor(editor) as pid:
+    session = start_editor(editor, pending) if pending else start_editor(editor)
+    with session as pid:
         import win32api
         import win32process
         win32process.SetPriorityClass(
