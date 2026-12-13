@@ -5,7 +5,7 @@ from pathlib import Path
 
 
 def summarize(events,marks):
-    lines=["SC2 Editor Acceleration V13", "",
+    lines=["SC2 Editor Acceleration V13.1", "",
            "Время в мс. Отсчёт начинается с запуска. Метка окна появляется",
            "после обнаружения активного заголовка. Момент нажатия не измеряется.",
            "Первый ответ окна не доказывает готовность всех его панелей.", ""]

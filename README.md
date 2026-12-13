@@ -1,3 +1,9 @@
+# SC2 Editor Acceleration V13.1
+
+[Windows x64 preview](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/releases/tag/v13.1) · [Инструкция](V13_RU.md) · [Setup](INSTALL_V13_EN.md) · [Measurements](evidence-v131/README.md)
+
+Run **Compare All Windows.cmd** to compare first module openings after map load in two matched pairs. Only this explicit test opens the sequence. V13.1 batches eligible hidden trees earlier and supports groups of up to 24 rows. Some small trees regress. Results below and in the evidence directory concern isolated controls. Live Editor performance remains unverified.
+
 # SC2 Editor Acceleration V13
 
 [Windows x64 preview](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/releases/tag/v13) · [Install and compare](INSTALL_V13_EN.md) · [Инструкция на русском](V13_RU.md) · [Raw benchmarks](evidence-v13/README.md) · [V12](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/tree/v12)

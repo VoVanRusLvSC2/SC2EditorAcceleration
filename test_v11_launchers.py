@@ -64,7 +64,7 @@ def verify(base, source):
     for exe in {row[0] for row in CASES}:
         target = base / exe
         shutil.copyfile(source / exe, target)
-        enforce(version(target) == "13.0.0.0", "Wrong launcher version")
+        enforce(version(target) == "13.1.0.0", "Wrong launcher version")
         files[exe] = digest(target)
     env = {
         k: v for k, v in os.environ.items() if not k.startswith(("SC2_", "PYTHON", "VIRTUAL_ENV"))
