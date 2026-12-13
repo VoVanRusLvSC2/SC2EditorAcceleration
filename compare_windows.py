@@ -1,5 +1,6 @@
 """Only from the explicit all-windows benchmark. Never closes an Editor."""
 from pathlib import Path
+import ctypes as c
 import time
 import os
 from statistics import median
@@ -12,7 +13,26 @@ from warm_windows import WarmWindows
 from compare13 import trial,command,ORDER
 
 WINDOWS=("Triggers","Data","UI","Cutscenes","Import","AI","Overview Manager","Terrain","Text")
-FIRST=("Text","Text","Terrain","Terrain")
+FIRST=("Text","Text","Triggers","Triggers")
+
+
+def sample(frame,module):
+    required={"Triggers":{18},"Data":{1025},"UI":{18},"Cutscenes":{25,26}}.get(module,set())
+    counts=[]
+    controls=ui.children(frame)
+    if not controls:
+        return None
+    for child in controls:
+        msg={"SysTreeView32":0x1105,"SysListView32":0x1004}.get(ui.cls(child))
+        if not msg:
+            continue
+        v=c.c_size_t()
+        if not win.send_timeout(child,msg,0,0,2,100,c.byref(v)):
+            return None
+        counts.append((ui.control_id(child),v.value))
+    if not required.issubset({k for k,n in counts}):
+        return None
+    return (len(controls),tuple(sorted(counts)))
 
 
 class Series:
@@ -23,11 +43,14 @@ class Series:
         self.sent={}
         self.history=[]
         self.context={}
+        self.counts={}
 
     def observe(self,pid,started,log,target,module):
         def event(kind,**e):
             name=e.get("module")
-            if kind=="warm-command":
+            if kind=="window-content":
+                self.counts[name]=e["counts"]
+            elif kind=="warm-command":
                 self.sent[name]=e["elapsed"]
             elif kind=="skip":
                 self.values[name]=e["reason"]
@@ -43,6 +66,7 @@ class Series:
         route=WarmWindows(pid,self.path,module,",".join(WINDOWS),clock=time.perf_counter,log=event)
         route.todo=[name for name in WINDOWS if name!=module]
         route.measure=True
+        route.sample=sample
         route.quick=True
         desk=win.thread_desk(win.kernel.GetCurrentThreadId())
         def guard(h):
@@ -64,19 +88,20 @@ class Series:
 def render(runs):
     lines=["SC2 Editor • Original / V13.1 • мс",
            "Start включает запуск и карту. Остальные строки — от команды меню до первого",
-           "ответа активного окна с последующей проверкой в течение 150 мс.",
+           "ответа с повторным подтверждением числа контролов и строк через 150 мс.",
            "Опрос каждые 25 мс плюс время проверок. Загрузка всех панелей не гарантирована.",
            "Сравниваются только полные пары с одинаковой последовательностью окон.",
            "Коэффициент больше 1 означает ускорение. Время указано по медиане.","",
            "Окно | Original | V13.1 | × | пар"]
-    keys=["Start Text","Start Terrain",*WINDOWS]
+    keys=["Start Text","Start Triggers",*WINDOWS]
     for key in keys:
         pairs=[]
         for i in range(0,len(runs)-1,2):
             a,b=runs[i:i+2][::1 if i==0 else -1]
             x,y=a.values.get(key),b.values.get(key)
             if (isinstance(x,(int,float)) and isinstance(y,(int,float)) and min(x,y)>0
-                    and a.context.get(key)==b.context.get(key)):
+                    and a.context.get(key)==b.context.get(key)
+                    and a.counts.get(key.removeprefix("Start "))==b.counts.get(key.removeprefix("Start "))):
                 pairs.append((x,y))
         if pairs:
             a,b=map(median,zip(*pairs))
@@ -86,6 +111,7 @@ def render(runs):
     for i,run in enumerate(runs):
         lines.extend(["",f"{i+1}. {ORDER[i]} • {FIRST[i]}"])
         lines.extend(f"{k} | {v}" for k,v in run.values.items())
+        lines.extend(f"{k} • контролы и строки {v}" for k,v in run.counts.items())
     return "\n".join(lines)+"\n"
 
 

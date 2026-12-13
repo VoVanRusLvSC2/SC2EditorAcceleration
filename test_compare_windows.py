@@ -25,10 +25,10 @@ class Windows(unittest.TestCase):
             opened.append(names[item-10])
             return True
         def frames(desk,pid):
-            return [(i,f"{labels.get(n,n)} - [Test.SC2Map] - StarCraft II Editor")
+            return [(i,f"{labels.get(n,n)} - StarCraft II Editor" if n in ("Terrain","AI") else f"{labels.get(n,n)} - [Test.SC2Map] - StarCraft II Editor")
                     for i,n in enumerate(opened,1)]
         run=c.Series("Test.SC2Map",Mock())
-        with patch.object(c.win32api,"OpenProcess"),patch.object(c.win32event,"WaitForSingleObject",wait), \
+        with patch.object(c,"sample",return_value=(5,())),patch.object(c.win32api,"OpenProcess"),patch.object(c.win32event,"WaitForSingleObject",wait), \
              patch.object(c.time,"perf_counter",lambda:clock[0]),patch.object(c,"editor_activity",lambda p:interrupt), \
              patch.multiple(c.ui,foreground=lambda:len(opened),pid_of=lambda h:81), \
              patch.multiple(c.win,frames=frames,active_frame=lambda h:h==len(opened),
@@ -70,3 +70,19 @@ class Windows(unittest.TestCase):
         env={"SC2_V131_EARLY":"0"}
         control_defaults(env)
         self.assertEqual(env["SC2_V11_TREE_SHAPE"],"6")
+
+    def test_population_mismatch(self):
+        a,_=self.simulate("Text")
+        b,_=self.simulate("Text")
+        b.counts["Triggers"]=(13,((18,1234),))
+        self.assertIn("Triggers | нет сопоставимой",c.render([a,b]))
+
+    def test_count_check(self):
+        def read(h,msg,wp,lp,flags,ms,out):
+            ctypes.cast(out,ctypes.POINTER(ctypes.c_size_t))[0]=4263
+            return 1
+        with patch.multiple(c.ui,children=lambda f:[42],control_id=lambda h:18,
+                            cls=lambda h:"SysTreeView32"),patch.object(c.win,"send_timeout",read):
+            self.assertEqual(c.sample(5,"Triggers"),(1,((18,4263),)))
+            self.assertIsNone(c.sample(5,"Data"))
+            self.assertIsNone(c.sample(5,"Cutscenes"))

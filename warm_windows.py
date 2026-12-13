@@ -59,6 +59,7 @@ class WarmWindows:
         self.reason=None if self.todo else "empty"
         self.handles={}
         self.measure=False
+        self.sample=None
         self.quick=os.getenv("SC2_V11_FAST_WARM")=="1"
 
     def stop(self,reason="cancelled"):
@@ -89,6 +90,10 @@ class WarmWindows:
         if any(not self.accepts(t) for _,t in docs):
             self.stop("document-changed")
             return
+        if self.measure and docs and self.completed:
+            from session13 import module_name
+            docs.extend((h,t) for h,t in windows if not win.map_caption(t)
+                        and module_name(t) in ("AI","Terrain") and t.count(" - ")==1)
         active=[(h,t) for h,t in docs if win.active_frame(h)]
         if len(active)!=1:
             self.settle=None
@@ -96,7 +101,7 @@ class WarmWindows:
                 self.stop("ambiguous")
             return
         frame,title=active[0]
-        current=title.partition(" - [")[0]
+        current=title.partition(" - ")[0]
         current=ALIASES.get(current,current)
         if current!=self.expected:
             if self.quick:
@@ -118,12 +123,17 @@ class WarmWindows:
             if not win.responsive_document(frame,title):
                 self.settle=None
                 return
-            if not self.settle or self.settle[:2]!=(frame,title):
-                self.settle=(frame,title,self.clock())
+            if self.settle and self.settle[:2]==(frame,title) and self.clock()-self.settle[2]<.15:
                 return
-            if self.clock()-self.settle[2]<.15:
+            data=self.sample(frame,current) if self.sample else ()
+            if data is None:
+                self.settle=None
+                return
+            if not self.settle or self.settle[:2]!=(frame,title) or self.settle[3]!=data:
+                self.settle=(frame,title,self.clock(),data)
                 return
             now=self.settle[2]
+            self.log("window-content",module=current,counts=data)
         elif (self.settle is None or self.settle[0]!=frame
                 or (self.quick and self.settle[2]!=title)):
             self.settle=(frame,now+(.15 if self.completed else .35),title,None)
