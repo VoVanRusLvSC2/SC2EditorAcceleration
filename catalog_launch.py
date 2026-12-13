@@ -65,7 +65,9 @@ def control_defaults(env):
     # Preserve explicit legacy experiments.
     flat = env.get("SC2_V12_FLAT", "1") != "0" and not any(
         "SC2_V11_TREE_" + key in env for key in ("SHAPE", "TEXT", "BATCH"))
-    policy = "5" if env.get("SC2_V13_DENSE")=="0" else "6"
+    policy = "6" if env.get("SC2_V131_EARLY")=="0" else "7"
+    if env.get("SC2_V13_DENSE")=="0":
+        policy="5"
     env.setdefault("SC2_V11_TREE_SHAPE", policy if flat else "1")
     env.setdefault("SC2_V11_TREE_TEXT", "1" if flat else "3")
     env.setdefault("SC2_V11_TREE_BATCH", "1" if flat else "0")

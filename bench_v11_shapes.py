@@ -30,6 +30,8 @@ SHAPE["flat12"] = ("5", 1)
 TEXT_MODES["flat12"] = "1"
 SHAPE["dense13"] = ("6", 16)
 TEXT_MODES["dense13"] = "1"
+SHAPE["early13"] = ("7", 24)
+TEXT_MODES["early13"] = "1"
 ARMS = (
     "stock",
     "v10",
@@ -166,6 +168,8 @@ def check(run, arm, n, flags, shapes, readback=None, middle=None):
             threshold = max(64, stride * (11 if arm == "later" else 2) + 1)
         if arm == "flat12":
             threshold = 130
+        if arm == "early13":
+            threshold = ((63+stride-1)//stride + 2)*stride + 1
         if arm == "dense13":
             threshold = ((127+stride-1)//stride + 2)*stride + 1
         expect = eligible and n >= threshold and not flags & 240

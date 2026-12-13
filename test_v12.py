@@ -46,7 +46,7 @@ class Launch(unittest.TestCase):
             catalog_launch.control_defaults(options)
             self.assertEqual(options['SC2_V11_TREE_BATCH'],batch)
             if batch=='1':
-                self.assertEqual(options['SC2_V11_TREE_SHAPE'],'6')
+                self.assertEqual(options['SC2_V11_TREE_SHAPE'],'7')
                 self.assertEqual(options['SC2_V11_TREE_TEXT'],'1')
 
     def test_all_direct_opens(self):
