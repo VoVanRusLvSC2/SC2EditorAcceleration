@@ -32,6 +32,8 @@ def sample(frame,module):
         counts.append((ui.control_id(child),v.value))
     if not required.issubset({k for k,n in counts}):
         return None
+    if module=="Cutscenes" and not any(k==25 and n>0 for k,n in counts):
+        return None
     return (len(controls),tuple(sorted(counts)))
 
 
@@ -86,14 +88,14 @@ class Series:
 
 
 def render(runs):
-    lines=["SC2 Editor • Original / V13.1 • мс",
+    lines=["SC2 Editor • Original / V14 • мс",
            "Start включает запуск и карту. Остальные строки — от команды меню до первого",
            "ответа с повторным подтверждением числа контролов и строк через 150 мс.",
            "Опрос каждые 25 мс плюс время проверок. Загрузка всех панелей не гарантирована.",
            "Сравниваются только полные пары с одинаковой последовательностью окон.",
            "Коэффициент больше 1 означает ускорение. Время указано по медиане.","",
-           "Окно | Original | V13.1 | × | пар"]
-    keys=["Start Text","Start Triggers",*WINDOWS]
+           "Окно | Original | V14 | × | пар"]
+    keys=["Start Text","Cutscenes"] if len(WINDOWS)==2 else ["Start Text","Start Triggers",*WINDOWS]
     for key in keys:
         pairs=[]
         for i in range(0,len(runs)-1,2):
@@ -116,6 +118,11 @@ def render(runs):
 
 
 def main():
+    global WINDOWS,FIRST
+    import sys
+    if "--cutscenes" in sys.argv:
+        WINDOWS=("Text","Cutscenes")
+        FIRST=("Text",)*4
     import tkinter as tk
     from tkinter import filedialog,messagebox
     root=tk.Tk()
@@ -127,7 +134,7 @@ def main():
                                         filetypes=[("StarCraft II","*.SC2Map *.SC2Mod")])
         if not path:
             return
-        folder=Path(__file__).parent/"V13 Reports"
+        folder=Path(__file__).parent/"V14 Reports"
         folder.mkdir(exist_ok=True)
         dest=folder/f"Windows-{time.time_ns()}.txt"
         def identity():

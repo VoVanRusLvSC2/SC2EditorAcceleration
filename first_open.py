@@ -19,7 +19,7 @@ def choose(args):
     import tkinter as tk
     from tkinter import ttk
     root = tk.Tk()
-    root.title("SC2 Editor Acceleration   •   V13")
+    root.title("SC2 Editor Acceleration   •   V14")
     root.resizable(False, False)
     body = ttk.Frame(root, padding=20)
     body.pack()

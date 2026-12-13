@@ -86,3 +86,19 @@ class Windows(unittest.TestCase):
             self.assertEqual(c.sample(5,"Triggers"),(1,((18,4263),)))
             self.assertIsNone(c.sample(5,"Data"))
             self.assertIsNone(c.sample(5,"Cutscenes"))
+
+    def test_only_cutscenes(self):
+        with patch.object(c,"WINDOWS",("Text","Cutscenes")), patch.object(c,"FIRST",("Text",)*4):
+            runs=[]
+            for n in range(4):
+                result,opened=self.simulate("Text",russian=bool(n%2))
+                self.assertEqual(opened,["Text","Cutscenes"])
+                runs.append(result)
+            report=c.render(runs)
+            self.assertIn("Cutscenes | 50.0 | 50.0 | 1.00 | 2",report)
+            self.assertNotIn("Start Triggers",report)
+
+    def test_empty_tree_is_pending(self):
+        with patch.multiple(c.ui,children=lambda f:[25,26],control_id=lambda h:h,
+                            cls=lambda h:"SysTreeView32" if h==25 else "SysListView32"),patch.object(c.win,"send_timeout",return_value=1):
+            self.assertIsNone(c.sample(5,"Cutscenes"))

@@ -5,7 +5,7 @@ from pathlib import Path
 
 
 def summarize(events,marks):
-    lines=["SC2 Editor Acceleration V13.1", "",
+    lines=["SC2 Editor Acceleration V14", "",
            "Время в мс. Отсчёт начинается с запуска. Метка окна появляется",
            "после обнаружения активного заголовка. Момент нажатия не измеряется.",
            "Первый ответ окна не доказывает готовность всех его панелей.", ""]
@@ -25,6 +25,8 @@ def summarize(events,marks):
            "batch-begin":"начало пакета","batch-end":"конец пакета",
            "first-paint-start":"начало первой видимой отрисовки","asset-table":"таблица ресурсов",
            "asset-tree":"дерево ресурсов","asset-text":"обработка текста в скрытой таблице",
+           "index-ready":"индекс готов (всего / изменено)",
+           "index-build":"новая версия индекса","index-reuse":"повторное использование индекса",
            "data-widths":"кэш ширины колонок Data"}
     if not marks:
         lines.append("Нет подтверждённых событий контролов.")
