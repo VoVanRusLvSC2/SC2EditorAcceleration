@@ -62,10 +62,11 @@ def control_defaults(env):
     for option in ("TREE_FORWARD", "TREE_ACTIVE", "TREE_READ", "TREE_COUNT",
                    "WAIT_ROWS", "NATIVE_PATH", "QUERY_WIDE"):
         env.setdefault("SC2_V11_" + option, "1")
-    # Keep explicit V11 experiments isolated from the V12 profile.
+    # Preserve explicit legacy experiments.
     flat = env.get("SC2_V12_FLAT", "1") != "0" and not any(
         "SC2_V11_TREE_" + key in env for key in ("SHAPE", "TEXT", "BATCH"))
-    env.setdefault("SC2_V11_TREE_SHAPE", "5" if flat else "1")
+    policy = "5" if env.get("SC2_V13_DENSE")=="0" else "6"
+    env.setdefault("SC2_V11_TREE_SHAPE", policy if flat else "1")
     env.setdefault("SC2_V11_TREE_TEXT", "1" if flat else "3")
     env.setdefault("SC2_V11_TREE_BATCH", "1" if flat else "0")
 

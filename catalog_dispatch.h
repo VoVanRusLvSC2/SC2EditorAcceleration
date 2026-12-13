@@ -13,7 +13,7 @@ struct Record {
     unsigned long long inserts=0,lastComplex=0;
     unsigned long long rootLast=0,rootPrior=0,rootThird=0,heldSince=0;
     unsigned labelBudget=0;
-    bool considered=false;
+    bool markedPaint=false,considered=false;
     bool entering=false,mutated=false,forwarded=false;
     bool internalPaint=false,hostPaint=false,stopPaint=false,expectsDisable=false;
     HWND frame=nullptr;
@@ -136,6 +136,7 @@ static void treeMessage(const CWPSTRUCT& m,int id) {
                 untrack(h);
                 return;
             }
+            sessionMark("tree-first-row",id);
             if(tracing()) trace(h,"local-first",m.message,
                 (IsWindowVisible(h)?1u:0u)|((GetWindowLongW(h,GWL_STYLE)&WS_VISIBLE)?2u:0u));
             static const bool labels=feature(L"SC2_V11_LABELS");
@@ -188,6 +189,12 @@ static LRESULT deliver(HWND h,UINT message,WPARAM wp,LPARAM lp,DWORD_PTR context
     const auto generation=saved?saved->generation:0;
     const auto id=static_cast<int>(context);
     const bool tree=treeId(id);
+    if(tree && message==WM_PAINT) {
+        if(auto r=active.find(h);r && r->inserts && !r->markedPaint && IsWindowVisible(h)) {
+            r->markedPaint=true;
+            sessionMark("first-paint-start",id,r->inserts);
+        }
+    }
     if(tree && (batch::holding || message==WM_SETREDRAW || (batch::commit && message==batch::commit)) &&
        batch::event(h,message,wp,lp)) return 0;
     if(message==WM_NCDESTROY) {
@@ -307,6 +314,7 @@ static LRESULT CALLBACK asset(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR key,D
     DWORD_PTR previous=0;
     auto handler=assets?asset:local;
     if(tree && !assets) {
+        sessionMark("tree-create",id);
         if(auto r=active.find(h);r && r->forwarded) return;
         if(forward::standard) {
             auto current=reinterpret_cast<WNDPROC>(GetWindowLongPtrW(h,GWLP_WNDPROC));

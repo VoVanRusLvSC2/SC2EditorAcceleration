@@ -41,7 +41,7 @@ static void test(unsigned stride,unsigned depth) {
     target=root=dependent=nullptr;
     selected=notices=writes=0;
     const bool trigger=flags&8,shown=flags&16,owned=flags&32,late=flags&64,editable=flags&128;
-    const auto title=trigger?L"Triggers - [Offline.SC2Map] - StarCraft II Editor":
+    const auto title=(flags&512)?L"Триггеры - [Offline.SC2Map] - StarCraft II Editor":trigger?L"Triggers - [Offline.SC2Map] - StarCraft II Editor":
                             L"UI - [Offline.SC2Map] - StarCraft II Editor";
     auto app=GetModuleHandleW(nullptr);
     std::vector<std::wstring> values;
@@ -112,7 +112,7 @@ static void test(unsigned stride,unsigned depth) {
                  20,30,640,420,nullptr,nullptr,app,nullptr);
     assert(root);
     target=CreateWindowW(WC_TREEVIEWW,L"",WS_CHILD|WS_VISIBLE|TVS_HASBUTTONS|(editable?TVS_EDITLABELS:0),
-                         4,4,392,340,root,HMENU(INT_PTR(trigger?28:18)),app,nullptr);
+                         4,4,392,340,root,HMENU(INT_PTR(trigger && !(flags&256)?28:18)),app,nullptr);
     dependent=CreateWindowW(L"Static",L"0",WS_CHILD|WS_VISIBLE,410,12,120,28,root,
                              HMENU(INT_PTR(60)),app,nullptr);
     assert(target && dependent);
@@ -253,7 +253,7 @@ int wmain(int argc,wchar_t**argv) {
     rows=unsigned(_wtoi(argv[2]));
     mode=unsigned(_wtoi(argv[3]));
     flags=unsigned(_wtoi(argv[4]));
-    if(!rows || rows>50000 || mode>1 || flags>255) return 4;
+    if(!rows || rows>50000 || mode>1 || flags>1023) return 4;
     _set_error_mode(_OUT_TO_STDERR);
     SetErrorMode(SEM_NOGPFAULTERRORBOX|SEM_FAILCRITICALERRORS);
     INITCOMMONCONTROLSEX init{sizeof(init),ICC_TREEVIEW_CLASSES};

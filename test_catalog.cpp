@@ -66,6 +66,14 @@ static void check() {
     row.cchTextMax=80;
     assert(ListView_GetItem(table,&row) && wcscmp(text,label)==0);
     assert(ListView_GetItemCount(table)==1 && state->pending);
+    wchar_t replacement[]=L"Модель 01";
+    ListView_SetItemText(table,0,1,replacement);
+    row.pszText=text;row.cchTextMax=4;
+    assert(SendMessageW(table,LVM_GETITEMTEXTW,0,reinterpret_cast<LPARAM>(&row))==3 && !wcscmp(text,L"Мод"));
+    row.pszText=text;row.cchTextMax=80;
+    assert(SendMessageW(table,LVM_GETITEMTEXTW,0,reinterpret_cast<LPARAM>(&row))==9 && !wcscmp(text,replacement));
+    ListView_SetItemText(table,0,1,label);
+    assert(state->pending && !state->inserted);
     assert(CallWindowProcW(state->original,table,LVM_GETITEMCOUNT,0,0)==0);
     row.iItem=1;
     row.iSubItem=0;

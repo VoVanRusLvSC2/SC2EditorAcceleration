@@ -67,6 +67,21 @@ static void trace(HWND h, const char* event, size_t count=0, size_t detail=0) {
     fflush(log);
 }
 
+// Bounded first-use markers. No control text, document names or addresses.
+static void sessionMark(const char* event,int id,size_t count=0) noexcept {
+    static thread_local unsigned emitted=0;
+    if(emitted>=256) return;
+    static thread_local FILE* file=[] {
+        wchar_t name[1024]{};
+        auto n=GetEnvironmentVariableW(L"SC2_V13_MARKS",name,_countof(name));
+        return n && n<_countof(name) ? _wfsopen(name,L"a",_SH_DENYWR) : nullptr;
+    }();
+    if(!file) return;
+    ++emitted;
+    fprintf(file,"%llu,%s,%d,%zu\n",GetTickCount64(),event,id,count);
+    fflush(file);
+}
+
 // Sampling is opt-in. Time each synchronous message, including any nested
 // control work. Values on different channels must not be added together.
 enum class Channel { Dispatch,Insert,Sort,Expand,Cells,Filter,Show,Width,Count };
@@ -112,7 +127,7 @@ struct Table {
     int selectionMark=-1;
     size_t writes=0;
     int inserted=0;
-    bool needsCell=false;
+    bool markedText=false,needsCell=false;
     size_t removed=0, shifted=0;
 #ifdef CATALOG_TEST
     int failAt=-1, failCell=-1;
@@ -293,6 +308,31 @@ static LRESULT CALLBACK tableProc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
         case LVM_GETITEMSTATE:
             if (wp<rows.size()) return 0;
             break;
+#ifndef SC2_V13_BASELINE
+        // Text-only messages carry the row in wParam. Keep the hidden list
+        // logical until a stateful operation really needs native rows.
+        case LVM_SETITEMTEXTW:
+        case LVM_GETITEMTEXTW: {
+            auto* cell=reinterpret_cast<LVITEMW*>(lp);
+            if(!cell || wp>=rows.size() || unsigned(cell->iSubItem)>1 ||
+               !validText(cell->pszText)) break;
+            if(!table.markedText) {
+                table.markedText=true;
+                sessionMark("asset-text",26,rows.size());
+            }
+            auto& text=rows[wp].cells[cell->iSubItem];
+            if(msg==LVM_SETITEMTEXTW) {
+                rows.set(text,cell->pszText);
+                ++table.writes;
+                return TRUE;
+            }
+            if(cell->cchTextMax<=0) break;
+            const size_t copied=(std::min)(text.size(),size_t(cell->cchTextMax-1));
+            wmemcpy(cell->pszText,text.c_str(),copied);
+            cell->pszText[copied]=0;
+            return LRESULT(copied);
+        }
+#endif
         case LVM_SETITEMW:
         case LVM_GETITEMW: {
             Timing timing(Channel::Cells);
@@ -1247,6 +1287,7 @@ static void attachModule(HWND h,int id,bool list,bool probe=false,
         if(!GetWindowSubclass(h,widthsProc,5,&stillAttached) || stillAttached!=reference) return;
         lastGrid=h;
         if(enabled9(MultiControl)) live.add(h);
+        sessionMark("data-widths",id);
         trace(h,"attached-widths",id);
     } else {
         // The root may change its document between probes. Use a single live title
@@ -1423,6 +1464,7 @@ static void observe(const CWPSTRUCT& m,bool scoped=false) {
         else {
             table.release();
             lastTable=h;
+            sessionMark("asset-table",id);
             trace(h,"attached-list",style,ListView_GetItemCount(h));
         }
     } else {
@@ -1451,6 +1493,7 @@ static void observe(const CWPSTRUCT& m,bool scoped=false) {
         if(scene && id==25) SetPropW(h,lookupProperty,HANDLE(1));
         tree.release();
         lastTree=h;
+        sessionMark("asset-tree",id);
         trace(h,"attached-tree",style);
     }
 }

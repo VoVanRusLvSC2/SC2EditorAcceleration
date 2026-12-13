@@ -58,6 +58,17 @@ static bool releaseForText(Record& r,const CWPSTRUCT& m) noexcept {
         reinterpret_cast<const TVINSERTSTRUCTW*>(m.lParam):nullptr;
     // V12 permits only a long, entirely flat prefix with ordinary literal labels.
     // End the scope before the first nested item or complex label.
+    // A dense initial burst can include short, nested folders. Leave batching
+    // permanently if the shape changes, even before a window becomes visible.
+    if(rootPolicy()==16) {
+        if(ins) {
+            if(!ins->hParent || ins->hParent==TVI_ROOT) r.labelBudget=0;
+            else if(++r.labelBudget>=16) return true;
+        }
+        const auto& item=ins?ins->item:*reinterpret_cast<const TVITEMW*>(m.lParam);
+        if(ins && !(item.mask&TVIF_TEXT)) return true;
+        return (item.mask&TVIF_TEXT) && !ordinaryLabel(item.pszText);
+    }
     if(rootPolicy()==5) {
         if(ins && ins->hParent && ins->hParent!=TVI_ROOT) return true;
         const auto& item=ins?ins->item:*reinterpret_cast<const TVITEMW*>(m.lParam);
@@ -88,6 +99,7 @@ static unsigned rootPolicy() noexcept {
         wchar_t value[2]{};
         if(GetEnvironmentVariableW(L"SC2_V11_TREE_SHAPE",value,2)!=1) return 0u;
         switch(value[0]) {
+            case L'6':return 16u;
             case L'5':return 5u;
             case L'1':return 40u;
             case L'2':return 32u;
@@ -106,7 +118,7 @@ static unsigned rootSpacing() noexcept {return rootPolicy()&255u;}
 // At most one attempt is made, even when the owner ends a scope early.
 static bool consider(Record& r,const CWPSTRUCT& m) noexcept {
     if(!enabled()) { r.considered=true;return false; }
-    if(rootPolicy()==5 && (!textPolicy() || r.inserts<128)) return false;
+    if((rootPolicy()==5 || rootPolicy()==16) && (!textPolicy() || r.inserts<128)) return false;
     const unsigned limit=rootSpacing();
     if(limit) {
         if(m.message!=TVM_INSERTITEMW || !m.lParam || (r.inserts>1 && !r.labels.literal)) {
@@ -150,6 +162,7 @@ static void finish(Record& r,UINT reason) {
     // Transfer ownership before synchronous calls. Never use a saved item pointer.
     if(r.hostPaint || r.internalPaint) return;
     r.internalPaint=true;
+    sessionMark("batch-end",GetDlgCtrlID(h),r.inserts);
     if(tracing()) trace(h,"batch-end",r.inserts,reason);
     SendMessageW(h,WM_SETREDRAW,TRUE,0);
     if(r.h!=h || r.generation!=generation) return;
@@ -195,7 +208,10 @@ static bool eligible(HWND h,HWND frame,int id) {
     constexpr int units=_countof(suffix)-1;
     return n>units && !wcscmp(current+n-units,suffix) &&
            ((id==18 && !wcsncmp(current,L"UI - [",6)) ||
-            (id==28 && !wcsncmp(current,L"Triggers - [",12)));
+            ((id==28 || (rootPolicy()==16 && id==18)) &&
+             feature(L"SC2_V11_TRIGGERS") && feature(L"SC2_ACCEL_TRIGGERS") &&
+             (!wcsncmp(current,L"Triggers - [",12) ||
+              (rootPolicy()==16 && !wcsncmp(current,L"Триггеры - [",12)))));
 }
 
 static void begin(Record& r,int id) {
@@ -217,6 +233,7 @@ static void begin(Record& r,int id) {
         detach(r);
         return;
     }
+    sessionMark("batch-begin",id,r.inserts);
     if(tracing()) trace(h,"batch-start",r.inserts,id);
     r.internalPaint=true;
     r.expectsDisable=true;
