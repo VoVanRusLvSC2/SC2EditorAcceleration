@@ -49,12 +49,21 @@ static bool ordinaryLabel(const wchar_t* text) noexcept {
     }
     return false;
 }
+static unsigned rootPolicy() noexcept;
 static bool releaseForText(Record& r,const CWPSTRUCT& m) noexcept {
     if((r.considered && !r.frame) || r.hostPaint || !enabled() || !textPolicy()) return false;
     if(m.message!=TVM_INSERTITEMW && m.message!=TVM_SETITEMW) return false;
     if(!m.lParam || InSendMessage()) return true;
     const auto* ins=m.message==TVM_INSERTITEMW?
         reinterpret_cast<const TVINSERTSTRUCTW*>(m.lParam):nullptr;
+    // V12 permits only a long, entirely flat prefix with ordinary literal labels.
+    // End the scope before the first nested item or complex label.
+    if(rootPolicy()==5) {
+        if(ins && ins->hParent && ins->hParent!=TVI_ROOT) return true;
+        const auto& item=ins?ins->item:*reinterpret_cast<const TVITEMW*>(m.lParam);
+        if(ins && !(item.mask&TVIF_TEXT)) return true;
+        return (item.mask&TVIF_TEXT) && !ordinaryLabel(item.pszText);
+    }
     if(ins && (!ins->hParent || ins->hParent==TVI_ROOT)) {
         // Each additional top-level row also increases incremental layout work.
         // Cap the allowance so a long easy prefix cannot mask a complex tail.
@@ -79,6 +88,7 @@ static unsigned rootPolicy() noexcept {
         wchar_t value[2]{};
         if(GetEnvironmentVariableW(L"SC2_V11_TREE_SHAPE",value,2)!=1) return 0u;
         switch(value[0]) {
+            case L'5':return 5u;
             case L'1':return 40u;
             case L'2':return 32u;
             case L'3':return 52u;
@@ -96,6 +106,7 @@ static unsigned rootSpacing() noexcept {return rootPolicy()&255u;}
 // At most one attempt is made, even when the owner ends a scope early.
 static bool consider(Record& r,const CWPSTRUCT& m) noexcept {
     if(!enabled()) { r.considered=true;return false; }
+    if(rootPolicy()==5 && (!textPolicy() || r.inserts<128)) return false;
     const unsigned limit=rootSpacing();
     if(limit) {
         if(m.message!=TVM_INSERTITEMW || !m.lParam || (r.inserts>1 && !r.labels.literal)) {

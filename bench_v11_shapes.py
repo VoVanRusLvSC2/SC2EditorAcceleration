@@ -26,6 +26,8 @@ BUFFER = {
     "buffer-plain-use": "3",
 }
 SHAPE.update({k: ("1", 40) for k in BUFFER if "plain" not in k})
+SHAPE["flat12"] = ("5", 1)
+TEXT_MODES["flat12"] = "1"
 ARMS = (
     "stock",
     "v10",
@@ -160,6 +162,8 @@ def check(run, arm, n, flags, shapes, readback=None, middle=None):
         if arm in SHAPE:
             eligible = stride <= SHAPE[arm][1]
             threshold = max(64, stride * (11 if arm == "later" else 2) + 1)
+        if arm == "flat12":
+            threshold = 130
         expect = eligible and n >= threshold and not flags & 240
         began = threshold if expect else 0
         if middle:

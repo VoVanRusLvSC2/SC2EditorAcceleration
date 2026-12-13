@@ -63,7 +63,7 @@ static void test(unsigned stride,unsigned depth) {
     const auto width=number(L"SC2_V11_LAB_WIDTH");
     const auto middle=number(L"SC2_V11_LAB_MIDDLE");
     assert(!width || (!textMode && offset>=100 && offset<rows && width<=rows-offset &&
-                      middle>depth && middle<=rows && stride>depth));
+                      middle>depth && middle<=rows && (stride>depth || (stride==1 && depth==1))));
     const auto position=[=](unsigned i) {
         if(!width || i<offset) return i%stride;
         if(i<offset+width) return (i-offset)%middle;
