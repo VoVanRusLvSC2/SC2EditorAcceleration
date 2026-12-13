@@ -1,0 +1,11 @@
+# SC2 Editor Acceleration V15 preview
+
+Unpack the verified archive into a new writable directory. Keep V14 separately. Install Python 3.13 x64 with Tk and the Windows py launcher. Run setup-v15.cmd once. If detection fails, set SC2_INSTALL to the StarCraft II directory containing Support64.
+
+Close other editors and launch **SC2 Editor Acceleration.exe**. Use File → Open with a disposable copy and open Cutscenes normally. The regular launcher does not open modules in advance. The native extension requires the verified x64 Editor 5.0.17.98745. Check V15 Reports for asset-tree, asset-table and index events. A hook registration alone does not establish that the tree was accelerated.
+
+**Compare Cutscenes.cmd** measures Text → Cutscenes. **Compare All Windows.cmd** measures a sequence, so those results have a different starting state. **Compare Original vs V15.cmd** measures startup with one module. Each comparison uses four separate processes in original, V15, V15, original order. Confirm each run, leave the editor in front without input until notified, then close without saving. The two window tests require a responsive active window and stable control and row counts. The 150 ms confirmation interval is excluded. They cannot establish final rendering or every tool's readiness. Reports stay in V15 Reports. A Cutscenes pair is excluded when two matching V15 catalog observations are missing. The detailed report shows the logical count and the first native count.
+
+The index contains local resource names, parent positions and sort order. Set SC2_V14_DISK=0 to prevent disk use. After closing the editor you can remove %LOCALAPPDATA%\SC2EditorAcceleration\assets-98745-v14.dat. Set SC2_V14_ASSETS=0 for the previous registration path. For full rollback close the launched editor and use Blizzard's original shortcut. No files in the installation are replaced.
+
+This preview targets first opening of Cutscenes. The Editor retains its refresh requests. A per-window logical catalog reuses verified parent and sibling relationships, and creates native child rows as branches are expanded or queried. Sorting and unsupported operations can require the complete tree. Set SC2_SCENE15=0 to use the V14 tree path. Editing a map, rendering, saving, undo and performance on other maps require separate validation.
