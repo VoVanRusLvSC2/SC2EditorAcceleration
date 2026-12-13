@@ -1,0 +1,116 @@
+#define CATALOG_TEST
+#define SC2_INDEX14
+#define SC2_SCENE15
+#include "catalog_controls.h"
+#include <cassert>
+#include <thread>
+static int deleted=0;
+static HTREEITEM selected=nullptr;
+static LRESULT CALLBACK owner(HWND h,UINT m,WPARAM wp,LPARAM lp,UINT_PTR,DWORD_PTR){
+    if(m==WM_NOTIFY && lp){
+        auto& n=*reinterpret_cast<NMTREEVIEWW*>(lp);
+        if(n.hdr.idFrom==25){
+            if(n.hdr.code==TVN_SELCHANGEDW||n.hdr.code==TVN_SELCHANGEDA)selected=n.itemNew.hItem;
+            if(n.hdr.code==TVN_DELETEITEMW||n.hdr.code==TVN_DELETEITEMA){
+                TVITEMW x{}; x.mask=TVIF_PARAM;x.hItem=n.itemOld.hItem;
+                assert(TreeView_GetItem(n.hdr.hwndFrom,&x));
+                assert(x.lParam && x.lParam==n.itemOld.lParam);
+                ++deleted;
+            }
+        }
+    }
+    return DefSubclassProc(h,m,wp,lp);
+}
+static LRESULT CALLBACK below(HWND h,UINT m,WPARAM wp,LPARAM lp,UINT_PTR,DWORD_PTR){
+    if(m==WM_APP+10)return DefSubclassProc(h,TVM_GETCOUNT,0,0);
+    if(m==WM_APP+11)return DefSubclassProc(h,TVM_EXPAND,TVE_EXPAND,lp);
+    if(m==WM_APP+12)return DefSubclassProc(h,TVM_SELECTITEM,TVGN_CARET,lp);
+    return DefSubclassProc(h,m,wp,lp);
+}
+static void check(){
+    auto name=L"SC2SceneTest-"+std::to_wstring(GetCurrentProcessId());
+    auto d=CreateDesktopW(name.c_str(),nullptr,nullptr,0,GENERIC_ALL,nullptr);
+    auto previous=GetThreadDesktop(GetCurrentThreadId());
+    assert(d && SetThreadDesktop(d));
+    INITCOMMONCONTROLSEX init{sizeof(init),ICC_TREEVIEW_CLASSES|ICC_LISTVIEW_CLASSES};
+    assert(InitCommonControlsEx(&init));
+    auto root=CreateWindowW(L"STATIC",L"",WS_POPUP,0,0,480,480,nullptr,nullptr,nullptr,nullptr);
+    assert(root && SetWindowSubclass(root,owner,1,0));
+    auto control=[&](LPCWSTR type,int id,DWORD style=0){
+        auto h=CreateWindowW(type,L"",WS_CHILD|style,0,0,320,320,root,HMENU(INT_PTR(id)),nullptr,nullptr);
+        assert(h);return h;
+    };
+    auto tree=control(WC_TREEVIEW,25,WS_VISIBLE|TVS_HASBUTTONS);
+    control(WC_LISTVIEW,26,LVS_REPORT);control(L"EDIT",40);control(L"BUTTON",38);
+    assert(SetWindowSubclass(tree,below,20,0));
+    catalog::observe({0,0,TVM_INSERTITEMW,tree});
+    DWORD_PTR data=0;assert(GetWindowSubclass(tree,catalog::treeProc,1,&data));
+    auto s=reinterpret_cast<catalog::Tree*>(data)->scene;
+    assert(s);
+    auto add=[&](HTREEITEM p,int id){
+        auto name=L"Имя "+std::to_wstring(id);
+        TVINSERTSTRUCTW x{};x.hParent=p;x.hInsertAfter=TVI_LAST;x.item.mask=TVIF_TEXT;x.item.pszText=name.data();
+        auto a=TreeView_InsertItem(tree,&x);assert(a);
+        x.item.hItem=a;x.item.mask=TVIF_PARAM;x.item.lParam=id;
+        assert(TreeView_SetItem(tree,&x.item));return a;
+    };
+    for(int round=0;round<5;++round){
+        auto top=add(TVI_ROOT,1);
+        auto folder=add(top,2);
+        auto leaf=add(folder,3);
+        auto other=add(top,4);
+        for(int i=5;i<=1004;++i)add(other,i);
+        assert(TreeView_GetCount(tree)==1004 && s->created==1);
+        assert(TreeView_GetRoot(tree)==top && TreeView_GetChild(tree,top)==folder);
+        assert(TreeView_GetNextSibling(tree,folder)==other && TreeView_GetParent(tree,leaf)==folder);
+        assert(SendMessageW(tree,WM_APP+10,0,0)==1);
+        assert(s->shared==(round?1004u:0u));
+        if(round%2)assert(SendMessageW(tree,WM_APP+11,0,LPARAM(s->native(top))));
+        else assert(TreeView_Expand(tree,top,TVE_EXPAND));
+        assert(s->created==3);
+        assert(TreeView_Expand(tree,folder,TVE_EXPAND));
+        assert(s->created==4 && SendMessageW(tree,WM_APP+10,0,0)==4);
+        assert(SendMessageW(tree,WM_APP+12,0,LPARAM(s->native(other))));
+        assert(selected==other && TreeView_GetSelection(tree)==other);
+        assert(TreeView_SelectItem(tree,leaf) && selected==leaf && TreeView_GetSelection(tree)==leaf);
+        TVITEMW x{};wchar_t text[64]{};
+        x.mask=TVIF_TEXT;x.pszText=text;x.cchTextMax=64;x.hItem=leaf;
+        assert(TreeView_GetItem(tree,&x) && !wcscmp(text,L"Имя 3"));
+        if(round==4){
+            assert(TreeView_SortChildren(tree,other,FALSE));
+            assert(TreeView_DeleteItem(tree,folder));
+            assert(TreeView_GetCount(tree)==1002);
+        }
+        assert(TreeView_DeleteAllItems(tree) && TreeView_GetCount(tree)==0);
+        assert(deleted==1004*(round+1));
+        assert(!TreeView_SelectItem(tree,leaf));
+        assert(SendMessageW(tree,WM_APP+10,0,0)==0);
+    }
+    auto p=add(TVI_ROOT,1);
+    auto q=add(p,2);
+    auto z=add(q,3);
+    add(q,4);
+    assert(TreeView_SelectItem(tree,z) && TreeView_GetSelection(tree)==z);
+    assert(TreeView_Expand(tree,q,TVE_COLLAPSE));
+    auto another=add(p,5);
+    add(another,6);
+    assert(TreeView_GetCount(tree)==6);
+    assert(s->shared==3);
+    assert(TreeView_DeleteAllItems(tree) && deleted==5026);
+    // A parent moved deeper, while its child kept the same label and parent ordinal.
+    auto r=add(TVI_ROOT,1);
+    auto deeper=add(r,2);
+    auto moved=add(deeper,3);
+    add(moved,4);
+    assert(s->model->depth.back()==3);
+    assert(TreeView_DeleteAllItems(tree));
+    r=add(TVI_ROOT,1);
+    add(r,2);
+    moved=add(r,3);
+    add(moved,4);
+    assert(s->model->depth.back()==2);
+    DestroyWindow(root);
+    assert(deleted==5034);
+    assert(SetThreadDesktop(previous));CloseDesktop(d);
+}
+int main(){std::thread t(check); t.join();puts("Scene tests passed");}

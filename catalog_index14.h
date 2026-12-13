@@ -126,7 +126,8 @@ static void save(const std::wstring& file,const Index& index){
         DeleteFileW(tmp.c_str());
 }
 struct Live {
-    Ready previous;
+    Ready previous,unfiltered;
+    bool filtered=false;
     std::future<Ready> task;
     Rows rows;
     std::unordered_map<HTREEITEM,unsigned> ids;
@@ -164,10 +165,14 @@ struct Live {
         poll();
         if(!valid || !dirty || task.valid() || rows.empty())return;
         dirty=false;
+        if(filtered && !unfiltered)unfiltered=previous;
+        if(!filtered && unfiltered){
+            previous=std::move(unfiltered);
+        }
         matched=previous && previous->rows==rows;
         if(matched){sessionMark("index-reuse",unsigned(rows.size()));return;}
         sessionMark("index-build",unsigned(rows.size()));
-        task=std::async(std::launch::async,[old=previous,snapshot=rows,target=file]() mutable -> Ready {
+        task=std::async(std::launch::async,[old=previous,snapshot=rows,target=filtered?std::wstring():file]() mutable -> Ready {
             auto index=std::make_shared<Index>();
             index->rows=std::move(snapshot);
             index->build(old.get());

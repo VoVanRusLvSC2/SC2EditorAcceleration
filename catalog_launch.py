@@ -89,7 +89,7 @@ def start_editor(command, pending=None, on_hook=None):
             dll = c.WinDLL(str(library))
             if preview:
                 callback = dll.EditorLayoutTest
-                record("asset-index14")
+                record("asset-index14" if os.getenv("SC2_SCENE15")=="0" else "asset-scene15")
             else:
                 callback = dll.EditorCatalogCreated if localized else dll.EditorCatalogMessage
             extension = dll

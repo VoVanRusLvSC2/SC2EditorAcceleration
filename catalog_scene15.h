@@ -1,0 +1,401 @@
+#pragma once
+// UI thread only. A logical id lives for one generation. Native item handles
+// are never carried to the next generation or written to the index.
+struct Scene15 {
+    struct Slot {
+        HTREEITEM actual=nullptr;
+        int image=0,selected=0;
+        bool icons=false;
+        bool open=false;
+    };
+    HWND h;
+    std::shared_ptr<assets14::Live> model;
+    std::vector<Slot> slots;
+    std::unordered_map<HTREEITEM,HTREEITEM> back;
+    size_t base=0x15000000001ULL;
+    bool flat=false,clearing=false;
+    const void* internal=nullptr;
+    // Validated edges of the last hierarchy. No UI handles or owner
+    // pointers survive reset. Track the previous sibling by ordinal.
+    struct Edge {
+        unsigned parent,previous,depth;
+        assets14::Label initial;
+    };
+    std::vector<Edge> skeleton;
+    unsigned shared=0,created=0;
+    bool reported=false;
+    void appendRow(unsigned p,wchar_t* text){
+        auto& m=*model;
+        auto i=unsigned(m.rows.size());
+        if(!i){
+            try{m.poll();}catch(...){m.previous.reset();}
+        }
+        auto id=key(i);
+        auto last=p?m.links[p-1].last:m.root.last;
+        auto prior=last?unsigned(index(last))+1:0;
+        const unsigned depth=p?m.depth[p-1]+1:0;
+        if(i<skeleton.size() && skeleton[i].depth==depth && skeleton[i].parent==p && skeleton[i].previous==prior &&
+           *skeleton[i].initial==text){
+            ++shared;
+        }else{
+            Edge edge{p,prior,depth,m.label(i,p,text)};
+            if(i==skeleton.size())skeleton.push_back(std::move(edge));
+            else skeleton[i]=std::move(edge);
+        }
+        auto& edge=skeleton[i];
+        m.rows.push_back({edge.parent,edge.initial});
+        m.handles.push_back(id);
+        m.depth.push_back(edge.depth);
+        m.links.emplace_back();
+        auto& group=edge.parent?m.links[edge.parent-1]:m.root;
+        if(edge.previous)m.links[edge.previous-1].next=id;
+        else group.first=id;
+        group.last=id;
+        m.dirty=true;m.matched=false;
+    }
+    explicit Scene15(HWND control,std::shared_ptr<assets14::Live> data):h(control),model(data){}
+    HTREEITEM key(size_t i)const{return HTREEITEM(base+2*i);}
+    bool tagged(HTREEITEM v)const{return (UINT_PTR(v)&1) && UINT_PTR(v)>=0x15000000001ULL && UINT_PTR(v)<0x700000000000ULL;}
+    size_t index(HTREEITEM v)const{return (UINT_PTR(v)-base)/2;}
+    bool owns(HTREEITEM v)const{return tagged(v) && index(v)<slots.size();}
+    HTREEITEM logical(HTREEITEM v)const{
+        auto it=back.find(v);
+        return it==back.end()?v:it->second;
+    }
+    HTREEITEM native(HTREEITEM v)const{
+        return owns(v)?slots[index(v)].actual:(tagged(v)?nullptr:v);
+    }
+    LRESULT call(UINT msg,void* arg){
+        auto saved=internal;
+        internal=arg;
+        auto r=SendMessageW(h,msg,0,LPARAM(arg));
+        internal=saved;
+        return r;
+    }
+    bool realize(unsigned i){
+        if(slots[i].actual)return true;
+        auto p=model->rows[i].parent;
+        auto generation=base;
+        if(p && (!realize(p-1) || base!=generation))return false;
+        TVINSERTSTRUCTW x{};
+        x.hParent=p?slots[p-1].actual:TVI_ROOT;
+        x.hInsertAfter=TVI_LAST;
+        auto& item=x.item;
+        item.mask=TVIF_TEXT|TVIF_PARAM|TVIF_CHILDREN;
+        auto label=model->rows[i].text;
+        item.pszText=const_cast<wchar_t*>(label->c_str());
+        item.lParam=model->links[i].param;
+        item.cChildren=model->links[i].first?1:0;
+        if(slots[i].icons){
+            item.mask|=TVIF_IMAGE|TVIF_SELECTEDIMAGE;
+            item.iImage=slots[i].image;
+            item.iSelectedImage=slots[i].selected;
+        }
+        auto before=base;
+        auto a=HTREEITEM(call(TVM_INSERTITEMW,&x));
+        if(!a || before!=base)return false;
+        slots[i].actual=a;
+        back.emplace(a,key(i));
+        ++created;
+        return true;
+    }
+    bool children(HTREEITEM parent){
+        if(!owns(parent) || flat || clearing)return true;
+        unsigned p=unsigned(index(parent));
+        if(slots[p].open)return true;
+        auto before=base;
+        auto start=created;
+        for(auto child=model->links[p].first;child;){
+            auto i=unsigned(index(child));
+            if(!realize(i) || base!=before)return false;
+            child=model->links[i].next;
+        }
+        slots[p].open=true;
+        if(created>start)sessionMark("scene-children",created-start,created);
+        return true;
+    }
+    bool ensure(HTREEITEM id){
+        if(!owns(id))return !tagged(id);
+        if(native(id))return true;
+        if(flat || clearing)return false;
+        auto p=model->rows[index(id)].parent;
+        auto parent=p?key(p-1):nullptr;
+        return parent && ensure(parent) && children(parent) && native(id);
+    }
+    bool flush(){
+        if(flat)return true;
+        for(unsigned i=0;i<slots.size();++i)if(!realize(i))return false;
+        flat=true;
+        model->valid=false;
+        sessionMark("scene-eager",created);
+        return true;
+    }
+    void submit(){
+        if(!reported && !slots.empty()){
+            reported=true;
+            sessionMark("scene-topology",unsigned(slots.size()),shared);
+        }
+        if(model->dirty){
+            auto filter=GetDlgItem(GetAncestor(h,GA_ROOT),40);
+            model->filtered=filter && GetWindowTextLengthW(filter)>0;
+        }
+        try{model->submit();}catch(...){model->valid=false;}
+    }
+    LRESULT append(TVINSERTSTRUCTW& src){
+        auto parent=src.hParent;
+        auto i=unsigned(slots.size());
+        unsigned p=owns(parent)?unsigned(index(parent))+1:0;
+        if(p && model->depth[p-1]>=32)return 0;
+        auto id=key(i);
+        auto reserve=[i](auto& v){
+            if(v.capacity()<=i)v.reserve((std::max)(size_t(256),2*size_t(i)));
+        };
+        reserve(slots);reserve(skeleton);reserve(model->rows);reserve(model->links);
+        reserve(model->depth);reserve(model->handles);
+        appendRow(p,src.item.pszText);
+        slots.emplace_back();
+        if(!model->valid)return 0;
+        if(!p || slots[p-1].open){
+            if(!realize(i)){
+                if(base+2*i==UINT_PTR(id) && slots.size()==i+1){
+                    auto& edge=skeleton[i];
+                    auto& group=p?model->links[p-1]:model->root;
+                    if(edge.previous){
+                        model->links[edge.previous-1].next=nullptr;
+                        group.last=key(edge.previous-1);
+                    }else group.first=group.last=nullptr;
+                    slots.pop_back();model->links.pop_back();model->rows.pop_back();
+                    model->handles.pop_back();model->depth.pop_back();
+                }
+                return 0;
+            }
+        }else if(slots[p-1].actual && model->links[p-1].first==id){
+            TVITEMW update{};
+            update.hItem=slots[p-1].actual;
+            update.mask=TVIF_CHILDREN;
+            update.cChildren=1;
+            if(!call(TVM_SETITEMW,&update))flush();
+        }
+        return LRESULT(id);
+    }
+    void release(unsigned i){
+        for(auto c=model->links[i].first;c;){
+            unsigned j=unsigned(index(c));
+            release(j);
+            c=model->links[j].next;
+        }
+        if(slots[i].actual)return;
+        NMTREEVIEWW note{};
+        note.hdr={h,UINT_PTR(GetDlgCtrlID(h)),TVN_DELETEITEMW};
+        note.itemOld.mask=TVIF_HANDLE|TVIF_PARAM;
+        note.itemOld.hItem=key(i);
+        note.itemOld.lParam=model->links[i].param;
+        SendMessageW(GetParent(h),WM_NOTIFY,note.hdr.idFrom,LPARAM(&note));
+    }
+    LRESULT reset(UINT msg,WPARAM wp,LPARAM lp){
+        if(clearing)return FALSE;
+        clearing=true;
+        if(!flat && !slots.empty()){
+            submit();
+            sessionMark("scene-reset",unsigned(slots.size()),created);
+            for(unsigned i=0;i<slots.size();++i)if(!model->rows[i].parent)release(i);
+        }
+        auto result=DefSubclassProc(h,msg,wp,lp);
+        if(result){
+            base+=2*(slots.size()+1);
+            if(!slots.empty())skeleton.resize(slots.size());
+            slots.clear();back.clear();created=shared=0;reported=false;
+            model->reset();
+            flat=false;
+        }
+        clearing=false;
+        return result;
+    }
+    LRESULT route(Tree& owner,UINT msg,WPARAM wp,LPARAM lp){
+        if(internal && LPARAM(internal)==lp && (msg==TVM_INSERTITEMW || msg==TVM_SETITEMW))
+            return DefSubclassProc(h,msg,wp,lp);
+        if(msg==WM_DESTROY && !slots.empty() && !clearing)TreeView_DeleteAllItems(h);
+        if(msg==TVM_DELETEITEM && (!lp || HTREEITEM(lp)==TVI_ROOT))return reset(msg,wp,lp);
+        if(msg==WM_COPYDATA && lp && GetPropW(h,lookupProperty)){
+            auto& data=*reinterpret_cast<const COPYDATASTRUCT*>(lp);
+            if(data.dwData==lookupTag)return LRESULT(catalogLookup(h,data,&owner));
+        }
+        if(msg==TVM_GETCOUNT && !flat){
+            submit();
+            auto actual=DefSubclassProc(h,msg,wp,lp);
+            sessionMark("scene-count",unsigned(slots.size()),DWORD(actual));
+            return slots.size();
+        }
+        if(msg==TVM_INSERTITEMW || msg==TVM_INSERTITEMA){
+            if(!lp || clearing)return 0;
+            auto& src=*reinterpret_cast<TVINSERTSTRUCTW*>(lp);
+            if(!flat && model->valid && msg==TVM_INSERTITEMW && src.hInsertAfter==TVI_LAST &&
+               (!src.hParent || src.hParent==TVI_ROOT || owns(src.hParent)) && src.item.mask==TVIF_TEXT &&
+               validText(src.item.pszText) && wcsnlen_s(src.item.pszText,511)<=510 && slots.size()<100000 &&
+               (!owns(src.hParent)||model->depth[index(src.hParent)]<32))return append(src);
+            if(!flush())return 0;
+            auto parent=src.hParent,after=src.hInsertAfter;
+            src.hParent=native(parent);src.hInsertAfter=native(after);
+            auto result=DefSubclassProc(h,msg,wp,lp);
+            src.hParent=parent;src.hInsertAfter=after;
+            return result;
+        }
+        if(msg==TVM_GETNEXTITEM){
+            auto id=HTREEITEM(lp);
+            if(!flat && owns(id)){
+                auto i=index(id);
+                if(wp==TVGN_CHILD)return LRESULT(model->links[i].first);
+                if(wp==TVGN_NEXT)return LRESULT(model->links[i].next);
+                if(wp==TVGN_PARENT){
+                    auto p=model->rows[i].parent;
+                    return p?LRESULT(key(p-1)):0;
+                }
+            }
+            if(!ensure(id))return 0;
+            return LRESULT(logical(HTREEITEM(DefSubclassProc(h,msg,wp,LPARAM(native(id))))));
+        }
+        if(msg==TVM_GETITEMSTATE){
+            auto id=HTREEITEM(wp);
+            if(tagged(id) && !native(id))return 0;
+            return DefSubclassProc(h,msg,WPARAM(native(id)),lp);
+        }
+        if(msg==TVM_GETITEMRECT && lp){
+            auto a=native(*reinterpret_cast<HTREEITEM*>(lp));
+            if(!a)return FALSE;
+            *reinterpret_cast<HTREEITEM*>(lp)=a;
+            return DefSubclassProc(h,msg,wp,lp);
+        }
+        if((msg==TVM_SETITEMW || msg==TVM_GETITEMW || msg==TVM_SETITEMA || msg==TVM_GETITEMA) && lp){
+            auto& item=*reinterpret_cast<TVITEMW*>(lp);
+            auto id=item.hItem;
+            if(!flat && owns(id) && (msg==TVM_GETITEMW || msg==TVM_SETITEMW)){
+                auto i=index(id);
+                auto& slot=slots[i];
+                auto& link=model->links[i];
+                bool write=msg==TVM_SETITEMW;
+                if(item.mask==TVIF_PARAM){
+                    if(write){link.param=item.lParam;link.known=true;}
+                    else if(link.known){item.lParam=link.param;return TRUE;}
+                    if(!slot.actual){item.lParam=link.param;return TRUE;}
+                }else if(item.mask==(TVIF_IMAGE|TVIF_SELECTEDIMAGE)){
+                    if(write){slot.image=item.iImage;slot.selected=item.iSelectedImage;slot.icons=true;}
+                    if(!slot.actual){
+                        if(!write){item.iImage=slot.image;item.iSelectedImage=slot.selected;}
+                        return TRUE;
+                    }
+                }else if(item.mask==TVIF_TEXT && validText(item.pszText) &&
+                         (!write || wcsnlen_s(item.pszText,511)<=510)){
+                    if(write && *model->rows[i].text!=item.pszText){
+                        auto& row=model->rows[i];
+                        row.text=model->label(unsigned(i),row.parent,item.pszText);
+                        model->dirty=true;model->matched=false;
+                    }
+                    if(!slot.actual){
+                        if(!write && item.cchTextMax>0)wcsncpy_s(item.pszText,item.cchTextMax,model->rows[i].text->c_str(),_TRUNCATE);
+                        return TRUE;
+                    }
+                }else if(write && !flush())return FALSE;
+            }else if(msg==TVM_SETITEMA && !flush())return FALSE;
+            if(!ensure(id))return FALSE;
+            if((msg==TVM_SETITEMW || msg==TVM_SETITEMA) &&
+               !(item.mask & ~(TVIF_TEXT|TVIF_IMAGE|TVIF_SELECTEDIMAGE|TVIF_PARAM|TVIF_STATE|TVIF_HANDLE|TVIF_CHILDREN))){
+                auto copy=item;
+                copy.hItem=native(id);
+                return DefSubclassProc(h,msg,wp,LPARAM(&copy));
+            }
+            item.hItem=native(id);
+            auto r=DefSubclassProc(h,msg,wp,lp);
+            item.hItem=id;
+            return r;
+        }
+        if(msg==TVM_EXPAND && !(wp&TVE_COLLAPSERESET)){
+            submit();
+            auto id=HTREEITEM(lp);
+            if(!ensure(id) || ((wp&TVE_EXPAND) && !children(id)))return FALSE;
+            return DefSubclassProc(h,msg,wp,LPARAM(native(id)));
+        }
+        if(msg==TVM_SORTCHILDRENCB && lp){
+            if(!flush())return FALSE;
+            auto sort=*reinterpret_cast<const TVSORTCB*>(lp);
+            sort.hParent=native(sort.hParent);
+            return DefSubclassProc(h,msg,wp,LPARAM(&sort));
+        }
+        if(msg==TVM_DELETEITEM || msg==TVM_SORTCHILDREN || msg==TVM_EXPAND ||
+           msg==TVM_EDITLABELA || msg==TVM_EDITLABELW)if(!flush())return FALSE;
+        if(msg==TVM_SETINSERTMARK || msg==TVM_SELECTITEM || msg==TVM_ENSUREVISIBLE || msg==TVM_CREATEDRAGIMAGE ||
+           msg==TVM_DELETEITEM || msg==TVM_SORTCHILDREN || msg==TVM_EXPAND ||
+           msg==TVM_EDITLABELA || msg==TVM_EDITLABELW || msg==TVM_SHOWINFOTIP){
+            auto id=HTREEITEM(lp);
+            if(!ensure(id))return 0;
+            return DefSubclassProc(h,msg,wp,LPARAM(native(id)));
+        }
+        if(msg==TVM_MAPHTREEITEMTOACCID){
+            if(!ensure(HTREEITEM(wp)))return 0;
+            return DefSubclassProc(h,msg,WPARAM(native(HTREEITEM(wp))),lp);
+        }
+        if(msg==TVM_MAPACCIDTOHTREEITEM || msg==TVM_HITTEST){
+            auto r=logical(HTREEITEM(DefSubclassProc(h,msg,wp,lp)));
+            if(msg==TVM_HITTEST && lp)reinterpret_cast<TVHITTESTINFO*>(lp)->hItem=r;
+            return LRESULT(r);
+        }
+        if(msg==TVM_GETITEMPARTRECT && lp){
+            auto& part=*reinterpret_cast<TVGETITEMPARTRECTINFO*>(lp);
+            auto id=part.hti;
+            if(!native(id))return FALSE;
+            part.hti=native(id);
+            auto r=DefSubclassProc(h,msg,wp,lp);part.hti=id;return r;
+        }
+        return DefSubclassProc(h,msg,wp,lp);
+    }
+};
+static LRESULT sceneNotify(std::shared_ptr<Scene15> s,HWND h,UINT msg,WPARAM wp,LPARAM lp){
+    auto& hdr=*reinterpret_cast<NMHDR*>(lp);
+    HTREEITEM *a=nullptr,*b=nullptr;
+    DWORD_PTR* draw=nullptr;
+    auto& n=*reinterpret_cast<NMTREEVIEWW*>(lp);
+    switch(hdr.code){
+    case TVN_ITEMEXPANDINGW:case TVN_ITEMEXPANDINGA:
+        if(n.action&TVE_EXPAND){
+            try{if(!s->children(s->logical(n.itemNew.hItem)))return TRUE;}
+            catch(...){sessionMark("scene-failure",hdr.code);return TRUE;}
+        }
+        [[fallthrough]];
+    case TVN_ASYNCDRAW:a=&reinterpret_cast<NMTVASYNCDRAW*>(lp)->hItem;break;
+    case TVN_SINGLEEXPAND:
+    case TVN_ITEMEXPANDEDW:case TVN_ITEMEXPANDEDA:
+    case TVN_SELCHANGINGW:case TVN_SELCHANGINGA:
+    case TVN_SELCHANGEDW:case TVN_SELCHANGEDA:
+        a=&n.itemOld.hItem;b=&n.itemNew.hItem;break;
+    case TVN_BEGINDRAGW:case TVN_BEGINDRAGA:
+    case TVN_BEGINRDRAGW:case TVN_BEGINRDRAGA:b=&n.itemNew.hItem;break;
+    case TVN_DELETEITEMW:case TVN_DELETEITEMA:a=&n.itemOld.hItem;break;
+    case TVN_GETDISPINFOW:case TVN_GETDISPINFOA:case TVN_SETDISPINFOW:case TVN_SETDISPINFOA:
+    case TVN_BEGINLABELEDITW:case TVN_BEGINLABELEDITA:case TVN_ENDLABELEDITW:case TVN_ENDLABELEDITA:
+        a=&reinterpret_cast<NMTVDISPINFOW*>(lp)->item.hItem;break;
+    case TVN_GETINFOTIPW:case TVN_GETINFOTIPA:a=&reinterpret_cast<NMTVGETINFOTIPW*>(lp)->hItem;break;
+    case TVN_ITEMCHANGINGW:case TVN_ITEMCHANGINGA:case TVN_ITEMCHANGEDW:case TVN_ITEMCHANGEDA:
+        a=&reinterpret_cast<NMTVITEMCHANGE*>(lp)->hItem;break;
+    case NM_CUSTOMDRAW:{
+        auto& cd=*reinterpret_cast<NMCUSTOMDRAW*>(lp);
+        if(cd.dwDrawStage&CDDS_ITEM)draw=&cd.dwItemSpec;
+        break;
+    }
+    }
+    HTREEITEM one=a?*a:nullptr,two=b?*b:nullptr;
+    auto spec=draw?*draw:0;
+    if(a)*a=s->logical(one);
+    if(b)*b=s->logical(two);
+    if(draw)*draw=DWORD_PTR(s->logical(HTREEITEM(spec)));
+    auto r=DefSubclassProc(h,msg,wp,lp);
+    if((hdr.code==TVN_DELETEITEMW || hdr.code==TVN_DELETEITEMA) && s->flat && !s->clearing){
+        auto it=s->back.find(one);
+        if(it!=s->back.end()){
+            s->slots[s->index(it->second)].actual=nullptr;
+            s->back.erase(it);
+        }
+    }
+    if(a)*a=one;
+    if(b)*b=two;
+    if(draw)*draw=spec;
+    return r;
+}

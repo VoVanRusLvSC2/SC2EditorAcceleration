@@ -411,7 +411,14 @@ static constexpr ULONG_PTR navigationTag = 0x53433550;
 #ifdef SC2_INDEX14
 #include "catalog_index14.h"
 #endif
+#ifdef SC2_SCENE15
+struct Scene15;
+static LRESULT sceneNotify(std::shared_ptr<Scene15>,HWND,UINT,WPARAM,LPARAM);
+#endif
 struct Tree {
+#ifdef SC2_SCENE15
+    std::shared_ptr<Scene15> scene;
+#endif
 #ifdef SC2_INDEX14
     std::shared_ptr<assets14::Live> assets;
 #endif
@@ -665,6 +672,10 @@ static LRESULT CALLBACK treeOwner(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR i
     auto* tree=reinterpret_cast<Tree*>(data);
     if (msg==WM_NOTIFY && lp) {
         auto* n=reinterpret_cast<NMTREEVIEWW*>(lp);
+#ifdef SC2_SCENE15
+        if(n->hdr.hwndFrom==tree->h && tree->scene)
+            return sceneNotify(tree->scene,h,msg,wp,lp);
+#endif
 #ifndef SC2_V12_BASELINE
         if(n->hdr.hwndFrom==tree->h) tree->breakBurst();
 #endif
@@ -1168,9 +1179,19 @@ static LRESULT treeBody(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id,DWORD_PT
     return pass(h,msg,wp,lp);
 }
 
+#ifdef SC2_SCENE15
+#include "catalog_scene15.h"
+#endif
 static LRESULT CALLBACK treeProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id,DWORD_PTR data) {
 #ifdef SC2_INDEX14
     auto& owner=*reinterpret_cast<Tree*>(data);
+#ifdef SC2_SCENE15
+    if(owner.scene && msg!=WM_NCDESTROY){
+        auto scene=owner.scene;
+        try{return scene->route(owner,msg,wp,lp);}
+        catch(...){sessionMark("scene-failure",msg);return 0;}
+    }
+#endif
     if(owner.assets && owner.assets->valid && lp) {
         auto& liveIndex=*owner.assets;
         if(msg==TVM_GETNEXTITEM && (wp==TVGN_CHILD || wp==TVGN_NEXT) && HTREEITEM(lp)!=TVI_ROOT) {
@@ -1595,7 +1616,13 @@ static void observe(const CWPSTRUCT& m,bool scoped=false) {
         tree->h=h;
 #ifdef SC2_INDEX14
         if(scene && id==25 && !TreeView_GetCount(h)) {
-            try {tree->assets=std::make_shared<assets14::Live>();} catch(...) {}
+            try {
+                tree->assets=std::make_shared<assets14::Live>();
+#ifdef SC2_SCENE15
+                if(feature(L"SC2_SCENE15"))
+                    tree->scene=std::make_shared<Scene15>(h,tree->assets);
+#endif
+            } catch(...) {}
         }
 #endif
         tree->hidden=terrain && id!=25 && !(style&WS_VISIBLE);
