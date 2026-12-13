@@ -1,0 +1,44 @@
+// Experimental Cutscenes profile. Install the existing asset table cache at the first tree insertion,
+// when the dialog has already created its children and assigned control IDs.
+namespace {
+thread_local HHOOK firstRow=nullptr;
+thread_local DWORD since=0;
+thread_local HWND candidate=nullptr;
+static LRESULT CALLBACK onRow(int code,WPARAM wp,LPARAM lp) {
+    if(code==HC_ACTION && lp && firstRow) {
+        const auto* m=reinterpret_cast<const CWPSTRUCT*>(lp);
+        if(GetTickCount()-since>10000 || m->message==TVM_INSERTITEMW) {
+            UnhookWindowsHookEx(firstRow);
+            firstRow=nullptr;
+            if(m->message==TVM_INSERTITEMW && m->hwnd==candidate && GetDlgCtrlID(m->hwnd)==25) {
+                HWND frame=GetAncestor(m->hwnd,GA_ROOT);
+                auto list=GetDlgItem(frame,26);
+                if(GetWindowThreadProcessId(frame,nullptr)!=GetCurrentThreadId() ||
+                   GetDlgItem(frame,25)!=m->hwnd || !catalog::feature(L"SC2_ACCEL_CATALOG") ||
+                   !catalog::feature(L"SC2_V11_ASSETS")) return CallNextHookEx(nullptr,code,wp,lp);
+                if(list && GetWindowThreadProcessId(list,nullptr)==GetCurrentThreadId()) {
+                    catalog::sessionMark("asset-list-style",26,DWORD(GetWindowLongW(list,GWL_STYLE)));
+                    try {catalog::observe({0,0,LVM_SETITEMCOUNT,list});}
+                    catch(const std::bad_alloc&) {}
+                }
+            }
+        }
+    }
+    return CallNextHookEx(nullptr,code,wp,lp);
+}
+}
+extern "C" __declspec(dllexport) LRESULT CALLBACK EditorLayoutTest(int code,WPARAM wp,LPARAM lp) {
+    if(code==HCBT_CREATEWND && wp && lp && ready() && !firstRow) {
+        auto event=reinterpret_cast<const CBT_CREATEWNDW*>(lp);
+        if(event->lpcs && (event->lpcs->style&WS_CHILD)) {
+            auto id=reinterpret_cast<UINT_PTR>(event->lpcs->hMenu);
+            wchar_t cls[64]{};
+            if(id==25 && GetClassNameW(HWND(wp),cls,64) && !_wcsicmp(cls,WC_TREEVIEWW)) {
+                candidate=HWND(wp);
+                since=GetTickCount();
+                firstRow=SetWindowsHookExW(WH_CALLWNDPROC,onRow,nullptr,GetCurrentThreadId());
+            }
+        }
+    }
+    return CallNextHookEx(nullptr,code,wp,lp);
+}

@@ -84,8 +84,14 @@ def start_editor(command, pending=None):
     record("compatibility", reason=reason)
     if reason == "compatible":
         try:
-            dll = c.WinDLL(str(LIBRARY))
-            callback = dll.EditorCatalogCreated if localized else dll.EditorCatalogMessage
+            preview = localized and os.getenv("SC2_ASSET_PREVIEW") == "1"
+            library = LIBRARY.with_name("SC2AssetPreview.dll") if preview else LIBRARY
+            dll = c.WinDLL(str(library))
+            if preview:
+                callback = dll.EditorLayoutTest
+                record("asset-preview")
+            else:
+                callback = dll.EditorCatalogCreated if localized else dll.EditorCatalogMessage
             extension = dll
         except (OSError, AttributeError) as exc:
             record("library-error", reason=type(exc).__name__)

@@ -42,3 +42,7 @@ extern "C" __declspec(dllexport) LRESULT CALLBACK EditorCatalogMessage(int code,
     }
     return CallNextHookEx(nullptr,code,wp,lp);
 }
+
+#ifdef SC2_ASSET_PREVIEW
+#include "live_assets.h"
+#endif
