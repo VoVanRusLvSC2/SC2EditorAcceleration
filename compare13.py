@@ -10,10 +10,10 @@ from direct_open import command,FLAGS
 from opening_io import prepare
 from session13 import monitor,warm_install
 
-ORDER=("Original","V13","V13","Original")
+ORDER=("Original","V13.1","V13.1","Original")
 
 
-def trial(args,arm):
+def trial(args,arm,observer=None):
     target=Path(args[4]).name.casefold()
     module=next(k for k,v in FLAGS.items() if args[5]=='-'+v)
     seen=[]
@@ -24,21 +24,22 @@ def trial(args,arm):
             registered=True
         if event=="window-replied" and not seen:
             seen.append(fields["sinceLaunchMs"])
+    observe=observer or monitor
     started=time.perf_counter()
     if arm=="Original":
         with subprocess.Popen(args,cwd=Path(args[0]).parent) as child:
-            monitor(child.pid,started,log,target,module)
+            observe(child.pid,started,log,target,module)
     else:
         install=warm_install(log)
         doc=prepare(Path(args[4]),log)
         try:
             with start_editor(args) as pid:
-                monitor(pid,started,log,target,module)
+                observe(pid,started,log,target,module)
         finally:
             doc.set()
             install.set()
         if not registered:
-            raise RuntimeError("V13 не подключилась. Сравнение остановлено.")
+            raise RuntimeError("V13.1 не подключилась. Сравнение остановлено.")
     if not seen:
         raise RuntimeError("Нет подтверждения выбранной карты и модуля. Время не учтено.")
     return seen[0]
@@ -53,9 +54,9 @@ def report(module,values):
     count=len(values)//2*2
     if count:
         a,b=[median(v for arm,v in zip(ORDER,values[:count]) if arm==key) for key in ORDER[:2]]
-        lines.append(f"По полным парам ({count//2}) медианы Original {a:g} мс и V13 {b:g} мс.")
+        lines.append(f"По полным парам ({count//2}) медианы Original {a:g} мс и V13.1 {b:g} мс.")
         if a and b:
-            lines.append(f"Original / V13 = {a/b:.2f}×. Изменение времени {(b/a-1)*100:+.1f}%.")
+            lines.append(f"Original / V13.1 = {a/b:.2f}×. Изменение времени {(b/a-1)*100:+.1f}%.")
     lines.append("Порядок и файловый кэш влияют на результат. Для проверки повторите серию.")
     return "\n".join(lines)+"\n"
 
@@ -97,7 +98,7 @@ def main():
         os.environ.pop(key,None)
     os.environ["SC2_V13_REPORT"]="1"
     root=tk.Tk()
-    root.title("SC2 Editor · Original / V13")
+    root.title("SC2 Editor · Original / V13.1")
     ttk.Label(root,text="Первый модуль при открытии карты").pack(padx=28,pady=12)
     menu=ttk.Combobox(root,values=list(FLAGS),state="readonly")
     menu.set("Triggers")

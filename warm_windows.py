@@ -7,6 +7,7 @@ import os
 from direct_open import FLAGS
 
 import modules as win
+from session13 import ALIASES
 
 MODULES=("UI","Triggers","Data","Terrain")
 
@@ -33,7 +34,7 @@ def menu_item(frame,name):
         menu=win.submenu(bar,i)
         for j in range(win.count(menu)):
             if (not win.submenu(menu,j) and not win.flags(menu,j,0x400)&3
-                    and win.caption(menu,j)==name):
+                    and (label:=win.caption(menu,j)) and ALIASES.get(label,label)==name):
                 ident=win.command(menu,j)
                 if 0<ident<0xffff:
                     choices.append(ident)
@@ -57,6 +58,7 @@ class WarmWindows:
         self.log=log
         self.reason=None if self.todo else "empty"
         self.handles={}
+        self.measure=False
         self.quick=os.getenv("SC2_V11_FAST_WARM")=="1"
 
     def stop(self,reason="cancelled"):
@@ -95,6 +97,7 @@ class WarmWindows:
             return
         frame,title=active[0]
         current=title.partition(" - [")[0]
+        current=ALIASES.get(current,current)
         if current!=self.expected:
             if self.quick:
                 self.settle=None
@@ -110,23 +113,43 @@ class WarmWindows:
         # Permit early dispatch only after two stable replies. Once the normal
         # grace period has expired, use the standard single response check so
         # busy windows never need an extra polling cycle.
-        if (self.settle is None or self.settle[0]!=frame
+        if self.measure:
+            # First successful reply is timed separately from the stability check.
+            if not win.responsive_document(frame,title):
+                self.settle=None
+                return
+            if not self.settle or self.settle[:2]!=(frame,title):
+                self.settle=(frame,title,self.clock())
+                return
+            if self.clock()-self.settle[2]<.15:
+                return
+            now=self.settle[2]
+        elif (self.settle is None or self.settle[0]!=frame
                 or (self.quick and self.settle[2]!=title)):
             self.settle=(frame,now+(.15 if self.completed else .35),title,None)
-        _,deadline,_,confirm=self.settle
-        if now<deadline:
-            if not self.quick or (confirm is not None and now<confirm):
+        if not self.measure:
+            _,deadline,_,confirm=self.settle
+            if now<deadline:
+                if not self.quick or (confirm is not None and now<confirm):
+                    return
+                replied=win.responsive_document(frame,title)
+                if not replied or confirm is None:
+                    self.settle=(frame,deadline,title,self.clock()+.065 if replied else None)
+                    return
+            elif not win.responsive_document(frame,title):
                 return
-            replied=win.responsive_document(frame,title)
-            if not replied or confirm is None:
-                self.settle=(frame,deadline,title,self.clock()+.065 if replied else None)
-                return
-        elif not win.responsive_document(frame,title):
-            return
         self.handles[current]=frame
         if not self.completed or self.completed[-1]!=current:
             self.completed.append(current)
             self.log("warm-ready",pid=self.pid,module=current,elapsed=now-self.started)
+        if self.measure:
+            from session13 import module_name
+            while self.todo:
+                name=self.todo[0]
+                exists=any(module_name(t)==name for _,t in docs)
+                if not exists and menu_item(frame,name):
+                    break
+                self.log("skip",module=self.todo.pop(0),reason="already-open" if exists else "unavailable")
         if not self.todo:
             self.stop("complete")
             return
@@ -146,6 +169,8 @@ class WarmWindows:
                 or menu_item(frame,target)!=ident or not guard(frame)):
             self.stop("interrupted")
             return
+        if self.measure:
+            now=self.clock()
         if not win.post(frame,0x111,ident,0):
             self.stop("rejected")
             return
