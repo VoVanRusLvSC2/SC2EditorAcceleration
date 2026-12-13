@@ -11,6 +11,8 @@ from ctypes import wintypes as w
 from dataclasses import dataclass
 
 import win32gui as gui
+import win32process
+import os
 
 import modules as win
 from counters import snapshot
@@ -46,7 +48,16 @@ _CLASSES = {
 }
 
 
+NATIVE_PID = os.environ.get("SC2_V11_NATIVE_PID") == "1"
+
+
 def identity(h):
+    if NATIVE_PID:
+        try:
+            return win32process.GetWindowThreadProcessId(h)
+        except win32process.error:
+            # A window can disappear during enumeration. Retry the original API.
+            pass
     value = w.DWORD()
     thread = win.get_pid(h, c.byref(value))
     return thread, value.value
@@ -372,6 +383,7 @@ class WindowView:
     def summary(self):
         return {
             "observer": dict(self.work),
+            "native_pid": NATIVE_PID,
             "longest_ns": dict(self.peak),
             **self.stream.statistics(),
         }
