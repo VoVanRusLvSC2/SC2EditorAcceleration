@@ -1,41 +1,19 @@
-# SC2 Editor Acceleration V11
+# SC2 Editor Acceleration V12
 
-Windows x64 launcher and native extensions for the installed StarCraft II Galaxy Editor. Open a map directly in a module, search saved data, and navigate to matching elements. V11 reduces the work performed by the earlier catalog observer when the editor creates its windows.
+[Windows x64 preview](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/releases/tag/v12) · [Install and roll back](INSTALL_V12_EN.md) · [Инструкция и результаты на русском](V12_RU.md) · [Benchmark data](evidence-v12/README.md)
 
-**[Download the experimental V11 build](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/releases/tag/v11)** · **[English installation and rollback guide](INSTALL_V11_EN.md)** · [Russian technical report](V11_REPORT_RU.md)
+Open a map directly in one of nine modules, including Cutscenes. V12 overlaps verification with the file dialog, reads a bounded part of the selected local archive in the background and postpones search indexing. New native paths target flat UI and Triggers trees and asset branch expansion.
+
+**Preview limits.** Benchmarks cover launch preparation and Windows controls. End-to-end map loading and first actions in Galaxy Editor are unverified. Keep V11 and test on copies.
 
 ## Quick start
 
-1. Install the StarCraft II Editor and 64-bit Python 3.13 with Tk and the Windows Python launcher.
-2. Download `SC2-Editor-Acceleration-V11-x64.zip` from the V11 release, check the SHA-256 file and extract to a new folder. Keep your previous version.
-3. In PowerShell, open the extracted folder and run the commands below. Pick a **copy** of your map. Without a module argument, the standard launcher defaults to Terrain.
+Install 64-bit Python 3.13 with Tk, unpack the release ZIP in a new directory and run setup-v12.cmd. Open **SC2 First Open.cmd** to pick the first module. For the shortest route, leave all extra boxes empty. Optional preparation opens the chosen modules visibly in sequence.
 
-```powershell
-.\setup-v11.cmd
-& '.\SC2 Editor Acceleration.exe' --module Text
-```
+~~~powershell
+& '.\SC2 Editor Acceleration.exe' --module Cutscenes 'D:\Maps\Example.SC2Map'
+~~~
 
-If StarCraft II is installed elsewhere, set `$env:SC2_INSTALL` to the directory containing `Support64` in the same shell before launching. The binary ZIP includes two project DLLs and the Unicode StormLib dependency. GitHub's automatic source archives require [building from source](INSTALL_V11_EN.md#troubleshooting-and-rollback).
+If StarCraft II is installed elsewhere, set SC2_INSTALL to the directory containing Support64. The binary ZIP includes two project DLLs and Unicode StormLib. GitHub source archives require a native build.
 
-## What changed on one primary desktop
-
-Observed time to first window response on DustlineJunction. Each column represents one run.
-
-| Action | Stock | V10 | V11 |
-|---|---:|---:|---:|
-| Start in Text | 23.325 s | 19.912 s | 21.266 s |
-| Open UI | 1.800 s* | 6.541 s | 1.517 s |
-| Open Triggers | — | 1.845 s | 1.227 s |
-| Open Data | — | 2.244 s | 2.015 s |
-
-**The two partial attempts do not establish an overall speedup over stock.** The stock UI response (*) lacked a second confirmation. V11 passed all nine window response checks, but an unidentified dialog prevented verification of a normal exit. The supervisor stopped the run. Startup and the total time for five return switches increased compared with V10. Use copies for testing. If graphics reset or an unexpected dialog appears, stop testing and check the editor before continuing.
-
-[Raw primary desktop observations](evidence-v11/primary) · [Window coverage and timings](V11_WINDOWS.csv) · [UI investigation](V11_UI_RU.md) · [Verification and build information](V11_REPORT_RU.md)
-
-## По-русски
-
-[Сборка V11](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/releases/tag/v11) экспериментальная. Для установки распакуйте ZIP в новую папку и выполните команды выше. Проверяйте на копии карты. Для возврата к обычному редактору закройте V11 и запустите установленный Galaxy Editor напрямую.
-
-[Отчёт V11](V11_REPORT_RU.md) · [Документация предыдущих версий](README_V10_RU.md) · [Исходники V10](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/tree/811ccf451a532da2b983cd36836b6946270d7008) · [V9](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/releases/tag/v9)
-
-Uses SC2 Native Toolkit by VoVanRusLvSC2. [Source](https://github.com/VoVanRusLvSC2/SC2EditorToolkit) · [License](third_party/SC2EditorToolkit/LICENSE) · [Notices](third_party/SC2EditorToolkit/NOTICE).
+[Previous V11 release and evidence](README_V11.md) · [Toolkit source](https://github.com/VoVanRusLvSC2/SC2EditorToolkit) · [License](third_party/SC2EditorToolkit/LICENSE) · [Notices](third_party/SC2EditorToolkit/NOTICE).

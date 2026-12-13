@@ -1,4 +1,4 @@
-"""Copy only three V11 launchers into a new private folder with stand-in scripts. Never start the editor."""
+"""Copy only three V12 launchers into a new private folder with stand-in scripts. Never start the editor."""
 
 import argparse
 import json
@@ -63,7 +63,7 @@ def verify(base, source):
     for exe in {row[0] for row in CASES}:
         target = base / exe
         shutil.copyfile(source / exe, target)
-        enforce(version(target) == "11.0.0.0", "Wrong launcher version")
+        enforce(version(target) == "12.0.0.0", "Wrong launcher version")
         files[exe] = digest(target)
     env = {
         k: v for k, v in os.environ.items() if not k.startswith(("SC2_", "PYTHON", "VIRTUAL_ENV"))
