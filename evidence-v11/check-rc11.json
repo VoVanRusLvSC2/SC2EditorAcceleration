@@ -1,0 +1,44 @@
+{
+  "at": "2026-12-13T15:32:04.297338+00:00",
+  "binaries": {
+    "SC2EditorAccelerator.dll": "351c1b15459e1035e8c94da1764d20c33af2f77fced993ae304ac41590082b5b",
+    "SC2EditorCatalog.dll": "778c3e40adba3dab0422cbdae075c9f4e3c1ec73ad77f3c87e78352b57c4b0fc",
+    "SC2 Editor Acceleration.exe": "6370bcd76f52a3df5e0c427966335e308ea36732cb6dad3d11e8d5f64f52d590",
+    "SC2 Editor Warm Start.exe": "df7f5ba66e7784dfe94f2752542833f2c26732a288ca39cbbea54ff60fbe23be",
+    "SC2EditorAccelerator.exe": "0523731807843f0464f5fd11f5fa34e8ba4a1c3d31c7aebe5ad9a7eeb6a34df3"
+  },
+  "protocolSHA": "e3e7ad0a6a940cf43bddd96d47e2f5d92e15f42480eb7e0dfccee3b1d1cd7d6d",
+  "python": "3.13.17",
+  "unittest": {
+    "tests": 108,
+    "result": "OK",
+    "summary": [
+      "Ran 108 tests in 2.942s",
+      "",
+      "OK"
+    ]
+  },
+  "catalogChecks": [
+    {
+      "parallel": false,
+      "result": "passed"
+    },
+    {
+      "parallel": true,
+      "result": "passed"
+    }
+  ],
+  "actualAttempts": [
+    {
+      "variant": "stock",
+      "clean": false
+    },
+    {
+      "variant": "V10",
+      "clean": true
+    }
+  ],
+  "recalculated": "f5402285fd4d431c78ed89c8978981a6be1b6e0cfbcfb748be49d0c54f128e48",
+  "table": "e5adc330a1b1bf7c79b4f050838f0b1293abf23ea9183df20a4550e14ffb13ee",
+  "query": "41610c06bf64e91a1cb6890a7b66b0ad7a8bc5002ee89eb78342f5c54f7add5a"
+}

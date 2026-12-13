@@ -177,7 +177,9 @@ def prime(path,locale="ruRU",*,log=lambda *a,**k:None):
             stamp=_before_read(path,background=True)
             if not stamp:
                 return
+            log("file-read-begin",bytes=info.st_size)
             digest=fingerprint(path,locale)
+            log("file-read-end",bytes=info.st_size)
             if stamp!=_stamp(path):
                 raise ValueError("Archive changed during read-ahead")
             result=(stamp,digest)

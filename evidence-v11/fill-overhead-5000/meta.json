@@ -1,0 +1,30 @@
+{
+  "start": "2026-12-13T13:09:53.698873+00:00",
+  "n": 5000,
+  "flags": [
+    0,
+    1,
+    4
+  ],
+  "groups": 8,
+  "rounds": 3,
+  "arms": [
+    "held",
+    "held-log"
+  ],
+  "hashes": {
+    "bench_v11_trace_control.cpp": "1fcb86e6bb7f4700778642cd565c26f104bfd231ff682566b206e888c5ba5528",
+    "bench_v11_trace.cpp": "c6d90cc58cda3f7c64c36f8cc48014d45d56d61ff160b1c4e6b6267b8191ea32",
+    "bench_v11_trace.py": "3b2ab074504db72cab993cbf4cd44428877f6baa95a9448ed3d3c628d9fe748d",
+    "bench_v11_reversal.py": "461919c8391995610ca71f6c05a922f5fb884178ca9ca62f4e50c47257b25ea6",
+    "local11.exe": "8ff19f8a9678326295821b6e94fcdcfa097c985b6e7b1cefe210dc8cac31187c"
+  },
+  "switches": {
+    "held": {
+      "SC2_V11_TREE_BATCH": "1"
+    },
+    "held-log": {
+      "SC2_V11_TREE_BATCH": "1"
+    }
+  }
+}

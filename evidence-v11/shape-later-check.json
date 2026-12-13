@@ -1,0 +1,74 @@
+{
+  "schema": 2,
+  "start": "2026-12-13T13:54:17.537952+00:00",
+  "finish": "2026-12-13T13:54:27.758065+00:00",
+  "tests": [
+    {
+      "forward": false,
+      "policy": "1",
+      "gap": 40,
+      "checks": 44,
+      "began": 28
+    },
+    {
+      "forward": false,
+      "policy": "2",
+      "gap": 32,
+      "checks": 44,
+      "began": 28
+    },
+    {
+      "forward": false,
+      "policy": "3",
+      "gap": 52,
+      "checks": 44,
+      "began": 28
+    },
+    {
+      "forward": false,
+      "policy": "4",
+      "gap": 40,
+      "checks": 44,
+      "began": 24
+    },
+    {
+      "forward": true,
+      "policy": "1",
+      "gap": 40,
+      "checks": 44,
+      "began": 28
+    },
+    {
+      "forward": true,
+      "policy": "2",
+      "gap": 32,
+      "checks": 44,
+      "began": 28
+    },
+    {
+      "forward": true,
+      "policy": "3",
+      "gap": 52,
+      "checks": 44,
+      "began": 28
+    },
+    {
+      "forward": true,
+      "policy": "4",
+      "gap": 40,
+      "checks": 44,
+      "began": 24
+    }
+  ],
+  "busy": [],
+  "sha": {
+    "test_v11_shape.cpp": "72f75aabdf5edfe752be3f4f3f57dc3d943198d8069f2f89ea87934050826a13",
+    "test_v11_batch.cpp": "798cf82f57ad276776131d154e3769f0bdc555e715d16e8390cc7acc8154933f",
+    "test_v11_dispatch.cpp": "9d6a6fd1dcbce1d4e43454761034c312e1f8e42f75e28c5681d9cd674680573a",
+    "catalog_dispatch.h": "8b9b8c0ba801ee279e61c2aae799ecca1f2264049f93b40589e01a5e43abc3ee",
+    "catalog_batch.h": "67266294070ac22adf32abfb9ec4b81d81444793cbed1b38fe3b6bbb08c982fe",
+    "catalog_forward.h": "7c3b92e9bf54a2a84f706e2c8b8f858429a10b87021012308c7b23107fa6f8f8",
+    "shapetest11.exe": "7f7c0c583332a32bc9ce9a17c99f06cadcce328044692cb784b5f24a3518082c"
+  },
+  "total": 352
+}

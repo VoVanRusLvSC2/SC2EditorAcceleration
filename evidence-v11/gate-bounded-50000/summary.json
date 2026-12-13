@@ -1,0 +1,743 @@
+{
+  "metrics": {
+    "command": {
+      "arms": {
+        "show": {
+          "n": 12,
+          "median": 428.9839,
+          "p95": 448.9327,
+          "maximum": 448.9327
+        },
+        "bounded": {
+          "n": 12,
+          "median": 425.7219,
+          "p95": 454.0195,
+          "maximum": 454.0195
+        }
+      },
+      "change": -6.607300000000009,
+      "both": 4,
+      "neither": 2,
+      "wins": 4
+    },
+    "ready": {
+      "arms": {
+        "show": {
+          "n": 12,
+          "median": 424.88215,
+          "p95": 445.131,
+          "maximum": 445.131
+        },
+        "bounded": {
+          "n": 12,
+          "median": 420.6219,
+          "p95": 449.8936,
+          "maximum": 449.8936
+        }
+      },
+      "change": -6.565200000000033,
+      "both": 4,
+      "neither": 2,
+      "wins": 4
+    },
+    "cycles": {
+      "arms": {
+        "show": {
+          "n": 12,
+          "median": 903142615.0,
+          "p95": 939872912,
+          "maximum": 939872912
+        },
+        "bounded": {
+          "n": 12,
+          "median": 896886498.0,
+          "p95": 967256558,
+          "maximum": 967256558
+        }
+      },
+      "change": -2931000.0,
+      "both": 3,
+      "neither": 4,
+      "wins": 4
+    },
+    "worstBeat": {
+      "arms": {
+        "show": {
+          "n": 12,
+          "median": 436.1982,
+          "p95": 450.3139,
+          "maximum": 450.3139
+        },
+        "bounded": {
+          "n": 12,
+          "median": 32.1565,
+          "p95": 33.1455,
+          "maximum": 33.1455
+        }
+      },
+      "change": -402.72815,
+      "both": 8,
+      "neither": 0,
+      "wins": 8
+    },
+    "allMax": {
+      "arms": {
+        "show": {
+          "n": 12,
+          "median": 435.269,
+          "p95": 450.0262,
+          "maximum": 450.0262
+        },
+        "bounded": {
+          "n": 12,
+          "median": 16.265700000000002,
+          "p95": 21.6569,
+          "maximum": 21.6569
+        }
+      },
+      "change": -417.87435,
+      "both": 8,
+      "neither": 0,
+      "wins": 8
+    },
+    "deiconifyMax": {
+      "arms": {
+        "show": {
+          "n": 12,
+          "median": 433.51009999999997,
+          "p95": 449.4266,
+          "maximum": 449.4266
+        },
+        "bounded": {
+          "n": 12,
+          "median": 2.1264,
+          "p95": 8.9724,
+          "maximum": 8.9724
+        }
+      },
+      "change": -430.411225,
+      "both": 8,
+      "neither": 0,
+      "wins": 8
+    },
+    "helperReady": {
+      "arms": {
+        "show": {
+          "n": 12,
+          "median": 441.5748,
+          "p95": 470.1301,
+          "maximum": 470.1301
+        },
+        "bounded": {
+          "n": 12,
+          "median": 452.0605,
+          "p95": 466.8902,
+          "maximum": 466.8902
+        }
+      },
+      "change": 3.466049999999967,
+      "both": 3,
+      "neither": 3,
+      "wins": 3
+    },
+    "helperCpu": {
+      "arms": {
+        "show": {
+          "n": 12,
+          "median": 15.625,
+          "p95": 62.5,
+          "maximum": 62.5
+        },
+        "bounded": {
+          "n": 12,
+          "median": 31.25,
+          "p95": 46.875,
+          "maximum": 46.875
+        }
+      },
+      "change": 0.0,
+      "both": 1,
+      "neither": 3,
+      "wins": 2
+    },
+    "hostCpu": {
+      "arms": {
+        "show": {
+          "n": 12,
+          "median": 117.1875,
+          "p95": 296.875,
+          "maximum": 296.875
+        },
+        "bounded": {
+          "n": 12,
+          "median": 125.0,
+          "p95": 250.0,
+          "maximum": 250.0
+        }
+      },
+      "change": 7.8125,
+      "both": 2,
+      "neither": 1,
+      "wins": 2
+    },
+    "lag": {
+      "arms": {
+        "show": {
+          "n": 12,
+          "median": 13.593350000000001,
+          "p95": 30.8829,
+          "maximum": 30.8829
+        },
+        "bounded": {
+          "n": 12,
+          "median": 7.598000000000001,
+          "p95": 12.6844,
+          "maximum": 12.6844
+        }
+      },
+      "change": -8.223825000000001,
+      "both": 4,
+      "neither": 1,
+      "wins": 6
+    },
+    "private": {
+      "arms": {
+        "show": {
+          "n": 12,
+          "median": 6348800.0,
+          "p95": 6369280,
+          "maximum": 6369280
+        },
+        "bounded": {
+          "n": 12,
+          "median": 6348800.0,
+          "p95": 6356992,
+          "maximum": 6356992
+        }
+      },
+      "change": 3072.0,
+      "both": 2,
+      "neither": 2,
+      "wins": 2
+    },
+    "peak": {
+      "arms": {
+        "show": {
+          "n": 12,
+          "median": 18925568.0,
+          "p95": 18956288,
+          "maximum": 18956288
+        },
+        "bounded": {
+          "n": 12,
+          "median": 18919424.0,
+          "p95": 18927616,
+          "maximum": 18927616
+        }
+      },
+      "change": -12288.0,
+      "both": 5,
+      "neither": 1,
+      "wins": 6
+    }
+  },
+  "trials": [
+    {
+      "command": {
+        "change": 7.0805500000000166,
+        "both": false,
+        "neither": false
+      },
+      "ready": {
+        "change": 5.676099999999963,
+        "both": false,
+        "neither": false
+      },
+      "cycles": {
+        "change": 11567412.0,
+        "both": false,
+        "neither": true
+      },
+      "worstBeat": {
+        "change": -388.76495000000006,
+        "both": true,
+        "neither": false
+      },
+      "allMax": {
+        "change": -398.8809,
+        "both": true,
+        "neither": false
+      },
+      "deiconifyMax": {
+        "change": -417.92785000000003,
+        "both": true,
+        "neither": false
+      },
+      "helperReady": {
+        "change": 28.34865000000002,
+        "both": false,
+        "neither": true
+      },
+      "helperCpu": {
+        "change": 31.25,
+        "both": false,
+        "neither": true
+      },
+      "hostCpu": {
+        "change": 15.625,
+        "both": false,
+        "neither": false
+      },
+      "lag": {
+        "change": 1.3758,
+        "both": false,
+        "neither": false
+      },
+      "private": {
+        "change": -14336.0,
+        "both": true,
+        "neither": false
+      },
+      "peak": {
+        "change": -36864.0,
+        "both": true,
+        "neither": false
+      }
+    },
+    {
+      "command": {
+        "change": 13.19765000000001,
+        "both": false,
+        "neither": true
+      },
+      "ready": {
+        "change": 12.802649999999971,
+        "both": false,
+        "neither": true
+      },
+      "cycles": {
+        "change": 8285742.0,
+        "both": false,
+        "neither": true
+      },
+      "worstBeat": {
+        "change": -406.0894,
+        "both": true,
+        "neither": false
+      },
+      "allMax": {
+        "change": -421.67674999999997,
+        "both": true,
+        "neither": false
+      },
+      "deiconifyMax": {
+        "change": -434.67115,
+        "both": true,
+        "neither": false
+      },
+      "helperReady": {
+        "change": -4.3686499999999455,
+        "both": true,
+        "neither": false
+      },
+      "helperCpu": {
+        "change": -0.0,
+        "both": false,
+        "neither": false
+      },
+      "hostCpu": {
+        "change": -85.9375,
+        "both": true,
+        "neither": false
+      },
+      "lag": {
+        "change": -29.364349999999998,
+        "both": true,
+        "neither": false
+      },
+      "private": {
+        "change": 2048.0,
+        "both": false,
+        "neither": false
+      },
+      "peak": {
+        "change": -14336.0,
+        "both": true,
+        "neither": false
+      }
+    },
+    {
+      "command": {
+        "change": -18.6336,
+        "both": true,
+        "neither": false
+      },
+      "ready": {
+        "change": -18.732950000000017,
+        "both": true,
+        "neither": false
+      },
+      "cycles": {
+        "change": -14147742.0,
+        "both": false,
+        "neither": false
+      },
+      "worstBeat": {
+        "change": -405.60025,
+        "both": true,
+        "neither": false
+      },
+      "allMax": {
+        "change": -420.8796,
+        "both": true,
+        "neither": false
+      },
+      "deiconifyMax": {
+        "change": -433.2359,
+        "both": true,
+        "neither": false
+      },
+      "helperReady": {
+        "change": 0.7265499999999747,
+        "both": false,
+        "neither": false
+      },
+      "helperCpu": {
+        "change": 0.0,
+        "both": false,
+        "neither": false
+      },
+      "hostCpu": {
+        "change": -46.875,
+        "both": true,
+        "neither": false
+      },
+      "lag": {
+        "change": -0.22050000000000125,
+        "both": false,
+        "neither": false
+      },
+      "private": {
+        "change": 0.0,
+        "both": false,
+        "neither": false
+      },
+      "peak": {
+        "change": 2048.0,
+        "both": false,
+        "neither": false
+      }
+    },
+    {
+      "command": {
+        "change": -28.797949999999958,
+        "both": true,
+        "neither": false
+      },
+      "ready": {
+        "change": -28.85809999999998,
+        "both": true,
+        "neither": false
+      },
+      "cycles": {
+        "change": -21540180.0,
+        "both": true,
+        "neither": false
+      },
+      "worstBeat": {
+        "change": -418.23375,
+        "both": true,
+        "neither": false
+      },
+      "allMax": {
+        "change": -434.01905,
+        "both": true,
+        "neither": false
+      },
+      "deiconifyMax": {
+        "change": -445.15605,
+        "both": true,
+        "neither": false
+      },
+      "helperReady": {
+        "change": -18.491199999999992,
+        "both": true,
+        "neither": false
+      },
+      "helperCpu": {
+        "change": 15.625,
+        "both": false,
+        "neither": true
+      },
+      "hostCpu": {
+        "change": -0.0,
+        "both": false,
+        "neither": false
+      },
+      "lag": {
+        "change": -11.195449999999997,
+        "both": true,
+        "neither": false
+      },
+      "private": {
+        "change": 10240.0,
+        "both": false,
+        "neither": true
+      },
+      "peak": {
+        "change": -2048.0,
+        "both": false,
+        "neither": false
+      }
+    },
+    {
+      "command": {
+        "change": -16.95184999999998,
+        "both": true,
+        "neither": false
+      },
+      "ready": {
+        "change": -16.698000000000036,
+        "both": true,
+        "neither": false
+      },
+      "cycles": {
+        "change": -43799978.0,
+        "both": true,
+        "neither": false
+      },
+      "worstBeat": {
+        "change": -396.19544999999994,
+        "both": true,
+        "neither": false
+      },
+      "allMax": {
+        "change": -411.7564,
+        "both": true,
+        "neither": false
+      },
+      "deiconifyMax": {
+        "change": -424.53430000000003,
+        "both": true,
+        "neither": false
+      },
+      "helperReady": {
+        "change": 22.31155000000001,
+        "both": false,
+        "neither": true
+      },
+      "helperCpu": {
+        "change": 15.625,
+        "both": false,
+        "neither": true
+      },
+      "hostCpu": {
+        "change": 31.25,
+        "both": false,
+        "neither": true
+      },
+      "lag": {
+        "change": -9.14685,
+        "both": true,
+        "neither": false
+      },
+      "private": {
+        "change": -16384.0,
+        "both": true,
+        "neither": false
+      },
+      "peak": {
+        "change": -12288.0,
+        "both": true,
+        "neither": false
+      }
+    },
+    {
+      "command": {
+        "change": 23.9264,
+        "both": false,
+        "neither": true
+      },
+      "ready": {
+        "change": 23.754799999999932,
+        "both": false,
+        "neither": true
+      },
+      "cycles": {
+        "change": 66756160.0,
+        "both": false,
+        "neither": true
+      },
+      "worstBeat": {
+        "change": -398.4768,
+        "both": true,
+        "neither": false
+      },
+      "allMax": {
+        "change": -411.08885,
+        "both": true,
+        "neither": false
+      },
+      "deiconifyMax": {
+        "change": -424.0795,
+        "both": true,
+        "neither": false
+      },
+      "helperReady": {
+        "change": 27.83465000000001,
+        "both": false,
+        "neither": true
+      },
+      "helperCpu": {
+        "change": -7.8125,
+        "both": false,
+        "neither": false
+      },
+      "hostCpu": {
+        "change": 15.625,
+        "both": false,
+        "neither": false
+      },
+      "lag": {
+        "change": 1.9083000000000006,
+        "both": false,
+        "neither": true
+      },
+      "private": {
+        "change": 10240.0,
+        "both": false,
+        "neither": true
+      },
+      "peak": {
+        "change": 8192.0,
+        "both": false,
+        "neither": true
+      }
+    },
+    {
+      "command": {
+        "change": 3.7372499999999604,
+        "both": false,
+        "neither": false
+      },
+      "ready": {
+        "change": 3.5675999999999704,
+        "both": false,
+        "neither": false
+      },
+      "cycles": {
+        "change": 19908437.0,
+        "both": false,
+        "neither": true
+      },
+      "worstBeat": {
+        "change": -399.85605,
+        "both": true,
+        "neither": false
+      },
+      "allMax": {
+        "change": -414.8691,
+        "both": true,
+        "neither": false
+      },
+      "deiconifyMax": {
+        "change": -427.58655,
+        "both": true,
+        "neither": false
+      },
+      "helperReady": {
+        "change": 6.20554999999996,
+        "both": false,
+        "neither": false
+      },
+      "helperCpu": {
+        "change": 0.0,
+        "both": false,
+        "neither": false
+      },
+      "hostCpu": {
+        "change": 23.4375,
+        "both": false,
+        "neither": false
+      },
+      "lag": {
+        "change": -7.300800000000001,
+        "both": false,
+        "neither": false
+      },
+      "private": {
+        "change": 4096.0,
+        "both": false,
+        "neither": false
+      },
+      "peak": {
+        "change": -12288.0,
+        "both": true,
+        "neither": false
+      }
+    },
+    {
+      "command": {
+        "change": -22.253400000000056,
+        "both": true,
+        "neither": false
+      },
+      "ready": {
+        "change": -22.12270000000001,
+        "both": true,
+        "neither": false
+      },
+      "cycles": {
+        "change": -51239293.0,
+        "both": true,
+        "neither": false
+      },
+      "worstBeat": {
+        "change": -407.9534,
+        "both": true,
+        "neither": false
+      },
+      "allMax": {
+        "change": -423.65625,
+        "both": true,
+        "neither": false
+      },
+      "deiconifyMax": {
+        "change": -437.6508,
+        "both": true,
+        "neither": false
+      },
+      "helperReady": {
+        "change": -7.185549999999978,
+        "both": true,
+        "neither": false
+      },
+      "helperCpu": {
+        "change": -39.0625,
+        "both": true,
+        "neither": false
+      },
+      "hostCpu": {
+        "change": -0.0,
+        "both": false,
+        "neither": false
+      },
+      "lag": {
+        "change": -12.279150000000001,
+        "both": true,
+        "neither": false
+      },
+      "private": {
+        "change": 4096.0,
+        "both": false,
+        "neither": false
+      },
+      "peak": {
+        "change": -22528.0,
+        "both": true,
+        "neither": false
+      }
+    }
+  ],
+  "busy": 0
+}

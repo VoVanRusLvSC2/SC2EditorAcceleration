@@ -1,0 +1,115 @@
+{
+  "scope": "One primary desktop attempt per variant. V10 interrupted after UI.",
+  "eligibility": "First observation of matching top, visible, enabled document frame with menu. Not first paint.",
+  "mapSHA": "112565f32eda77d89fd4821d83a9585057783235695b9bb4ba631542fbf0d7e3",
+  "editorSHA": "c31f1ac714f237a0190179f5dbb49298c8e2dbcbda30008297a316b1b18394c4",
+  "stock": {
+    "text": {
+      "launch_to_creation_s": 0.007484401241526939,
+      "creation_to_first_window_s": 4.564193098762189,
+      "first_window_to_caption_s": 16.466424699996423,
+      "caption_to_reply_s": 0.02470020000328077,
+      "reply_s": 21.06280240000342
+    },
+    "ui": {
+      "command_s": 22.257190000003902,
+      "first_eligible_caption_s": 1.597787699996843,
+      "caption_to_reply_s": 0.001058599998941645,
+      "reply_s": 1.5988462999957846,
+      "second_reply_after_command_s": 2.0643416000020807,
+      "foreground": false,
+      "active_at_first_reply": true,
+      "active_at_second_reply": false
+    },
+    "between_confirmations": {
+      "wall_s": 2.2337504000024637,
+      "editor_process_cpu_s": 0.65625,
+      "peak_working_set_change_mib": 40.5625
+    },
+    "busy_during_ui": [],
+    "first_remaining_s": {
+      "Triggers": 1.2131545000011101,
+      "Data": 1.9248259000014514
+    },
+    "returns_s": {
+      "Data": 0.023779800001648255,
+      "Text": 0.04603740000311518,
+      "Triggers": 0.04658510000444949,
+      "UI": 0.04683429999568034
+    }
+  },
+  "v10": {
+    "text": {
+      "launch_to_creation_s": 0.5101401756255655,
+      "creation_to_first_window_s": 3.6024776243721135,
+      "first_window_to_caption_s": 14.46405650000088,
+      "caption_to_reply_s": 0.04915920000348706,
+      "reply_s": 18.625833500002045
+    },
+    "ui": {
+      "command_s": 19.779650700002094,
+      "first_eligible_caption_s": 5.234575700000278,
+      "caption_to_reply_s": 0.00013559999933931977,
+      "reply_s": 5.234711299999617,
+      "second_reply_after_command_s": 5.693514899998263,
+      "foreground": true,
+      "active_at_first_reply": true,
+      "active_at_second_reply": false
+    },
+    "between_confirmations": {
+      "wall_s": 5.816415400004189,
+      "editor_process_cpu_s": 1.28125,
+      "peak_working_set_change_mib": 40.65625
+    },
+    "busy_during_ui": [
+      {
+        "at_s": 3.00495289999526,
+        "duration_s": 2.223245400004089,
+        "document": true
+      }
+    ],
+    "first_remaining_s": {},
+    "returns_s": {}
+  },
+  "difference_ui_s": {
+    "command_to_observed_caption": 3.6367880000034347,
+    "observed_caption_to_first_response": -0.0009229999996023253
+  },
+  "verified_events": {
+    "extension-ready": 1,
+    "label-start": 1,
+    "module-probe": 0,
+    "attached-ui": 0
+  },
+  "route": {
+    "pause": 608.0593333244324,
+    "partial": true,
+    "overlap": false,
+    "rows": [
+      {
+        "operation": "Launch to Text",
+        "n": 1,
+        "before_ms": 21062.80240000342,
+        "after_ms": 18625.833500002045,
+        "delta_ms": -2436.968900001375,
+        "saved_pct": 11.57001263991813
+      },
+      {
+        "operation": "UI",
+        "n": 1,
+        "before_ms": 1598.8462999957846,
+        "after_ms": 5234.711299999617,
+        "delta_ms": 3635.8650000038324,
+        "saved_pct": -227.40553610521653
+      },
+      {
+        "operation": "Sum of first two waits",
+        "n": 1,
+        "before_ms": 22661.648699999205,
+        "after_ms": 23860.544800001662,
+        "delta_ms": 1198.8961000024574,
+        "saved_pct": -5.290418697570312
+      }
+    ]
+  }
+}

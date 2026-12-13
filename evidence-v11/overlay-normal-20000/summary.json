@@ -1,0 +1,5469 @@
+{
+  "stats": {
+    "skip": {
+      "create": {
+        "n": 8,
+        "median": 2.7039,
+        "p95": 14.0225,
+        "maximum": 14.0225
+      },
+      "fill": {
+        "n": 8,
+        "median": 74.6899,
+        "p95": 151.3667,
+        "maximum": 151.3667
+      },
+      "present": {
+        "n": 8,
+        "median": 54.316900000000004,
+        "p95": 71.1059,
+        "maximum": 71.1059
+      },
+      "paint": {
+        "n": 8,
+        "median": 3.20935,
+        "p95": 9.1586,
+        "maximum": 9.1586
+      },
+      "show": {
+        "n": 8,
+        "median": 57.28795,
+        "p95": 80.2645,
+        "maximum": 80.2645
+      },
+      "expand": {
+        "n": 8,
+        "median": 15.95365,
+        "p95": 34.5565,
+        "maximum": 34.5565
+      },
+      "select": {
+        "n": 8,
+        "median": 0.7314,
+        "p95": 0.9975,
+        "maximum": 0.9975
+      },
+      "confirm": {
+        "n": 8,
+        "median": 0.0006,
+        "p95": 0.0024,
+        "maximum": 0.0024
+      },
+      "beforeUse": {
+        "n": 8,
+        "median": 134.555,
+        "p95": 245.6537,
+        "maximum": 245.6537
+      },
+      "afterUse": {
+        "n": 8,
+        "median": 16.76445,
+        "p95": 35.3795,
+        "maximum": 35.3795
+      },
+      "choice": {
+        "n": 8,
+        "median": 151.50515000000001,
+        "p95": 281.0324,
+        "maximum": 281.0324
+      },
+      "ready": {
+        "n": 8,
+        "median": 151.5066,
+        "p95": 281.0332,
+        "maximum": 281.0332
+      },
+      "cleanup": {
+        "n": 8,
+        "median": 87.4325,
+        "p95": 131.1466,
+        "maximum": 131.1466
+      },
+      "total": {
+        "n": 8,
+        "median": 259.66179999999997,
+        "p95": 424.6127,
+        "maximum": 424.6127
+      },
+      "setupCycles": {
+        "n": 8,
+        "median": 151290368.0,
+        "p95": 250977192,
+        "maximum": 250977192
+      },
+      "cycles": {
+        "n": 8,
+        "median": 311637952.0,
+        "p95": 465044508,
+        "maximum": 465044508
+      },
+      "private": {
+        "n": 8,
+        "median": 3876864.0,
+        "p95": 3969024,
+        "maximum": 3969024
+      },
+      "peak": {
+        "n": 8,
+        "median": 12210176.0,
+        "p95": 12230656,
+        "maximum": 12230656
+      },
+      "handles": {
+        "n": 8,
+        "median": 109.0,
+        "p95": 110,
+        "maximum": 110
+      },
+      "gdi": {
+        "n": 8,
+        "median": 8.0,
+        "p95": 8,
+        "maximum": 8
+      },
+      "user": {
+        "n": 8,
+        "median": 4.0,
+        "p95": 4,
+        "maximum": 4
+      },
+      "batch": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "startBatch": {
+        "n": 8,
+        "median": 64.0,
+        "p95": 64,
+        "maximum": 64
+      },
+      "command": {
+        "n": 8,
+        "median": 153.27715,
+        "p95": 283.884,
+        "maximum": 283.884
+      },
+      "lag": {
+        "n": 8,
+        "median": 3.40935,
+        "p95": 12.9994,
+        "maximum": 12.9994
+      },
+      "helperReady": {
+        "n": 8,
+        "median": 162.97424999999998,
+        "p95": 290.4353,
+        "maximum": 290.4353
+      },
+      "worstBeat": {
+        "n": 8,
+        "median": 20.73245,
+        "p95": 24.7947,
+        "maximum": 24.7947
+      },
+      "hostCpu": {
+        "n": 8,
+        "median": 46.875,
+        "p95": 62.5,
+        "maximum": 62.5
+      },
+      "helperCpu": {
+        "n": 8,
+        "median": 23.4375,
+        "p95": 62.5,
+        "maximum": 62.5
+      },
+      "locateCalls": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "locateMax": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "locateTotal": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "boundsCalls": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "boundsMax": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "boundsTotal": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "ownerCalls": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "ownerMax": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "ownerTotal": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "geometryCalls": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "geometryMax": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "geometryTotal": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "deiconifyCalls": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "deiconifyMax": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "deiconifyTotal": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "positionCalls": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "positionMax": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "positionTotal": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "probeCalls": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "probeMax": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "probeTotal": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "allCalls": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "allMax": {
+        "n": 8,
+        "median": 0.0012499999999999998,
+        "p95": 0.0023,
+        "maximum": 0.0023
+      },
+      "allTotal": {
+        "n": 8,
+        "median": 0.0012499999999999998,
+        "p95": 0.0023,
+        "maximum": 0.0023
+      },
+      "remap": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      }
+    },
+    "locate": {
+      "create": {
+        "n": 8,
+        "median": 2.6029999999999998,
+        "p95": 21.2496,
+        "maximum": 21.2496
+      },
+      "fill": {
+        "n": 8,
+        "median": 82.98095,
+        "p95": 142.0524,
+        "maximum": 142.0524
+      },
+      "present": {
+        "n": 8,
+        "median": 55.96335,
+        "p95": 76.6358,
+        "maximum": 76.6358
+      },
+      "paint": {
+        "n": 8,
+        "median": 3.3973500000000003,
+        "p95": 8.3301,
+        "maximum": 8.3301
+      },
+      "show": {
+        "n": 8,
+        "median": 60.0081,
+        "p95": 84.9659,
+        "maximum": 84.9659
+      },
+      "expand": {
+        "n": 8,
+        "median": 20.92275,
+        "p95": 29.7612,
+        "maximum": 29.7612
+      },
+      "select": {
+        "n": 8,
+        "median": 0.671,
+        "p95": 0.961,
+        "maximum": 0.961
+      },
+      "confirm": {
+        "n": 8,
+        "median": 0.0006,
+        "p95": 0.0017,
+        "maximum": 0.0017
+      },
+      "beforeUse": {
+        "n": 8,
+        "median": 150.4776,
+        "p95": 207.3311,
+        "maximum": 207.3311
+      },
+      "afterUse": {
+        "n": 8,
+        "median": 21.69295,
+        "p95": 30.5464,
+        "maximum": 30.5464
+      },
+      "choice": {
+        "n": 8,
+        "median": 178.2786,
+        "p95": 224.1464,
+        "maximum": 224.1464
+      },
+      "ready": {
+        "n": 8,
+        "median": 178.27949999999998,
+        "p95": 224.1469,
+        "maximum": 224.1469
+      },
+      "cleanup": {
+        "n": 8,
+        "median": 83.90725,
+        "p95": 124.4024,
+        "maximum": 124.4024
+      },
+      "total": {
+        "n": 8,
+        "median": 285.48935,
+        "p95": 372.0084,
+        "maximum": 372.0084
+      },
+      "setupCycles": {
+        "n": 8,
+        "median": 161212916.0,
+        "p95": 235646142,
+        "maximum": 235646142
+      },
+      "cycles": {
+        "n": 8,
+        "median": 331211832.0,
+        "p95": 412845352,
+        "maximum": 412845352
+      },
+      "private": {
+        "n": 8,
+        "median": 3876864.0,
+        "p95": 3956736,
+        "maximum": 3956736
+      },
+      "peak": {
+        "n": 8,
+        "median": 12210176.0,
+        "p95": 12238848,
+        "maximum": 12238848
+      },
+      "handles": {
+        "n": 8,
+        "median": 109.0,
+        "p95": 109,
+        "maximum": 109
+      },
+      "gdi": {
+        "n": 8,
+        "median": 8.0,
+        "p95": 8,
+        "maximum": 8
+      },
+      "user": {
+        "n": 8,
+        "median": 4.0,
+        "p95": 4,
+        "maximum": 4
+      },
+      "batch": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "startBatch": {
+        "n": 8,
+        "median": 64.0,
+        "p95": 64,
+        "maximum": 64
+      },
+      "command": {
+        "n": 8,
+        "median": 180.06400000000002,
+        "p95": 226.4783,
+        "maximum": 226.4783
+      },
+      "lag": {
+        "n": 8,
+        "median": 8.170399999999999,
+        "p95": 13.1625,
+        "maximum": 13.1625
+      },
+      "helperReady": {
+        "n": 8,
+        "median": 187.1944,
+        "p95": 239.9177,
+        "maximum": 239.9177
+      },
+      "worstBeat": {
+        "n": 8,
+        "median": 17.433950000000003,
+        "p95": 23.7388,
+        "maximum": 23.7388
+      },
+      "hostCpu": {
+        "n": 8,
+        "median": 39.0625,
+        "p95": 93.75,
+        "maximum": 93.75
+      },
+      "helperCpu": {
+        "n": 8,
+        "median": 39.0625,
+        "p95": 62.5,
+        "maximum": 62.5
+      },
+      "locateCalls": {
+        "n": 8,
+        "median": 2.0,
+        "p95": 2,
+        "maximum": 2
+      },
+      "locateMax": {
+        "n": 8,
+        "median": 0.4954,
+        "p95": 1.662,
+        "maximum": 1.662
+      },
+      "locateTotal": {
+        "n": 8,
+        "median": 0.7399,
+        "p95": 1.8988999999999998,
+        "maximum": 1.8988999999999998
+      },
+      "boundsCalls": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "boundsMax": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "boundsTotal": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "ownerCalls": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "ownerMax": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "ownerTotal": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "geometryCalls": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "geometryMax": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "geometryTotal": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "deiconifyCalls": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "deiconifyMax": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "deiconifyTotal": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "positionCalls": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "positionMax": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "positionTotal": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "probeCalls": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "probeMax": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "probeTotal": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "allCalls": {
+        "n": 8,
+        "median": 2.0,
+        "p95": 2,
+        "maximum": 2
+      },
+      "allMax": {
+        "n": 8,
+        "median": 0.546,
+        "p95": 1.6819,
+        "maximum": 1.6819
+      },
+      "allTotal": {
+        "n": 8,
+        "median": 0.80865,
+        "p95": 1.9361,
+        "maximum": 1.9361
+      },
+      "remap": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      }
+    },
+    "show": {
+      "create": {
+        "n": 8,
+        "median": 2.9702,
+        "p95": 25.9235,
+        "maximum": 25.9235
+      },
+      "fill": {
+        "n": 8,
+        "median": 106.37305,
+        "p95": 150.9345,
+        "maximum": 150.9345
+      },
+      "present": {
+        "n": 8,
+        "median": 56.269999999999996,
+        "p95": 83.7222,
+        "maximum": 83.7222
+      },
+      "paint": {
+        "n": 8,
+        "median": 2.8866,
+        "p95": 8.9572,
+        "maximum": 8.9572
+      },
+      "show": {
+        "n": 8,
+        "median": 59.0011,
+        "p95": 92.6794,
+        "maximum": 92.6794
+      },
+      "expand": {
+        "n": 8,
+        "median": 19.04005,
+        "p95": 37.2639,
+        "maximum": 37.2639
+      },
+      "select": {
+        "n": 8,
+        "median": 0.79335,
+        "p95": 1.1991,
+        "maximum": 1.1991
+      },
+      "confirm": {
+        "n": 8,
+        "median": 0.00065,
+        "p95": 0.001,
+        "maximum": 0.001
+      },
+      "beforeUse": {
+        "n": 8,
+        "median": 172.79410000000001,
+        "p95": 237.8726,
+        "maximum": 237.8726
+      },
+      "afterUse": {
+        "n": 8,
+        "median": 19.9202,
+        "p95": 38.3307,
+        "maximum": 38.3307
+      },
+      "choice": {
+        "n": 8,
+        "median": 189.98925,
+        "p95": 268.98,
+        "maximum": 268.98
+      },
+      "ready": {
+        "n": 8,
+        "median": 189.9899,
+        "p95": 268.9806,
+        "maximum": 268.9806
+      },
+      "cleanup": {
+        "n": 8,
+        "median": 85.0426,
+        "p95": 160.9255,
+        "maximum": 160.9255
+      },
+      "total": {
+        "n": 8,
+        "median": 302.8088,
+        "p95": 452.8968,
+        "maximum": 452.8968
+      },
+      "setupCycles": {
+        "n": 8,
+        "median": 198624279.0,
+        "p95": 244672690,
+        "maximum": 244672690
+      },
+      "cycles": {
+        "n": 8,
+        "median": 365940982.0,
+        "p95": 448319484,
+        "maximum": 448319484
+      },
+      "private": {
+        "n": 8,
+        "median": 3874816.0,
+        "p95": 3883008,
+        "maximum": 3883008
+      },
+      "peak": {
+        "n": 8,
+        "median": 12216320.0,
+        "p95": 12226560,
+        "maximum": 12226560
+      },
+      "handles": {
+        "n": 8,
+        "median": 109.0,
+        "p95": 109,
+        "maximum": 109
+      },
+      "gdi": {
+        "n": 8,
+        "median": 8.0,
+        "p95": 8,
+        "maximum": 8
+      },
+      "user": {
+        "n": 8,
+        "median": 4.0,
+        "p95": 4,
+        "maximum": 4
+      },
+      "batch": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "startBatch": {
+        "n": 8,
+        "median": 64.0,
+        "p95": 64,
+        "maximum": 64
+      },
+      "command": {
+        "n": 8,
+        "median": 192.14145,
+        "p95": 274.7637,
+        "maximum": 274.7637
+      },
+      "lag": {
+        "n": 8,
+        "median": 10.716149999999999,
+        "p95": 24.7414,
+        "maximum": 24.7414
+      },
+      "helperReady": {
+        "n": 8,
+        "median": 210.6855,
+        "p95": 286.8965,
+        "maximum": 286.8965
+      },
+      "worstBeat": {
+        "n": 8,
+        "median": 203.64679999999998,
+        "p95": 282.9127,
+        "maximum": 282.9127
+      },
+      "shown": {
+        "n": 8,
+        "median": 202.88565,
+        "p95": 281.458,
+        "maximum": 281.458
+      },
+      "after": {
+        "n": 8,
+        "median": 1.5285000000000002,
+        "p95": 20.4049,
+        "maximum": 20.4049
+      },
+      "hostCpu": {
+        "n": 8,
+        "median": 46.875,
+        "p95": 62.5,
+        "maximum": 62.5
+      },
+      "helperCpu": {
+        "n": 8,
+        "median": 39.0625,
+        "p95": 93.75,
+        "maximum": 93.75
+      },
+      "locateCalls": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "locateMax": {
+        "n": 8,
+        "median": 0.23795,
+        "p95": 1.283,
+        "maximum": 1.283
+      },
+      "locateTotal": {
+        "n": 8,
+        "median": 0.23795,
+        "p95": 1.283,
+        "maximum": 1.283
+      },
+      "boundsCalls": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "boundsMax": {
+        "n": 8,
+        "median": 0.00665,
+        "p95": 0.0459,
+        "maximum": 0.0459
+      },
+      "boundsTotal": {
+        "n": 8,
+        "median": 0.00665,
+        "p95": 0.0459,
+        "maximum": 0.0459
+      },
+      "ownerCalls": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "ownerMax": {
+        "n": 8,
+        "median": 0.02775,
+        "p95": 0.7965,
+        "maximum": 0.7965
+      },
+      "ownerTotal": {
+        "n": 8,
+        "median": 0.02775,
+        "p95": 0.7965,
+        "maximum": 0.7965
+      },
+      "geometryCalls": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "geometryMax": {
+        "n": 8,
+        "median": 0.0091,
+        "p95": 0.0903,
+        "maximum": 0.0903
+      },
+      "geometryTotal": {
+        "n": 8,
+        "median": 0.0091,
+        "p95": 0.0903,
+        "maximum": 0.0903
+      },
+      "deiconifyCalls": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "deiconifyMax": {
+        "n": 8,
+        "median": 192.98905,
+        "p95": 278.3512,
+        "maximum": 278.3512
+      },
+      "deiconifyTotal": {
+        "n": 8,
+        "median": 192.98905,
+        "p95": 278.3512,
+        "maximum": 278.3512
+      },
+      "positionCalls": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "positionMax": {
+        "n": 8,
+        "median": 0.42565000000000003,
+        "p95": 18.6439,
+        "maximum": 18.6439
+      },
+      "positionTotal": {
+        "n": 8,
+        "median": 0.42565000000000003,
+        "p95": 18.6439,
+        "maximum": 18.6439
+      },
+      "probeCalls": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "probeMax": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "probeTotal": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "allCalls": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "allMax": {
+        "n": 8,
+        "median": 202.96075000000002,
+        "p95": 281.5099,
+        "maximum": 281.5099
+      },
+      "allTotal": {
+        "n": 8,
+        "median": 202.96075000000002,
+        "p95": 281.5099,
+        "maximum": 281.5099
+      },
+      "remap": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      }
+    },
+    "live": {
+      "create": {
+        "n": 8,
+        "median": 3.21725,
+        "p95": 9.7899,
+        "maximum": 9.7899
+      },
+      "fill": {
+        "n": 8,
+        "median": 81.59979999999999,
+        "p95": 181.3346,
+        "maximum": 181.3346
+      },
+      "present": {
+        "n": 8,
+        "median": 54.20405,
+        "p95": 83.1532,
+        "maximum": 83.1532
+      },
+      "paint": {
+        "n": 8,
+        "median": 2.9886,
+        "p95": 18.2335,
+        "maximum": 18.2335
+      },
+      "show": {
+        "n": 8,
+        "median": 57.07,
+        "p95": 100.7754,
+        "maximum": 100.7754
+      },
+      "expand": {
+        "n": 8,
+        "median": 21.4401,
+        "p95": 82.6452,
+        "maximum": 82.6452
+      },
+      "select": {
+        "n": 8,
+        "median": 0.63065,
+        "p95": 2.8442,
+        "maximum": 2.8442
+      },
+      "confirm": {
+        "n": 8,
+        "median": 0.0005,
+        "p95": 0.0014,
+        "maximum": 0.0014
+      },
+      "beforeUse": {
+        "n": 8,
+        "median": 143.45255,
+        "p95": 291.8999,
+        "maximum": 291.8999
+      },
+      "afterUse": {
+        "n": 8,
+        "median": 22.07035,
+        "p95": 85.4908,
+        "maximum": 85.4908
+      },
+      "choice": {
+        "n": 8,
+        "median": 171.73615,
+        "p95": 377.3893,
+        "maximum": 377.3893
+      },
+      "ready": {
+        "n": 8,
+        "median": 171.73680000000002,
+        "p95": 377.3907,
+        "maximum": 377.3907
+      },
+      "cleanup": {
+        "n": 8,
+        "median": 84.34895,
+        "p95": 217.1736,
+        "maximum": 217.1736
+      },
+      "total": {
+        "n": 8,
+        "median": 271.97555,
+        "p95": 650.1396,
+        "maximum": 650.1396
+      },
+      "setupCycles": {
+        "n": 8,
+        "median": 166437751.0,
+        "p95": 292316584,
+        "maximum": 292316584
+      },
+      "cycles": {
+        "n": 8,
+        "median": 333387942.0,
+        "p95": 571669264,
+        "maximum": 571669264
+      },
+      "private": {
+        "n": 8,
+        "median": 3874816.0,
+        "p95": 3878912,
+        "maximum": 3878912
+      },
+      "peak": {
+        "n": 8,
+        "median": 12220416.0,
+        "p95": 12226560,
+        "maximum": 12226560
+      },
+      "handles": {
+        "n": 8,
+        "median": 109.0,
+        "p95": 109,
+        "maximum": 109
+      },
+      "gdi": {
+        "n": 8,
+        "median": 8.0,
+        "p95": 8,
+        "maximum": 8
+      },
+      "user": {
+        "n": 8,
+        "median": 4.0,
+        "p95": 4,
+        "maximum": 4
+      },
+      "batch": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "startBatch": {
+        "n": 8,
+        "median": 64.0,
+        "p95": 64,
+        "maximum": 64
+      },
+      "command": {
+        "n": 8,
+        "median": 173.5971,
+        "p95": 381.8784,
+        "maximum": 381.8784
+      },
+      "lag": {
+        "n": 8,
+        "median": 2.76595,
+        "p95": 11.4471,
+        "maximum": 11.4471
+      },
+      "helperReady": {
+        "n": 8,
+        "median": 175.96715,
+        "p95": 386.2621,
+        "maximum": 386.2621
+      },
+      "worstBeat": {
+        "n": 8,
+        "median": 23.151899999999998,
+        "p95": 80.2036,
+        "maximum": 80.2036
+      },
+      "shown": {
+        "n": 8,
+        "median": 0.14679999999999999,
+        "p95": 0.3107,
+        "maximum": 0.3107
+      },
+      "after": {
+        "n": 8,
+        "median": -173.45030000000003,
+        "p95": -148.1507,
+        "maximum": -148.1507
+      },
+      "hostCpu": {
+        "n": 8,
+        "median": 46.875,
+        "p95": 93.75,
+        "maximum": 93.75
+      },
+      "helperCpu": {
+        "n": 8,
+        "median": 46.875,
+        "p95": 93.75,
+        "maximum": 93.75
+      },
+      "locateCalls": {
+        "n": 8,
+        "median": 2.0,
+        "p95": 3,
+        "maximum": 3
+      },
+      "locateMax": {
+        "n": 8,
+        "median": 0.42535,
+        "p95": 2.4819,
+        "maximum": 2.4819
+      },
+      "locateTotal": {
+        "n": 8,
+        "median": 0.541,
+        "p95": 3.2257,
+        "maximum": 3.2257
+      },
+      "boundsCalls": {
+        "n": 8,
+        "median": 2.0,
+        "p95": 3,
+        "maximum": 3
+      },
+      "boundsMax": {
+        "n": 8,
+        "median": 0.00895,
+        "p95": 0.0223,
+        "maximum": 0.0223
+      },
+      "boundsTotal": {
+        "n": 8,
+        "median": 0.0154,
+        "p95": 0.036000000000000004,
+        "maximum": 0.036000000000000004
+      },
+      "ownerCalls": {
+        "n": 8,
+        "median": 0.5,
+        "p95": 1,
+        "maximum": 1
+      },
+      "ownerMax": {
+        "n": 8,
+        "median": 0.0187,
+        "p95": 0.2746,
+        "maximum": 0.2746
+      },
+      "ownerTotal": {
+        "n": 8,
+        "median": 0.0187,
+        "p95": 0.2746,
+        "maximum": 0.2746
+      },
+      "geometryCalls": {
+        "n": 8,
+        "median": 0.5,
+        "p95": 1,
+        "maximum": 1
+      },
+      "geometryMax": {
+        "n": 8,
+        "median": 0.0061,
+        "p95": 0.0736,
+        "maximum": 0.0736
+      },
+      "geometryTotal": {
+        "n": 8,
+        "median": 0.0061,
+        "p95": 0.0736,
+        "maximum": 0.0736
+      },
+      "deiconifyCalls": {
+        "n": 8,
+        "median": 0.5,
+        "p95": 1,
+        "maximum": 1
+      },
+      "deiconifyMax": {
+        "n": 8,
+        "median": 0.42185,
+        "p95": 74.9571,
+        "maximum": 74.9571
+      },
+      "deiconifyTotal": {
+        "n": 8,
+        "median": 0.42185,
+        "p95": 74.9571,
+        "maximum": 74.9571
+      },
+      "positionCalls": {
+        "n": 8,
+        "median": 0.5,
+        "p95": 1,
+        "maximum": 1
+      },
+      "positionMax": {
+        "n": 8,
+        "median": 0.04175,
+        "p95": 1.2011,
+        "maximum": 1.2011
+      },
+      "positionTotal": {
+        "n": 8,
+        "median": 0.04175,
+        "p95": 1.2011,
+        "maximum": 1.2011
+      },
+      "probeCalls": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "probeMax": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "probeTotal": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "allCalls": {
+        "n": 8,
+        "median": 2.0,
+        "p95": 3,
+        "maximum": 3
+      },
+      "allMax": {
+        "n": 8,
+        "median": 1.06345,
+        "p95": 79.2304,
+        "maximum": 79.2304
+      },
+      "allTotal": {
+        "n": 8,
+        "median": 1.2107,
+        "p95": 80.1452,
+        "maximum": 80.1452
+      },
+      "remap": {
+        "n": 8,
+        "median": 0.5,
+        "p95": 1,
+        "maximum": 1
+      }
+    },
+    "check2": {
+      "create": {
+        "n": 8,
+        "median": 3.0519499999999997,
+        "p95": 8.8937,
+        "maximum": 8.8937
+      },
+      "fill": {
+        "n": 8,
+        "median": 82.7483,
+        "p95": 117.6915,
+        "maximum": 117.6915
+      },
+      "present": {
+        "n": 8,
+        "median": 54.40625,
+        "p95": 72.8948,
+        "maximum": 72.8948
+      },
+      "paint": {
+        "n": 8,
+        "median": 2.6327999999999996,
+        "p95": 7.2553,
+        "maximum": 7.2553
+      },
+      "show": {
+        "n": 8,
+        "median": 57.638949999999994,
+        "p95": 80.1501,
+        "maximum": 80.1501
+      },
+      "expand": {
+        "n": 8,
+        "median": 23.027250000000002,
+        "p95": 33.6162,
+        "maximum": 33.6162
+      },
+      "select": {
+        "n": 8,
+        "median": 0.6968000000000001,
+        "p95": 1.2622,
+        "maximum": 1.2622
+      },
+      "confirm": {
+        "n": 8,
+        "median": 0.00075,
+        "p95": 0.0021,
+        "maximum": 0.0021
+      },
+      "beforeUse": {
+        "n": 8,
+        "median": 143.3779,
+        "p95": 194.8029,
+        "maximum": 194.8029
+      },
+      "afterUse": {
+        "n": 8,
+        "median": 23.68905,
+        "p95": 34.8805,
+        "maximum": 34.8805
+      },
+      "choice": {
+        "n": 8,
+        "median": 176.0534,
+        "p95": 209.4546,
+        "maximum": 209.4546
+      },
+      "ready": {
+        "n": 8,
+        "median": 176.0554,
+        "p95": 209.4551,
+        "maximum": 209.4551
+      },
+      "cleanup": {
+        "n": 8,
+        "median": 81.09665,
+        "p95": 100.5397,
+        "maximum": 100.5397
+      },
+      "total": {
+        "n": 8,
+        "median": 283.5221,
+        "p95": 449.5051,
+        "maximum": 449.5051
+      },
+      "setupCycles": {
+        "n": 8,
+        "median": 164025321.0,
+        "p95": 225779328,
+        "maximum": 225779328
+      },
+      "cycles": {
+        "n": 8,
+        "median": 328825050.0,
+        "p95": 413419678,
+        "maximum": 413419678
+      },
+      "private": {
+        "n": 8,
+        "median": 3874816.0,
+        "p95": 3891200,
+        "maximum": 3891200
+      },
+      "peak": {
+        "n": 8,
+        "median": 12212224.0,
+        "p95": 12218368,
+        "maximum": 12218368
+      },
+      "handles": {
+        "n": 8,
+        "median": 109.0,
+        "p95": 109,
+        "maximum": 109
+      },
+      "gdi": {
+        "n": 8,
+        "median": 8.0,
+        "p95": 8,
+        "maximum": 8
+      },
+      "user": {
+        "n": 8,
+        "median": 4.0,
+        "p95": 4,
+        "maximum": 4
+      },
+      "batch": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "startBatch": {
+        "n": 8,
+        "median": 64.0,
+        "p95": 64,
+        "maximum": 64
+      },
+      "command": {
+        "n": 8,
+        "median": 177.92579999999998,
+        "p95": 214.0267,
+        "maximum": 214.0267
+      },
+      "lag": {
+        "n": 8,
+        "median": 5.396050000000001,
+        "p95": 11.9668,
+        "maximum": 11.9668
+      },
+      "helperReady": {
+        "n": 8,
+        "median": 183.93529999999998,
+        "p95": 352.3895,
+        "maximum": 352.3895
+      },
+      "worstBeat": {
+        "n": 8,
+        "median": 26.0494,
+        "p95": 32.3936,
+        "maximum": 32.3936
+      },
+      "shown": {
+        "n": 8,
+        "median": 183.28655,
+        "p95": 351.834,
+        "maximum": 351.834
+      },
+      "after": {
+        "n": 8,
+        "median": 24.752850000000002,
+        "p95": 137.8073,
+        "maximum": 137.8073
+      },
+      "hostCpu": {
+        "n": 8,
+        "median": 46.875,
+        "p95": 62.5,
+        "maximum": 62.5
+      },
+      "helperCpu": {
+        "n": 8,
+        "median": 31.25,
+        "p95": 46.875,
+        "maximum": 46.875
+      },
+      "locateCalls": {
+        "n": 8,
+        "median": 2.0,
+        "p95": 3,
+        "maximum": 3
+      },
+      "locateMax": {
+        "n": 8,
+        "median": 0.7045,
+        "p95": 1.5529,
+        "maximum": 1.5529
+      },
+      "locateTotal": {
+        "n": 8,
+        "median": 1.1237,
+        "p95": 2.4339,
+        "maximum": 2.4339
+      },
+      "boundsCalls": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "boundsMax": {
+        "n": 8,
+        "median": 0.01025,
+        "p95": 0.1363,
+        "maximum": 0.1363
+      },
+      "boundsTotal": {
+        "n": 8,
+        "median": 0.01025,
+        "p95": 0.1363,
+        "maximum": 0.1363
+      },
+      "ownerCalls": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "ownerMax": {
+        "n": 8,
+        "median": 0.035699999999999996,
+        "p95": 0.1706,
+        "maximum": 0.1706
+      },
+      "ownerTotal": {
+        "n": 8,
+        "median": 0.035699999999999996,
+        "p95": 0.1706,
+        "maximum": 0.1706
+      },
+      "geometryCalls": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "geometryMax": {
+        "n": 8,
+        "median": 0.012549999999999999,
+        "p95": 0.0776,
+        "maximum": 0.0776
+      },
+      "geometryTotal": {
+        "n": 8,
+        "median": 0.012549999999999999,
+        "p95": 0.0776,
+        "maximum": 0.0776
+      },
+      "deiconifyCalls": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "deiconifyMax": {
+        "n": 8,
+        "median": 2.2586500000000003,
+        "p95": 4.9144,
+        "maximum": 4.9144
+      },
+      "deiconifyTotal": {
+        "n": 8,
+        "median": 2.2586500000000003,
+        "p95": 4.9144,
+        "maximum": 4.9144
+      },
+      "positionCalls": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "positionMax": {
+        "n": 8,
+        "median": 0.1553,
+        "p95": 0.5942,
+        "maximum": 0.5942
+      },
+      "positionTotal": {
+        "n": 8,
+        "median": 0.1553,
+        "p95": 0.5942,
+        "maximum": 0.5942
+      },
+      "probeCalls": {
+        "n": 8,
+        "median": 2.0,
+        "p95": 3,
+        "maximum": 3
+      },
+      "probeMax": {
+        "n": 8,
+        "median": 14.745650000000001,
+        "p95": 15.8081,
+        "maximum": 15.8081
+      },
+      "probeTotal": {
+        "n": 8,
+        "median": 18.32965,
+        "p95": 26.4985,
+        "maximum": 26.4985
+      },
+      "allCalls": {
+        "n": 8,
+        "median": 2.0,
+        "p95": 3,
+        "maximum": 3
+      },
+      "allMax": {
+        "n": 8,
+        "median": 15.148700000000002,
+        "p95": 16.5158,
+        "maximum": 16.5158
+      },
+      "allTotal": {
+        "n": 8,
+        "median": 22.6402,
+        "p95": 31.769000000000002,
+        "maximum": 31.769000000000002
+      },
+      "remap": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      }
+    },
+    "check10": {
+      "create": {
+        "n": 8,
+        "median": 2.8065499999999997,
+        "p95": 12.2838,
+        "maximum": 12.2838
+      },
+      "fill": {
+        "n": 8,
+        "median": 84.553,
+        "p95": 129.4819,
+        "maximum": 129.4819
+      },
+      "present": {
+        "n": 8,
+        "median": 54.083349999999996,
+        "p95": 94.782,
+        "maximum": 94.782
+      },
+      "paint": {
+        "n": 8,
+        "median": 3.2113500000000004,
+        "p95": 8.5992,
+        "maximum": 8.5992
+      },
+      "show": {
+        "n": 8,
+        "median": 57.23175,
+        "p95": 103.3812,
+        "maximum": 103.3812
+      },
+      "expand": {
+        "n": 8,
+        "median": 21.1166,
+        "p95": 34.3147,
+        "maximum": 34.3147
+      },
+      "select": {
+        "n": 8,
+        "median": 0.5472,
+        "p95": 1.0154,
+        "maximum": 1.0154
+      },
+      "confirm": {
+        "n": 8,
+        "median": 0.0005,
+        "p95": 0.0023,
+        "maximum": 0.0023
+      },
+      "beforeUse": {
+        "n": 8,
+        "median": 148.8259,
+        "p95": 235.8083,
+        "maximum": 235.8083
+      },
+      "afterUse": {
+        "n": 8,
+        "median": 21.8546,
+        "p95": 34.8542,
+        "maximum": 34.8542
+      },
+      "choice": {
+        "n": 8,
+        "median": 173.94905,
+        "p95": 259.0493,
+        "maximum": 259.0493
+      },
+      "ready": {
+        "n": 8,
+        "median": 173.94955,
+        "p95": 259.0516,
+        "maximum": 259.0516
+      },
+      "cleanup": {
+        "n": 8,
+        "median": 79.07220000000001,
+        "p95": 130.2928,
+        "maximum": 130.2928
+      },
+      "total": {
+        "n": 8,
+        "median": 278.08945,
+        "p95": 530.7215,
+        "maximum": 530.7215
+      },
+      "setupCycles": {
+        "n": 8,
+        "median": 162127996.0,
+        "p95": 216458218,
+        "maximum": 216458218
+      },
+      "cycles": {
+        "n": 8,
+        "median": 326842313.0,
+        "p95": 477287058,
+        "maximum": 477287058
+      },
+      "private": {
+        "n": 8,
+        "median": 3874816.0,
+        "p95": 3883008,
+        "maximum": 3883008
+      },
+      "peak": {
+        "n": 8,
+        "median": 12206080.0,
+        "p95": 12226560,
+        "maximum": 12226560
+      },
+      "handles": {
+        "n": 8,
+        "median": 109.0,
+        "p95": 109,
+        "maximum": 109
+      },
+      "gdi": {
+        "n": 8,
+        "median": 8.0,
+        "p95": 8,
+        "maximum": 8
+      },
+      "user": {
+        "n": 8,
+        "median": 4.0,
+        "p95": 4,
+        "maximum": 4
+      },
+      "batch": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "startBatch": {
+        "n": 8,
+        "median": 64.0,
+        "p95": 64,
+        "maximum": 64
+      },
+      "command": {
+        "n": 8,
+        "median": 175.75990000000002,
+        "p95": 261.0561,
+        "maximum": 261.0561
+      },
+      "lag": {
+        "n": 8,
+        "median": 6.308450000000001,
+        "p95": 13.7217,
+        "maximum": 13.7217
+      },
+      "helperReady": {
+        "n": 8,
+        "median": 192.9604,
+        "p95": 378.3894,
+        "maximum": 378.3894
+      },
+      "worstBeat": {
+        "n": 8,
+        "median": 29.19865,
+        "p95": 32.4069,
+        "maximum": 32.4069
+      },
+      "shown": {
+        "n": 8,
+        "median": 192.73905000000002,
+        "p95": 375.8948,
+        "maximum": 375.8948
+      },
+      "after": {
+        "n": 8,
+        "median": 32.534850000000006,
+        "p95": 131.0345,
+        "maximum": 131.0345
+      },
+      "hostCpu": {
+        "n": 8,
+        "median": 31.25,
+        "p95": 93.75,
+        "maximum": 93.75
+      },
+      "helperCpu": {
+        "n": 8,
+        "median": 31.25,
+        "p95": 46.875,
+        "maximum": 46.875
+      },
+      "locateCalls": {
+        "n": 8,
+        "median": 2.0,
+        "p95": 3,
+        "maximum": 3
+      },
+      "locateMax": {
+        "n": 8,
+        "median": 1.1801,
+        "p95": 2.5528,
+        "maximum": 2.5528
+      },
+      "locateTotal": {
+        "n": 8,
+        "median": 1.40865,
+        "p95": 4.6279,
+        "maximum": 4.6279
+      },
+      "boundsCalls": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "boundsMax": {
+        "n": 8,
+        "median": 0.00995,
+        "p95": 0.0415,
+        "maximum": 0.0415
+      },
+      "boundsTotal": {
+        "n": 8,
+        "median": 0.00995,
+        "p95": 0.0415,
+        "maximum": 0.0415
+      },
+      "ownerCalls": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "ownerMax": {
+        "n": 8,
+        "median": 0.0334,
+        "p95": 0.1844,
+        "maximum": 0.1844
+      },
+      "ownerTotal": {
+        "n": 8,
+        "median": 0.0334,
+        "p95": 0.1844,
+        "maximum": 0.1844
+      },
+      "geometryCalls": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "geometryMax": {
+        "n": 8,
+        "median": 0.011699999999999999,
+        "p95": 0.0932,
+        "maximum": 0.0932
+      },
+      "geometryTotal": {
+        "n": 8,
+        "median": 0.011699999999999999,
+        "p95": 0.0932,
+        "maximum": 0.0932
+      },
+      "deiconifyCalls": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "deiconifyMax": {
+        "n": 8,
+        "median": 2.5859,
+        "p95": 6.9251,
+        "maximum": 6.9251
+      },
+      "deiconifyTotal": {
+        "n": 8,
+        "median": 2.5859,
+        "p95": 6.9251,
+        "maximum": 6.9251
+      },
+      "positionCalls": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "positionMax": {
+        "n": 8,
+        "median": 0.1506,
+        "p95": 1.3058,
+        "maximum": 1.3058
+      },
+      "positionTotal": {
+        "n": 8,
+        "median": 0.1506,
+        "p95": 1.3058,
+        "maximum": 1.3058
+      },
+      "probeCalls": {
+        "n": 8,
+        "median": 2.0,
+        "p95": 3,
+        "maximum": 3
+      },
+      "probeMax": {
+        "n": 8,
+        "median": 26.69265,
+        "p95": 30.2819,
+        "maximum": 30.2819
+      },
+      "probeTotal": {
+        "n": 8,
+        "median": 28.3336,
+        "p95": 44.2815,
+        "maximum": 44.2815
+      },
+      "allCalls": {
+        "n": 8,
+        "median": 2.0,
+        "p95": 3,
+        "maximum": 3
+      },
+      "allMax": {
+        "n": 8,
+        "median": 27.06005,
+        "p95": 30.6326,
+        "maximum": 30.6326
+      },
+      "allTotal": {
+        "n": 8,
+        "median": 33.65835,
+        "p95": 56.9683,
+        "maximum": 56.9683
+      },
+      "remap": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      }
+    },
+    "check50": {
+      "create": {
+        "n": 8,
+        "median": 2.8964499999999997,
+        "p95": 10.3876,
+        "maximum": 10.3876
+      },
+      "fill": {
+        "n": 8,
+        "median": 81.2534,
+        "p95": 148.645,
+        "maximum": 148.645
+      },
+      "present": {
+        "n": 8,
+        "median": 55.9247,
+        "p95": 62.4411,
+        "maximum": 62.4411
+      },
+      "paint": {
+        "n": 8,
+        "median": 3.182,
+        "p95": 5.5982,
+        "maximum": 5.5982
+      },
+      "show": {
+        "n": 8,
+        "median": 58.92165,
+        "p95": 68.0393,
+        "maximum": 68.0393
+      },
+      "expand": {
+        "n": 8,
+        "median": 24.0026,
+        "p95": 36.0202,
+        "maximum": 36.0202
+      },
+      "select": {
+        "n": 8,
+        "median": 0.66925,
+        "p95": 1.2748,
+        "maximum": 1.2748
+      },
+      "confirm": {
+        "n": 8,
+        "median": 0.0006,
+        "p95": 0.0034,
+        "maximum": 0.0034
+      },
+      "beforeUse": {
+        "n": 8,
+        "median": 143.2902,
+        "p95": 214.8858,
+        "maximum": 214.8858
+      },
+      "afterUse": {
+        "n": 8,
+        "median": 24.921599999999998,
+        "p95": 36.5819,
+        "maximum": 36.5819
+      },
+      "choice": {
+        "n": 8,
+        "median": 179.6205,
+        "p95": 229.9894,
+        "maximum": 229.9894
+      },
+      "ready": {
+        "n": 8,
+        "median": 179.62130000000002,
+        "p95": 229.9898,
+        "maximum": 229.9898
+      },
+      "cleanup": {
+        "n": 8,
+        "median": 89.57165,
+        "p95": 109.1736,
+        "maximum": 109.1736
+      },
+      "total": {
+        "n": 8,
+        "median": 334.3496,
+        "p95": 342.1121,
+        "maximum": 342.1121
+      },
+      "setupCycles": {
+        "n": 8,
+        "median": 160141687.0,
+        "p95": 245437046,
+        "maximum": 245437046
+      },
+      "cycles": {
+        "n": 8,
+        "median": 333258679.0,
+        "p95": 400926376,
+        "maximum": 400926376
+      },
+      "private": {
+        "n": 8,
+        "median": 3878912.0,
+        "p95": 3878912,
+        "maximum": 3878912
+      },
+      "peak": {
+        "n": 8,
+        "median": 12210176.0,
+        "p95": 12230656,
+        "maximum": 12230656
+      },
+      "handles": {
+        "n": 8,
+        "median": 109.0,
+        "p95": 109,
+        "maximum": 109
+      },
+      "gdi": {
+        "n": 8,
+        "median": 8.0,
+        "p95": 8,
+        "maximum": 8
+      },
+      "user": {
+        "n": 8,
+        "median": 4.0,
+        "p95": 4,
+        "maximum": 4
+      },
+      "batch": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "startBatch": {
+        "n": 8,
+        "median": 64.0,
+        "p95": 64,
+        "maximum": 64
+      },
+      "command": {
+        "n": 8,
+        "median": 181.31234999999998,
+        "p95": 233.6251,
+        "maximum": 233.6251
+      },
+      "lag": {
+        "n": 8,
+        "median": 8.23675,
+        "p95": 18.0672,
+        "maximum": 18.0672
+      },
+      "helperReady": {
+        "n": 8,
+        "median": 230.3262,
+        "p95": 252.0354,
+        "maximum": 252.0354
+      },
+      "worstBeat": {
+        "n": 8,
+        "median": 67.42245,
+        "p95": 72.5049,
+        "maximum": 72.5049
+      },
+      "shown": {
+        "n": 8,
+        "median": 228.71460000000002,
+        "p95": 250.6236,
+        "maximum": 250.6236
+      },
+      "after": {
+        "n": 8,
+        "median": 48.861599999999996,
+        "p95": 74.018,
+        "maximum": 74.018
+      },
+      "hostCpu": {
+        "n": 8,
+        "median": 46.875,
+        "p95": 62.5,
+        "maximum": 62.5
+      },
+      "helperCpu": {
+        "n": 8,
+        "median": 31.25,
+        "p95": 46.875,
+        "maximum": 46.875
+      },
+      "locateCalls": {
+        "n": 8,
+        "median": 2.0,
+        "p95": 2,
+        "maximum": 2
+      },
+      "locateMax": {
+        "n": 8,
+        "median": 0.4981,
+        "p95": 1.5255,
+        "maximum": 1.5255
+      },
+      "locateTotal": {
+        "n": 8,
+        "median": 0.71685,
+        "p95": 2.0308,
+        "maximum": 2.0308
+      },
+      "boundsCalls": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "boundsMax": {
+        "n": 8,
+        "median": 0.0091,
+        "p95": 0.071,
+        "maximum": 0.071
+      },
+      "boundsTotal": {
+        "n": 8,
+        "median": 0.0091,
+        "p95": 0.071,
+        "maximum": 0.071
+      },
+      "ownerCalls": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "ownerMax": {
+        "n": 8,
+        "median": 0.03165,
+        "p95": 0.3791,
+        "maximum": 0.3791
+      },
+      "ownerTotal": {
+        "n": 8,
+        "median": 0.03165,
+        "p95": 0.3791,
+        "maximum": 0.3791
+      },
+      "geometryCalls": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "geometryMax": {
+        "n": 8,
+        "median": 0.012199999999999999,
+        "p95": 0.1205,
+        "maximum": 0.1205
+      },
+      "geometryTotal": {
+        "n": 8,
+        "median": 0.012199999999999999,
+        "p95": 0.1205,
+        "maximum": 0.1205
+      },
+      "deiconifyCalls": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "deiconifyMax": {
+        "n": 8,
+        "median": 2.4052,
+        "p95": 16.4647,
+        "maximum": 16.4647
+      },
+      "deiconifyTotal": {
+        "n": 8,
+        "median": 2.4052,
+        "p95": 16.4647,
+        "maximum": 16.4647
+      },
+      "positionCalls": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "positionMax": {
+        "n": 8,
+        "median": 0.22744999999999999,
+        "p95": 0.5586,
+        "maximum": 0.5586
+      },
+      "positionTotal": {
+        "n": 8,
+        "median": 0.22744999999999999,
+        "p95": 0.5586,
+        "maximum": 0.5586
+      },
+      "probeCalls": {
+        "n": 8,
+        "median": 2.0,
+        "p95": 2,
+        "maximum": 2
+      },
+      "probeMax": {
+        "n": 8,
+        "median": 66.2589,
+        "p95": 69.2833,
+        "maximum": 69.2833
+      },
+      "probeTotal": {
+        "n": 8,
+        "median": 66.3287,
+        "p95": 71.8256,
+        "maximum": 71.8256
+      },
+      "allCalls": {
+        "n": 8,
+        "median": 2.0,
+        "p95": 2,
+        "maximum": 2
+      },
+      "allMax": {
+        "n": 8,
+        "median": 66.6125,
+        "p95": 70.074,
+        "maximum": 70.074
+      },
+      "allTotal": {
+        "n": 8,
+        "median": 69.64484999999999,
+        "p95": 91.5351,
+        "maximum": 91.5351
+      },
+      "remap": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      }
+    },
+    "quick": {
+      "create": {
+        "n": 8,
+        "median": 2.6467,
+        "p95": 8.6341,
+        "maximum": 8.6341
+      },
+      "fill": {
+        "n": 8,
+        "median": 102.02355,
+        "p95": 126.6544,
+        "maximum": 126.6544
+      },
+      "present": {
+        "n": 8,
+        "median": 55.1275,
+        "p95": 59.3454,
+        "maximum": 59.3454
+      },
+      "paint": {
+        "n": 8,
+        "median": 2.84375,
+        "p95": 4.1555,
+        "maximum": 4.1555
+      },
+      "show": {
+        "n": 8,
+        "median": 57.681,
+        "p95": 63.5009,
+        "maximum": 63.5009
+      },
+      "expand": {
+        "n": 8,
+        "median": 18.048299999999998,
+        "p95": 37.7233,
+        "maximum": 37.7233
+      },
+      "select": {
+        "n": 8,
+        "median": 0.6107499999999999,
+        "p95": 1.3629,
+        "maximum": 1.3629
+      },
+      "confirm": {
+        "n": 8,
+        "median": 0.0005,
+        "p95": 0.0009,
+        "maximum": 0.0009
+      },
+      "beforeUse": {
+        "n": 8,
+        "median": 166.87195,
+        "p95": 192.2675,
+        "maximum": 192.2675
+      },
+      "afterUse": {
+        "n": 8,
+        "median": 18.62085,
+        "p95": 39.087,
+        "maximum": 39.087
+      },
+      "choice": {
+        "n": 8,
+        "median": 183.46564999999998,
+        "p95": 220.9139,
+        "maximum": 220.9139
+      },
+      "ready": {
+        "n": 8,
+        "median": 183.4665,
+        "p95": 220.9144,
+        "maximum": 220.9144
+      },
+      "cleanup": {
+        "n": 8,
+        "median": 89.28945,
+        "p95": 141.4319,
+        "maximum": 141.4319
+      },
+      "total": {
+        "n": 8,
+        "median": 291.52875,
+        "p95": 410.5078,
+        "maximum": 410.5078
+      },
+      "setupCycles": {
+        "n": 8,
+        "median": 189736334.0,
+        "p95": 207468872,
+        "maximum": 207468872
+      },
+      "cycles": {
+        "n": 8,
+        "median": 351469425.0,
+        "p95": 388422378,
+        "maximum": 388422378
+      },
+      "private": {
+        "n": 8,
+        "median": 3874816.0,
+        "p95": 3887104,
+        "maximum": 3887104
+      },
+      "peak": {
+        "n": 8,
+        "median": 12214272.0,
+        "p95": 12222464,
+        "maximum": 12222464
+      },
+      "handles": {
+        "n": 8,
+        "median": 109.0,
+        "p95": 109,
+        "maximum": 109
+      },
+      "gdi": {
+        "n": 8,
+        "median": 8.0,
+        "p95": 8,
+        "maximum": 8
+      },
+      "user": {
+        "n": 8,
+        "median": 4.0,
+        "p95": 4,
+        "maximum": 4
+      },
+      "batch": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "startBatch": {
+        "n": 8,
+        "median": 64.0,
+        "p95": 64,
+        "maximum": 64
+      },
+      "command": {
+        "n": 8,
+        "median": 185.60235,
+        "p95": 222.6563,
+        "maximum": 222.6563
+      },
+      "lag": {
+        "n": 8,
+        "median": 5.178050000000001,
+        "p95": 18.7538,
+        "maximum": 18.7538
+      },
+      "helperReady": {
+        "n": 8,
+        "median": 198.1738,
+        "p95": 259.9848,
+        "maximum": 259.9848
+      },
+      "worstBeat": {
+        "n": 8,
+        "median": 32.0871,
+        "p95": 43.9011,
+        "maximum": 43.9011
+      },
+      "shown": {
+        "n": 8,
+        "median": 197.93644999999998,
+        "p95": 258.1106,
+        "maximum": 258.1106
+      },
+      "after": {
+        "n": 8,
+        "median": 27.00965,
+        "p95": 42.6835,
+        "maximum": 42.6835
+      },
+      "hostCpu": {
+        "n": 8,
+        "median": 39.0625,
+        "p95": 109.375,
+        "maximum": 109.375
+      },
+      "helperCpu": {
+        "n": 8,
+        "median": 23.4375,
+        "p95": 31.25,
+        "maximum": 31.25
+      },
+      "locateCalls": {
+        "n": 8,
+        "median": 4.0,
+        "p95": 5,
+        "maximum": 5
+      },
+      "locateMax": {
+        "n": 8,
+        "median": 0.9134,
+        "p95": 1.7819,
+        "maximum": 1.7819
+      },
+      "locateTotal": {
+        "n": 8,
+        "median": 2.47485,
+        "p95": 3.5032,
+        "maximum": 3.5032
+      },
+      "boundsCalls": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "boundsMax": {
+        "n": 8,
+        "median": 0.0131,
+        "p95": 0.028,
+        "maximum": 0.028
+      },
+      "boundsTotal": {
+        "n": 8,
+        "median": 0.0131,
+        "p95": 0.028,
+        "maximum": 0.028
+      },
+      "ownerCalls": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "ownerMax": {
+        "n": 8,
+        "median": 0.0375,
+        "p95": 0.0612,
+        "maximum": 0.0612
+      },
+      "ownerTotal": {
+        "n": 8,
+        "median": 0.0375,
+        "p95": 0.0612,
+        "maximum": 0.0612
+      },
+      "geometryCalls": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "geometryMax": {
+        "n": 8,
+        "median": 0.017849999999999998,
+        "p95": 0.0409,
+        "maximum": 0.0409
+      },
+      "geometryTotal": {
+        "n": 8,
+        "median": 0.017849999999999998,
+        "p95": 0.0409,
+        "maximum": 0.0409
+      },
+      "deiconifyCalls": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "deiconifyMax": {
+        "n": 8,
+        "median": 2.4882999999999997,
+        "p95": 18.1193,
+        "maximum": 18.1193
+      },
+      "deiconifyTotal": {
+        "n": 8,
+        "median": 2.4882999999999997,
+        "p95": 18.1193,
+        "maximum": 18.1193
+      },
+      "positionCalls": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "positionMax": {
+        "n": 8,
+        "median": 0.1854,
+        "p95": 0.4174,
+        "maximum": 0.4174
+      },
+      "positionTotal": {
+        "n": 8,
+        "median": 0.1854,
+        "p95": 0.4174,
+        "maximum": 0.4174
+      },
+      "probeCalls": {
+        "n": 8,
+        "median": 4.0,
+        "p95": 5,
+        "maximum": 5
+      },
+      "probeMax": {
+        "n": 8,
+        "median": 15.66175,
+        "p95": 23.7752,
+        "maximum": 23.7752
+      },
+      "probeTotal": {
+        "n": 8,
+        "median": 49.14104999999999,
+        "p95": 61.6332,
+        "maximum": 61.6332
+      },
+      "allCalls": {
+        "n": 8,
+        "median": 4.0,
+        "p95": 5,
+        "maximum": 5
+      },
+      "allMax": {
+        "n": 8,
+        "median": 16.04005,
+        "p95": 27.9094,
+        "maximum": 27.9094
+      },
+      "allTotal": {
+        "n": 8,
+        "median": 54.6177,
+        "p95": 83.7186,
+        "maximum": 83.7186
+      },
+      "remap": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      }
+    },
+    "settle": {
+      "create": {
+        "n": 8,
+        "median": 2.67925,
+        "p95": 6.6312,
+        "maximum": 6.6312
+      },
+      "fill": {
+        "n": 8,
+        "median": 77.08365,
+        "p95": 114.4357,
+        "maximum": 114.4357
+      },
+      "present": {
+        "n": 8,
+        "median": 54.03635,
+        "p95": 67.9624,
+        "maximum": 67.9624
+      },
+      "paint": {
+        "n": 8,
+        "median": 3.02065,
+        "p95": 8.8113,
+        "maximum": 8.8113
+      },
+      "show": {
+        "n": 8,
+        "median": 57.692099999999996,
+        "p95": 76.7737,
+        "maximum": 76.7737
+      },
+      "expand": {
+        "n": 8,
+        "median": 17.90335,
+        "p95": 46.307,
+        "maximum": 46.307
+      },
+      "select": {
+        "n": 8,
+        "median": 0.61575,
+        "p95": 0.7649,
+        "maximum": 0.7649
+      },
+      "confirm": {
+        "n": 8,
+        "median": 0.0005,
+        "p95": 0.0013,
+        "maximum": 0.0013
+      },
+      "beforeUse": {
+        "n": 8,
+        "median": 137.16375,
+        "p95": 174.8645,
+        "maximum": 174.8645
+      },
+      "afterUse": {
+        "n": 8,
+        "median": 18.5026,
+        "p95": 47.0725,
+        "maximum": 47.0725
+      },
+      "choice": {
+        "n": 8,
+        "median": 162.37745,
+        "p95": 220.4831,
+        "maximum": 220.4831
+      },
+      "ready": {
+        "n": 8,
+        "median": 162.37835,
+        "p95": 220.4837,
+        "maximum": 220.4837
+      },
+      "cleanup": {
+        "n": 8,
+        "median": 84.01585,
+        "p95": 134.2759,
+        "maximum": 134.2759
+      },
+      "total": {
+        "n": 8,
+        "median": 357.11030000000005,
+        "p95": 412.576,
+        "maximum": 412.576
+      },
+      "setupCycles": {
+        "n": 8,
+        "median": 155638288.0,
+        "p95": 196371086,
+        "maximum": 196371086
+      },
+      "cycles": {
+        "n": 8,
+        "median": 319244673.0,
+        "p95": 382266590,
+        "maximum": 382266590
+      },
+      "private": {
+        "n": 8,
+        "median": 3876864.0,
+        "p95": 3960832,
+        "maximum": 3960832
+      },
+      "peak": {
+        "n": 8,
+        "median": 12214272.0,
+        "p95": 12226560,
+        "maximum": 12226560
+      },
+      "handles": {
+        "n": 8,
+        "median": 109.0,
+        "p95": 109,
+        "maximum": 109
+      },
+      "gdi": {
+        "n": 8,
+        "median": 8.0,
+        "p95": 8,
+        "maximum": 8
+      },
+      "user": {
+        "n": 8,
+        "median": 4.0,
+        "p95": 4,
+        "maximum": 4
+      },
+      "batch": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "startBatch": {
+        "n": 8,
+        "median": 64.0,
+        "p95": 64,
+        "maximum": 64
+      },
+      "command": {
+        "n": 8,
+        "median": 164.4468,
+        "p95": 222.3312,
+        "maximum": 222.3312
+      },
+      "lag": {
+        "n": 8,
+        "median": 9.3005,
+        "p95": 14.8678,
+        "maximum": 14.8678
+      },
+      "helperReady": {
+        "n": 8,
+        "median": 245.60085,
+        "p95": 306.4115,
+        "maximum": 306.4115
+      },
+      "worstBeat": {
+        "n": 8,
+        "median": 32.185199999999995,
+        "p95": 32.8974,
+        "maximum": 32.8974
+      },
+      "shown": {
+        "n": 8,
+        "median": 244.19735,
+        "p95": 305.843,
+        "maximum": 305.843
+      },
+      "after": {
+        "n": 8,
+        "median": 84.5627,
+        "p95": 95.1232,
+        "maximum": 95.1232
+      },
+      "hostCpu": {
+        "n": 8,
+        "median": 46.875,
+        "p95": 93.75,
+        "maximum": 93.75
+      },
+      "helperCpu": {
+        "n": 8,
+        "median": 31.25,
+        "p95": 62.5,
+        "maximum": 62.5
+      },
+      "locateCalls": {
+        "n": 8,
+        "median": 5.0,
+        "p95": 6,
+        "maximum": 6
+      },
+      "locateMax": {
+        "n": 8,
+        "median": 1.2129,
+        "p95": 2.6012,
+        "maximum": 2.6012
+      },
+      "locateTotal": {
+        "n": 8,
+        "median": 3.1693,
+        "p95": 4.8745,
+        "maximum": 4.8745
+      },
+      "boundsCalls": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "boundsMax": {
+        "n": 8,
+        "median": 0.009899999999999999,
+        "p95": 0.0384,
+        "maximum": 0.0384
+      },
+      "boundsTotal": {
+        "n": 8,
+        "median": 0.009899999999999999,
+        "p95": 0.0384,
+        "maximum": 0.0384
+      },
+      "ownerCalls": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "ownerMax": {
+        "n": 8,
+        "median": 0.0343,
+        "p95": 0.1324,
+        "maximum": 0.1324
+      },
+      "ownerTotal": {
+        "n": 8,
+        "median": 0.0343,
+        "p95": 0.1324,
+        "maximum": 0.1324
+      },
+      "geometryCalls": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "geometryMax": {
+        "n": 8,
+        "median": 0.0115,
+        "p95": 0.0467,
+        "maximum": 0.0467
+      },
+      "geometryTotal": {
+        "n": 8,
+        "median": 0.0115,
+        "p95": 0.0467,
+        "maximum": 0.0467
+      },
+      "deiconifyCalls": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "deiconifyMax": {
+        "n": 8,
+        "median": 2.4290000000000003,
+        "p95": 7.613,
+        "maximum": 7.613
+      },
+      "deiconifyTotal": {
+        "n": 8,
+        "median": 2.4290000000000003,
+        "p95": 7.613,
+        "maximum": 7.613
+      },
+      "positionCalls": {
+        "n": 8,
+        "median": 1.0,
+        "p95": 1,
+        "maximum": 1
+      },
+      "positionMax": {
+        "n": 8,
+        "median": 0.16544999999999999,
+        "p95": 0.3475,
+        "maximum": 0.3475
+      },
+      "positionTotal": {
+        "n": 8,
+        "median": 0.16544999999999999,
+        "p95": 0.3475,
+        "maximum": 0.3475
+      },
+      "probeCalls": {
+        "n": 8,
+        "median": 5.0,
+        "p95": 6,
+        "maximum": 6
+      },
+      "probeMax": {
+        "n": 8,
+        "median": 15.579699999999999,
+        "p95": 22.1291,
+        "maximum": 22.1291
+      },
+      "probeTotal": {
+        "n": 8,
+        "median": 45.193799999999996,
+        "p95": 60.488,
+        "maximum": 60.488
+      },
+      "allCalls": {
+        "n": 8,
+        "median": 5.0,
+        "p95": 6,
+        "maximum": 6
+      },
+      "allMax": {
+        "n": 8,
+        "median": 16.0485,
+        "p95": 22.4419,
+        "maximum": 22.4419
+      },
+      "allTotal": {
+        "n": 8,
+        "median": 51.033100000000005,
+        "p95": 68.2679,
+        "maximum": 68.2679
+      },
+      "remap": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      }
+    }
+  },
+  "pairs": {
+    "skip-locate": {
+      "command": {
+        "change": 10.439300000000003,
+        "wins": 2,
+        "losses": 6
+      },
+      "ready": {
+        "change": 10.333799999999982,
+        "wins": 2,
+        "losses": 6
+      },
+      "beforeUse": {
+        "change": 5.636949999999985,
+        "wins": 4,
+        "losses": 4
+      },
+      "show": {
+        "change": -1.0965500000000006,
+        "wins": 5,
+        "losses": 3
+      },
+      "afterUse": {
+        "change": 2.7982999999999993,
+        "wins": 3,
+        "losses": 5
+      },
+      "helperReady": {
+        "change": 15.505200000000016,
+        "wins": 1,
+        "losses": 7
+      },
+      "cycles": {
+        "change": 6334713.0,
+        "wins": 4,
+        "losses": 4
+      },
+      "hostCpu": {
+        "change": -15.625,
+        "wins": 5,
+        "losses": 3
+      },
+      "helperCpu": {
+        "change": 15.625,
+        "wins": 2,
+        "losses": 5
+      },
+      "worstBeat": {
+        "change": -2.19895,
+        "wins": 5,
+        "losses": 3
+      },
+      "lag": {
+        "change": 6.78045,
+        "wins": 3,
+        "losses": 5
+      },
+      "allMax": {
+        "change": 0.5448500000000001,
+        "wins": 0,
+        "losses": 8
+      }
+    },
+    "skip-show": {
+      "command": {
+        "change": 31.371250000000003,
+        "wins": 2,
+        "losses": 6
+      },
+      "ready": {
+        "change": 30.68575,
+        "wins": 2,
+        "losses": 6
+      },
+      "beforeUse": {
+        "change": 19.486549999999994,
+        "wins": 1,
+        "losses": 7
+      },
+      "show": {
+        "change": 0.9026500000000013,
+        "wins": 3,
+        "losses": 5
+      },
+      "afterUse": {
+        "change": 3.1557499999999994,
+        "wins": 2,
+        "losses": 6
+      },
+      "helperReady": {
+        "change": 44.43385000000001,
+        "wins": 1,
+        "losses": 7
+      },
+      "cycles": {
+        "change": 41224040.0,
+        "wins": 1,
+        "losses": 7
+      },
+      "hostCpu": {
+        "change": 0.0,
+        "wins": 2,
+        "losses": 3
+      },
+      "helperCpu": {
+        "change": 15.625,
+        "wins": 1,
+        "losses": 5
+      },
+      "worstBeat": {
+        "change": 179.7187,
+        "wins": 0,
+        "losses": 8
+      },
+      "lag": {
+        "change": 6.425050000000001,
+        "wins": 1,
+        "losses": 7
+      },
+      "allMax": {
+        "change": 202.95890000000003,
+        "wins": 0,
+        "losses": 8
+      }
+    },
+    "skip-live": {
+      "command": {
+        "change": 4.292649999999995,
+        "wins": 4,
+        "losses": 4
+      },
+      "ready": {
+        "change": 3.9570499999999953,
+        "wins": 4,
+        "losses": 4
+      },
+      "beforeUse": {
+        "change": 4.250550000000004,
+        "wins": 3,
+        "losses": 5
+      },
+      "show": {
+        "change": 1.1583499999999987,
+        "wins": 3,
+        "losses": 5
+      },
+      "afterUse": {
+        "change": 0.73095,
+        "wins": 4,
+        "losses": 4
+      },
+      "helperReady": {
+        "change": 9.804249999999996,
+        "wins": 3,
+        "losses": 5
+      },
+      "cycles": {
+        "change": 4075901.0,
+        "wins": 4,
+        "losses": 4
+      },
+      "hostCpu": {
+        "change": 0.0,
+        "wins": 2,
+        "losses": 3
+      },
+      "helperCpu": {
+        "change": 15.625,
+        "wins": 0,
+        "losses": 6
+      },
+      "worstBeat": {
+        "change": 2.8926,
+        "wins": 2,
+        "losses": 6
+      },
+      "lag": {
+        "change": -1.3528000000000002,
+        "wins": 5,
+        "losses": 3
+      },
+      "allMax": {
+        "change": 1.06165,
+        "wins": 0,
+        "losses": 8
+      }
+    },
+    "skip-check2": {
+      "command": {
+        "change": 15.700000000000003,
+        "wins": 1,
+        "losses": 7
+      },
+      "ready": {
+        "change": 15.650449999999992,
+        "wins": 1,
+        "losses": 7
+      },
+      "beforeUse": {
+        "change": 4.424599999999984,
+        "wins": 2,
+        "losses": 6
+      },
+      "show": {
+        "change": 0.35084999999999766,
+        "wins": 3,
+        "losses": 5
+      },
+      "afterUse": {
+        "change": 2.1288,
+        "wins": 3,
+        "losses": 5
+      },
+      "helperReady": {
+        "change": 28.05655,
+        "wins": 1,
+        "losses": 7
+      },
+      "cycles": {
+        "change": 7007836.0,
+        "wins": 3,
+        "losses": 5
+      },
+      "hostCpu": {
+        "change": 0.0,
+        "wins": 3,
+        "losses": 3
+      },
+      "helperCpu": {
+        "change": 7.8125,
+        "wins": 2,
+        "losses": 4
+      },
+      "worstBeat": {
+        "change": 8.268699999999999,
+        "wins": 3,
+        "losses": 5
+      },
+      "lag": {
+        "change": 1.65345,
+        "wins": 4,
+        "losses": 4
+      },
+      "allMax": {
+        "change": 15.14755,
+        "wins": 0,
+        "losses": 8
+      }
+    },
+    "skip-check10": {
+      "command": {
+        "change": 7.522500000000008,
+        "wins": 2,
+        "losses": 6
+      },
+      "ready": {
+        "change": 7.3622999999999905,
+        "wins": 2,
+        "losses": 6
+      },
+      "beforeUse": {
+        "change": 6.971499999999992,
+        "wins": 2,
+        "losses": 6
+      },
+      "show": {
+        "change": 2.6504499999999993,
+        "wins": 3,
+        "losses": 5
+      },
+      "afterUse": {
+        "change": -0.1780999999999997,
+        "wins": 4,
+        "losses": 4
+      },
+      "helperReady": {
+        "change": 32.44355,
+        "wins": 0,
+        "losses": 8
+      },
+      "cycles": {
+        "change": 8167067.0,
+        "wins": 1,
+        "losses": 7
+      },
+      "hostCpu": {
+        "change": -7.8125,
+        "wins": 4,
+        "losses": 2
+      },
+      "helperCpu": {
+        "change": 7.8125,
+        "wins": 3,
+        "losses": 4
+      },
+      "worstBeat": {
+        "change": 6.91005,
+        "wins": 1,
+        "losses": 7
+      },
+      "lag": {
+        "change": 0.4244000000000001,
+        "wins": 2,
+        "losses": 6
+      },
+      "allMax": {
+        "change": 27.05885,
+        "wins": 0,
+        "losses": 8
+      }
+    },
+    "skip-check50": {
+      "command": {
+        "change": 15.372849999999985,
+        "wins": 1,
+        "losses": 7
+      },
+      "ready": {
+        "change": 15.44834999999999,
+        "wins": 1,
+        "losses": 7
+      },
+      "beforeUse": {
+        "change": 5.197749999999985,
+        "wins": 2,
+        "losses": 6
+      },
+      "show": {
+        "change": -0.033250000000002444,
+        "wins": 4,
+        "losses": 4
+      },
+      "afterUse": {
+        "change": 3.8519500000000004,
+        "wins": 2,
+        "losses": 6
+      },
+      "helperReady": {
+        "change": 65.62505,
+        "wins": 1,
+        "losses": 7
+      },
+      "cycles": {
+        "change": 3948553.0,
+        "wins": 4,
+        "losses": 4
+      },
+      "hostCpu": {
+        "change": 0.0,
+        "wins": 3,
+        "losses": 3
+      },
+      "helperCpu": {
+        "change": 0.0,
+        "wins": 4,
+        "losses": 4
+      },
+      "worstBeat": {
+        "change": 45.462950000000006,
+        "wins": 0,
+        "losses": 8
+      },
+      "lag": {
+        "change": 4.5139,
+        "wins": 1,
+        "losses": 7
+      },
+      "allMax": {
+        "change": 66.61135,
+        "wins": 0,
+        "losses": 8
+      }
+    },
+    "skip-quick": {
+      "command": {
+        "change": 28.76684999999999,
+        "wins": 1,
+        "losses": 7
+      },
+      "ready": {
+        "change": 28.358800000000002,
+        "wins": 1,
+        "losses": 7
+      },
+      "beforeUse": {
+        "change": 37.03874999999999,
+        "wins": 2,
+        "losses": 6
+      },
+      "show": {
+        "change": 0.030649999999997846,
+        "wins": 4,
+        "losses": 4
+      },
+      "afterUse": {
+        "change": 0.196600000000001,
+        "wins": 4,
+        "losses": 4
+      },
+      "helperReady": {
+        "change": 44.74095000000001,
+        "wins": 1,
+        "losses": 7
+      },
+      "cycles": {
+        "change": 43503016.0,
+        "wins": 2,
+        "losses": 6
+      },
+      "hostCpu": {
+        "change": -7.8125,
+        "wins": 4,
+        "losses": 2
+      },
+      "helperCpu": {
+        "change": 0.0,
+        "wins": 3,
+        "losses": 2
+      },
+      "worstBeat": {
+        "change": 11.264750000000001,
+        "wins": 0,
+        "losses": 8
+      },
+      "lag": {
+        "change": 4.208950000000001,
+        "wins": 3,
+        "losses": 5
+      },
+      "allMax": {
+        "change": 16.03875,
+        "wins": 0,
+        "losses": 8
+      }
+    },
+    "skip-settle": {
+      "command": {
+        "change": 1.8202500000000015,
+        "wins": 4,
+        "losses": 4
+      },
+      "ready": {
+        "change": 1.5460999999999814,
+        "wins": 4,
+        "losses": 4
+      },
+      "beforeUse": {
+        "change": 0.04524999999998158,
+        "wins": 4,
+        "losses": 4
+      },
+      "show": {
+        "change": 0.2345999999999968,
+        "wins": 4,
+        "losses": 4
+      },
+      "afterUse": {
+        "change": 2.2670500000000002,
+        "wins": 3,
+        "losses": 5
+      },
+      "helperReady": {
+        "change": 87.41305,
+        "wins": 0,
+        "losses": 8
+      },
+      "cycles": {
+        "change": -619980.0,
+        "wins": 4,
+        "losses": 4
+      },
+      "hostCpu": {
+        "change": 0.0,
+        "wins": 0,
+        "losses": 2
+      },
+      "helperCpu": {
+        "change": 0.0,
+        "wins": 2,
+        "losses": 3
+      },
+      "worstBeat": {
+        "change": 11.565449999999998,
+        "wins": 0,
+        "losses": 8
+      },
+      "lag": {
+        "change": 3.0632,
+        "wins": 3,
+        "losses": 5
+      },
+      "allMax": {
+        "change": 16.04675,
+        "wins": 0,
+        "losses": 8
+      }
+    },
+    "locate-show": {
+      "command": {
+        "change": 23.217,
+        "wins": 2,
+        "losses": 6
+      },
+      "ready": {
+        "change": 22.91550000000001,
+        "wins": 2,
+        "losses": 6
+      },
+      "beforeUse": {
+        "change": 21.158299999999997,
+        "wins": 2,
+        "losses": 6
+      },
+      "show": {
+        "change": -0.11690000000000111,
+        "wins": 4,
+        "losses": 4
+      },
+      "afterUse": {
+        "change": 2.5379999999999985,
+        "wins": 4,
+        "losses": 4
+      },
+      "helperReady": {
+        "change": 30.36479999999999,
+        "wins": 2,
+        "losses": 6
+      },
+      "cycles": {
+        "change": 20227543.0,
+        "wins": 2,
+        "losses": 6
+      },
+      "hostCpu": {
+        "change": 7.8125,
+        "wins": 2,
+        "losses": 4
+      },
+      "helperCpu": {
+        "change": 0.0,
+        "wins": 1,
+        "losses": 2
+      },
+      "worstBeat": {
+        "change": 184.4035,
+        "wins": 0,
+        "losses": 8
+      },
+      "lag": {
+        "change": 2.4859000000000004,
+        "wins": 3,
+        "losses": 5
+      },
+      "allMax": {
+        "change": 202.34494999999998,
+        "wins": 0,
+        "losses": 8
+      }
+    },
+    "locate-live": {
+      "command": {
+        "change": 1.6544500000000113,
+        "wins": 4,
+        "losses": 4
+      },
+      "ready": {
+        "change": 2.0922000000000054,
+        "wins": 4,
+        "losses": 4
+      },
+      "beforeUse": {
+        "change": 3.608400000000003,
+        "wins": 2,
+        "losses": 6
+      },
+      "show": {
+        "change": 2.210049999999999,
+        "wins": 3,
+        "losses": 5
+      },
+      "afterUse": {
+        "change": 2.419600000000001,
+        "wins": 3,
+        "losses": 5
+      },
+      "helperReady": {
+        "change": 2.422549999999987,
+        "wins": 3,
+        "losses": 5
+      },
+      "cycles": {
+        "change": 14278909.0,
+        "wins": 2,
+        "losses": 6
+      },
+      "hostCpu": {
+        "change": 15.625,
+        "wins": 2,
+        "losses": 5
+      },
+      "helperCpu": {
+        "change": 15.625,
+        "wins": 2,
+        "losses": 5
+      },
+      "worstBeat": {
+        "change": 3.102549999999999,
+        "wins": 2,
+        "losses": 6
+      },
+      "lag": {
+        "change": -5.74395,
+        "wins": 6,
+        "losses": 2
+      },
+      "allMax": {
+        "change": 0.47915,
+        "wins": 4,
+        "losses": 4
+      }
+    },
+    "locate-check2": {
+      "command": {
+        "change": 7.596299999999999,
+        "wins": 2,
+        "losses": 6
+      },
+      "ready": {
+        "change": 7.476000000000013,
+        "wins": 2,
+        "losses": 6
+      },
+      "beforeUse": {
+        "change": 5.239350000000002,
+        "wins": 2,
+        "losses": 6
+      },
+      "show": {
+        "change": -1.7726000000000006,
+        "wins": 4,
+        "losses": 4
+      },
+      "afterUse": {
+        "change": 0.90055,
+        "wins": 3,
+        "losses": 5
+      },
+      "helperReady": {
+        "change": 20.674849999999992,
+        "wins": 2,
+        "losses": 6
+      },
+      "cycles": {
+        "change": 8898430.0,
+        "wins": 2,
+        "losses": 6
+      },
+      "hostCpu": {
+        "change": 0.0,
+        "wins": 3,
+        "losses": 3
+      },
+      "helperCpu": {
+        "change": 0.0,
+        "wins": 3,
+        "losses": 2
+      },
+      "worstBeat": {
+        "change": 7.94875,
+        "wins": 2,
+        "losses": 6
+      },
+      "lag": {
+        "change": -2.0436499999999995,
+        "wins": 4,
+        "losses": 4
+      },
+      "allMax": {
+        "change": 14.5078,
+        "wins": 0,
+        "losses": 8
+      }
+    },
+    "locate-check10": {
+      "command": {
+        "change": -2.0699499999999915,
+        "wins": 4,
+        "losses": 4
+      },
+      "ready": {
+        "change": -2.1529999999999916,
+        "wins": 4,
+        "losses": 4
+      },
+      "beforeUse": {
+        "change": -0.12604999999999222,
+        "wins": 4,
+        "losses": 4
+      },
+      "show": {
+        "change": 0.14444999999999553,
+        "wins": 4,
+        "losses": 4
+      },
+      "afterUse": {
+        "change": 1.286900000000002,
+        "wins": 2,
+        "losses": 6
+      },
+      "helperReady": {
+        "change": 9.512599999999992,
+        "wins": 3,
+        "losses": 5
+      },
+      "cycles": {
+        "change": -1525878.0,
+        "wins": 4,
+        "losses": 4
+      },
+      "hostCpu": {
+        "change": 0.0,
+        "wins": 2,
+        "losses": 3
+      },
+      "helperCpu": {
+        "change": 0.0,
+        "wins": 3,
+        "losses": 0
+      },
+      "worstBeat": {
+        "change": 10.92345,
+        "wins": 1,
+        "losses": 7
+      },
+      "lag": {
+        "change": -1.4636999999999998,
+        "wins": 4,
+        "losses": 4
+      },
+      "allMax": {
+        "change": 26.0955,
+        "wins": 0,
+        "losses": 8
+      }
+    },
+    "locate-check50": {
+      "command": {
+        "change": 5.629350000000002,
+        "wins": 3,
+        "losses": 5
+      },
+      "ready": {
+        "change": 5.670200000000008,
+        "wins": 3,
+        "losses": 5
+      },
+      "beforeUse": {
+        "change": 4.1619500000000045,
+        "wins": 3,
+        "losses": 5
+      },
+      "show": {
+        "change": 2.2739999999999974,
+        "wins": 3,
+        "losses": 5
+      },
+      "afterUse": {
+        "change": 1.2450500000000009,
+        "wins": 4,
+        "losses": 4
+      },
+      "helperReady": {
+        "change": 44.665650000000014,
+        "wins": 2,
+        "losses": 6
+      },
+      "cycles": {
+        "change": 3743976.0,
+        "wins": 3,
+        "losses": 5
+      },
+      "hostCpu": {
+        "change": 0.0,
+        "wins": 2,
+        "losses": 3
+      },
+      "helperCpu": {
+        "change": -7.8125,
+        "wins": 4,
+        "losses": 1
+      },
+      "worstBeat": {
+        "change": 49.9885,
+        "wins": 0,
+        "losses": 8
+      },
+      "lag": {
+        "change": 2.42725,
+        "wins": 4,
+        "losses": 4
+      },
+      "allMax": {
+        "change": 65.55869999999999,
+        "wins": 0,
+        "losses": 8
+      }
+    },
+    "locate-quick": {
+      "command": {
+        "change": 8.020250000000004,
+        "wins": 3,
+        "losses": 5
+      },
+      "ready": {
+        "change": 7.777250000000009,
+        "wins": 3,
+        "losses": 5
+      },
+      "beforeUse": {
+        "change": 15.610350000000011,
+        "wins": 3,
+        "losses": 5
+      },
+      "show": {
+        "change": -0.5241500000000023,
+        "wins": 5,
+        "losses": 3
+      },
+      "afterUse": {
+        "change": -0.36355000000000004,
+        "wins": 4,
+        "losses": 4
+      },
+      "helperReady": {
+        "change": 26.451499999999996,
+        "wins": 2,
+        "losses": 6
+      },
+      "cycles": {
+        "change": 16506640.0,
+        "wins": 3,
+        "losses": 5
+      },
+      "hostCpu": {
+        "change": 0.0,
+        "wins": 3,
+        "losses": 1
+      },
+      "helperCpu": {
+        "change": -15.625,
+        "wins": 6,
+        "losses": 1
+      },
+      "worstBeat": {
+        "change": 14.653149999999998,
+        "wins": 0,
+        "losses": 8
+      },
+      "lag": {
+        "change": -3.0911999999999997,
+        "wins": 7,
+        "losses": 1
+      },
+      "allMax": {
+        "change": 15.708099999999998,
+        "wins": 0,
+        "losses": 8
+      }
+    },
+    "locate-settle": {
+      "command": {
+        "change": -1.117599999999996,
+        "wins": 4,
+        "losses": 4
+      },
+      "ready": {
+        "change": -0.785199999999989,
+        "wins": 4,
+        "losses": 4
+      },
+      "beforeUse": {
+        "change": -2.154200000000003,
+        "wins": 4,
+        "losses": 4
+      },
+      "show": {
+        "change": 0.2765999999999984,
+        "wins": 4,
+        "losses": 4
+      },
+      "afterUse": {
+        "change": 0.184400000000001,
+        "wins": 3,
+        "losses": 5
+      },
+      "helperReady": {
+        "change": 77.08719999999998,
+        "wins": 1,
+        "losses": 7
+      },
+      "cycles": {
+        "change": 2238345.0,
+        "wins": 3,
+        "losses": 5
+      },
+      "hostCpu": {
+        "change": 15.625,
+        "wins": 2,
+        "losses": 6
+      },
+      "helperCpu": {
+        "change": 0.0,
+        "wins": 2,
+        "losses": 1
+      },
+      "worstBeat": {
+        "change": 14.85385,
+        "wins": 0,
+        "losses": 8
+      },
+      "lag": {
+        "change": -1.8856499999999992,
+        "wins": 5,
+        "losses": 3
+      },
+      "allMax": {
+        "change": 15.692699999999999,
+        "wins": 0,
+        "losses": 8
+      }
+    },
+    "show-live": {
+      "command": {
+        "change": -14.032600000000002,
+        "wins": 5,
+        "losses": 3
+      },
+      "ready": {
+        "change": -13.732800000000012,
+        "wins": 5,
+        "losses": 3
+      },
+      "beforeUse": {
+        "change": -5.129099999999994,
+        "wins": 5,
+        "losses": 3
+      },
+      "show": {
+        "change": -1.5847499999999997,
+        "wins": 5,
+        "losses": 3
+      },
+      "afterUse": {
+        "change": 3.2063500000000014,
+        "wins": 3,
+        "losses": 5
+      },
+      "helperReady": {
+        "change": -17.59090000000002,
+        "wins": 5,
+        "losses": 3
+      },
+      "cycles": {
+        "change": -8900490.0,
+        "wins": 5,
+        "losses": 3
+      },
+      "hostCpu": {
+        "change": 0.0,
+        "wins": 2,
+        "losses": 2
+      },
+      "helperCpu": {
+        "change": 0.0,
+        "wins": 1,
+        "losses": 3
+      },
+      "worstBeat": {
+        "change": -172.97695,
+        "wins": 8,
+        "losses": 0
+      },
+      "lag": {
+        "change": -7.71345,
+        "wins": 7,
+        "losses": 1
+      },
+      "allMax": {
+        "change": -188.8461,
+        "wins": 8,
+        "losses": 0
+      },
+      "after": {
+        "change": -186.99990000000003,
+        "wins": 8,
+        "losses": 0
+      },
+      "shown": {
+        "change": -202.7409,
+        "wins": 8,
+        "losses": 0
+      }
+    },
+    "show-check2": {
+      "command": {
+        "change": -24.17650000000002,
+        "wins": 7,
+        "losses": 1
+      },
+      "ready": {
+        "change": -24.019149999999996,
+        "wins": 7,
+        "losses": 1
+      },
+      "beforeUse": {
+        "change": -21.26485000000001,
+        "wins": 7,
+        "losses": 1
+      },
+      "show": {
+        "change": -1.1404500000000013,
+        "wins": 4,
+        "losses": 4
+      },
+      "afterUse": {
+        "change": -0.6635000000000009,
+        "wins": 6,
+        "losses": 2
+      },
+      "helperReady": {
+        "change": -7.533950000000004,
+        "wins": 5,
+        "losses": 3
+      },
+      "cycles": {
+        "change": -28092967.0,
+        "wins": 7,
+        "losses": 1
+      },
+      "hostCpu": {
+        "change": 0.0,
+        "wins": 2,
+        "losses": 0
+      },
+      "helperCpu": {
+        "change": -7.8125,
+        "wins": 4,
+        "losses": 1
+      },
+      "worstBeat": {
+        "change": -181.81334999999999,
+        "wins": 8,
+        "losses": 0
+      },
+      "lag": {
+        "change": -5.169949999999999,
+        "wins": 6,
+        "losses": 2
+      },
+      "allMax": {
+        "change": -187.8852,
+        "wins": 8,
+        "losses": 0
+      },
+      "after": {
+        "change": 18.3855,
+        "wins": 1,
+        "losses": 7
+      },
+      "shown": {
+        "change": -1.6867000000000019,
+        "wins": 4,
+        "losses": 4
+      }
+    },
+    "show-check10": {
+      "command": {
+        "change": -23.848749999999995,
+        "wins": 6,
+        "losses": 2
+      },
+      "ready": {
+        "change": -23.32345000000001,
+        "wins": 6,
+        "losses": 2
+      },
+      "beforeUse": {
+        "change": -17.465900000000005,
+        "wins": 6,
+        "losses": 2
+      },
+      "show": {
+        "change": -2.1532500000000034,
+        "wins": 6,
+        "losses": 2
+      },
+      "afterUse": {
+        "change": -0.8989499999999992,
+        "wins": 6,
+        "losses": 2
+      },
+      "helperReady": {
+        "change": -16.313999999999993,
+        "wins": 5,
+        "losses": 3
+      },
+      "cycles": {
+        "change": -37511691.0,
+        "wins": 6,
+        "losses": 2
+      },
+      "hostCpu": {
+        "change": -15.625,
+        "wins": 5,
+        "losses": 2
+      },
+      "helperCpu": {
+        "change": -15.625,
+        "wins": 5,
+        "losses": 0
+      },
+      "worstBeat": {
+        "change": -174.7054,
+        "wins": 8,
+        "losses": 0
+      },
+      "lag": {
+        "change": -5.3648,
+        "wins": 7,
+        "losses": 1
+      },
+      "allMax": {
+        "change": -175.45159999999998,
+        "wins": 8,
+        "losses": 0
+      },
+      "after": {
+        "change": 22.48385,
+        "wins": 1,
+        "losses": 7
+      },
+      "shown": {
+        "change": -9.989549999999994,
+        "wins": 5,
+        "losses": 3
+      }
+    },
+    "show-check50": {
+      "command": {
+        "change": -15.492549999999994,
+        "wins": 7,
+        "losses": 1
+      },
+      "ready": {
+        "change": -15.213450000000009,
+        "wins": 6,
+        "losses": 2
+      },
+      "beforeUse": {
+        "change": -13.729849999999999,
+        "wins": 6,
+        "losses": 2
+      },
+      "show": {
+        "change": 0.4872499999999995,
+        "wins": 4,
+        "losses": 4
+      },
+      "afterUse": {
+        "change": 1.9642999999999997,
+        "wins": 3,
+        "losses": 5
+      },
+      "helperReady": {
+        "change": 17.40015000000001,
+        "wins": 1,
+        "losses": 7
+      },
+      "cycles": {
+        "change": -29402340.0,
+        "wins": 7,
+        "losses": 1
+      },
+      "hostCpu": {
+        "change": 0.0,
+        "wins": 3,
+        "losses": 2
+      },
+      "helperCpu": {
+        "change": -15.625,
+        "wins": 5,
+        "losses": 1
+      },
+      "worstBeat": {
+        "change": -140.02625,
+        "wins": 8,
+        "losses": 0
+      },
+      "lag": {
+        "change": -2.43935,
+        "wins": 5,
+        "losses": 3
+      },
+      "allMax": {
+        "change": -139.85135,
+        "wins": 8,
+        "losses": 0
+      },
+      "after": {
+        "change": 44.188900000000004,
+        "wins": 0,
+        "losses": 8
+      },
+      "shown": {
+        "change": 24.4619,
+        "wins": 1,
+        "losses": 7
+      }
+    },
+    "show-quick": {
+      "command": {
+        "change": -9.055399999999992,
+        "wins": 6,
+        "losses": 2
+      },
+      "ready": {
+        "change": -9.149100000000004,
+        "wins": 6,
+        "losses": 2
+      },
+      "beforeUse": {
+        "change": -5.079499999999996,
+        "wins": 5,
+        "losses": 3
+      },
+      "show": {
+        "change": 0.7254499999999986,
+        "wins": 4,
+        "losses": 4
+      },
+      "afterUse": {
+        "change": -4.034399999999999,
+        "wins": 6,
+        "losses": 2
+      },
+      "helperReady": {
+        "change": -6.89394999999999,
+        "wins": 4,
+        "losses": 4
+      },
+      "cycles": {
+        "change": -24810199.0,
+        "wins": 5,
+        "losses": 3
+      },
+      "hostCpu": {
+        "change": -7.8125,
+        "wins": 4,
+        "losses": 1
+      },
+      "helperCpu": {
+        "change": -15.625,
+        "wins": 7,
+        "losses": 1
+      },
+      "worstBeat": {
+        "change": -169.405,
+        "wins": 8,
+        "losses": 0
+      },
+      "lag": {
+        "change": -5.8382,
+        "wins": 7,
+        "losses": 1
+      },
+      "allMax": {
+        "change": -185.0673,
+        "wins": 8,
+        "losses": 0
+      },
+      "after": {
+        "change": 23.127650000000003,
+        "wins": 1,
+        "losses": 7
+      },
+      "shown": {
+        "change": 1.4404500000000127,
+        "wins": 4,
+        "losses": 4
+      }
+    },
+    "show-settle": {
+      "command": {
+        "change": -25.111450000000005,
+        "wins": 6,
+        "losses": 2
+      },
+      "ready": {
+        "change": -24.84495000000001,
+        "wins": 6,
+        "losses": 2
+      },
+      "beforeUse": {
+        "change": -12.798099999999991,
+        "wins": 8,
+        "losses": 0
+      },
+      "show": {
+        "change": -1.4250000000000007,
+        "wins": 5,
+        "losses": 3
+      },
+      "afterUse": {
+        "change": -4.9183499999999984,
+        "wins": 5,
+        "losses": 3
+      },
+      "helperReady": {
+        "change": 53.15164999999999,
+        "wins": 1,
+        "losses": 7
+      },
+      "cycles": {
+        "change": -14887588.0,
+        "wins": 6,
+        "losses": 2
+      },
+      "hostCpu": {
+        "change": 0.0,
+        "wins": 2,
+        "losses": 2
+      },
+      "helperCpu": {
+        "change": 0.0,
+        "wins": 3,
+        "losses": 1
+      },
+      "worstBeat": {
+        "change": -171.6338,
+        "wins": 8,
+        "losses": 0
+      },
+      "lag": {
+        "change": -1.7542499999999999,
+        "wins": 6,
+        "losses": 2
+      },
+      "allMax": {
+        "change": -187.0105,
+        "wins": 8,
+        "losses": 0
+      },
+      "after": {
+        "change": 79.94035,
+        "wins": 0,
+        "losses": 8
+      },
+      "shown": {
+        "change": 58.9212,
+        "wins": 1,
+        "losses": 7
+      }
+    },
+    "live-check2": {
+      "command": {
+        "change": -7.57705,
+        "wins": 5,
+        "losses": 3
+      },
+      "ready": {
+        "change": -7.5197,
+        "wins": 5,
+        "losses": 3
+      },
+      "beforeUse": {
+        "change": -5.007199999999997,
+        "wins": 5,
+        "losses": 3
+      },
+      "show": {
+        "change": -0.6276500000000027,
+        "wins": 4,
+        "losses": 4
+      },
+      "afterUse": {
+        "change": -1.5571000000000002,
+        "wins": 5,
+        "losses": 3
+      },
+      "helperReady": {
+        "change": 18.252300000000005,
+        "wins": 3,
+        "losses": 5
+      },
+      "cycles": {
+        "change": -10979529.0,
+        "wins": 6,
+        "losses": 2
+      },
+      "hostCpu": {
+        "change": 0.0,
+        "wins": 3,
+        "losses": 2
+      },
+      "helperCpu": {
+        "change": -15.625,
+        "wins": 6,
+        "losses": 1
+      },
+      "worstBeat": {
+        "change": 1.866150000000001,
+        "wins": 3,
+        "losses": 5
+      },
+      "lag": {
+        "change": 1.7498,
+        "wins": 2,
+        "losses": 6
+      },
+      "allMax": {
+        "change": 13.152750000000001,
+        "wins": 2,
+        "losses": 6
+      },
+      "after": {
+        "change": 222.0793,
+        "wins": 0,
+        "losses": 8
+      },
+      "shown": {
+        "change": 183.14245,
+        "wins": 0,
+        "losses": 8
+      }
+    },
+    "live-check10": {
+      "command": {
+        "change": 4.967150000000004,
+        "wins": 3,
+        "losses": 5
+      },
+      "ready": {
+        "change": 4.999750000000006,
+        "wins": 3,
+        "losses": 5
+      },
+      "beforeUse": {
+        "change": 1.3349999999999937,
+        "wins": 4,
+        "losses": 4
+      },
+      "show": {
+        "change": 0.2195999999999998,
+        "wins": 4,
+        "losses": 4
+      },
+      "afterUse": {
+        "change": -4.9296,
+        "wins": 6,
+        "losses": 2
+      },
+      "helperReady": {
+        "change": 27.114000000000004,
+        "wins": 2,
+        "losses": 6
+      },
+      "cycles": {
+        "change": -1442349.0,
+        "wins": 4,
+        "losses": 4
+      },
+      "hostCpu": {
+        "change": -7.8125,
+        "wins": 4,
+        "losses": 0
+      },
+      "helperCpu": {
+        "change": -23.4375,
+        "wins": 6,
+        "losses": 1
+      },
+      "worstBeat": {
+        "change": 4.027100000000001,
+        "wins": 3,
+        "losses": 5
+      },
+      "lag": {
+        "change": 1.75555,
+        "wins": 2,
+        "losses": 6
+      },
+      "allMax": {
+        "change": 21.724899999999998,
+        "wins": 2,
+        "losses": 6
+      },
+      "after": {
+        "change": 230.02435,
+        "wins": 0,
+        "losses": 8
+      },
+      "shown": {
+        "change": 192.55515000000003,
+        "wins": 0,
+        "losses": 8
+      }
+    },
+    "live-check50": {
+      "command": {
+        "change": -2.683400000000006,
+        "wins": 5,
+        "losses": 3
+      },
+      "ready": {
+        "change": -2.5281999999999982,
+        "wins": 5,
+        "losses": 3
+      },
+      "beforeUse": {
+        "change": -3.3106499999999954,
+        "wins": 5,
+        "losses": 3
+      },
+      "show": {
+        "change": 0.6481999999999992,
+        "wins": 4,
+        "losses": 4
+      },
+      "afterUse": {
+        "change": 0.6658999999999997,
+        "wins": 4,
+        "losses": 4
+      },
+      "helperReady": {
+        "change": 55.69720000000001,
+        "wins": 3,
+        "losses": 5
+      },
+      "cycles": {
+        "change": -11314381.0,
+        "wins": 5,
+        "losses": 3
+      },
+      "hostCpu": {
+        "change": 0.0,
+        "wins": 3,
+        "losses": 3
+      },
+      "helperCpu": {
+        "change": -23.4375,
+        "wins": 6,
+        "losses": 1
+      },
+      "worstBeat": {
+        "change": 41.83315,
+        "wins": 1,
+        "losses": 7
+      },
+      "lag": {
+        "change": 6.562250000000001,
+        "wins": 2,
+        "losses": 6
+      },
+      "allMax": {
+        "change": 60.4274,
+        "wins": 1,
+        "losses": 7
+      },
+      "after": {
+        "change": 232.35975000000002,
+        "wins": 0,
+        "losses": 8
+      },
+      "shown": {
+        "change": 228.53070000000002,
+        "wins": 0,
+        "losses": 8
+      }
+    },
+    "live-quick": {
+      "command": {
+        "change": 16.223150000000004,
+        "wins": 3,
+        "losses": 5
+      },
+      "ready": {
+        "change": 16.586399999999998,
+        "wins": 3,
+        "losses": 5
+      },
+      "beforeUse": {
+        "change": 10.650099999999995,
+        "wins": 4,
+        "losses": 4
+      },
+      "show": {
+        "change": -1.027700000000003,
+        "wins": 4,
+        "losses": 4
+      },
+      "afterUse": {
+        "change": -1.8819500000000007,
+        "wins": 5,
+        "losses": 3
+      },
+      "helperReady": {
+        "change": 37.56475000000002,
+        "wins": 3,
+        "losses": 5
+      },
+      "cycles": {
+        "change": 2172556.0,
+        "wins": 4,
+        "losses": 4
+      },
+      "hostCpu": {
+        "change": -7.8125,
+        "wins": 4,
+        "losses": 2
+      },
+      "helperCpu": {
+        "change": -23.4375,
+        "wins": 7,
+        "losses": 0
+      },
+      "worstBeat": {
+        "change": 10.689350000000001,
+        "wins": 2,
+        "losses": 6
+      },
+      "lag": {
+        "change": 1.4156500000000003,
+        "wins": 3,
+        "losses": 5
+      },
+      "allMax": {
+        "change": 15.0319,
+        "wins": 2,
+        "losses": 6
+      },
+      "after": {
+        "change": 206.5936,
+        "wins": 0,
+        "losses": 8
+      },
+      "shown": {
+        "change": 197.71285,
+        "wins": 0,
+        "losses": 8
+      }
+    },
+    "live-settle": {
+      "command": {
+        "change": -9.30704999999999,
+        "wins": 6,
+        "losses": 2
+      },
+      "ready": {
+        "change": -9.381500000000017,
+        "wins": 6,
+        "losses": 2
+      },
+      "beforeUse": {
+        "change": -7.163700000000006,
+        "wins": 6,
+        "losses": 2
+      },
+      "show": {
+        "change": -0.6195500000000003,
+        "wins": 5,
+        "losses": 3
+      },
+      "afterUse": {
+        "change": -0.10105000000000164,
+        "wins": 5,
+        "losses": 3
+      },
+      "helperReady": {
+        "change": 74.15235,
+        "wins": 1,
+        "losses": 7
+      },
+      "cycles": {
+        "change": -18260207.0,
+        "wins": 6,
+        "losses": 2
+      },
+      "hostCpu": {
+        "change": 0.0,
+        "wins": 2,
+        "losses": 2
+      },
+      "helperCpu": {
+        "change": -15.625,
+        "wins": 5,
+        "losses": 1
+      },
+      "worstBeat": {
+        "change": 9.152099999999999,
+        "wins": 2,
+        "losses": 6
+      },
+      "lag": {
+        "change": 5.1862,
+        "wins": 2,
+        "losses": 6
+      },
+      "allMax": {
+        "change": 15.08345,
+        "wins": 2,
+        "losses": 6
+      },
+      "after": {
+        "change": 257.90635,
+        "wins": 0,
+        "losses": 8
+      },
+      "shown": {
+        "change": 243.97375,
+        "wins": 0,
+        "losses": 8
+      }
+    },
+    "check2-check10": {
+      "command": {
+        "change": 2.0855000000000103,
+        "wins": 3,
+        "losses": 5
+      },
+      "ready": {
+        "change": 1.9470999999999918,
+        "wins": 3,
+        "losses": 5
+      },
+      "beforeUse": {
+        "change": 1.5496499999999997,
+        "wins": 3,
+        "losses": 5
+      },
+      "show": {
+        "change": -0.08855000000000146,
+        "wins": 4,
+        "losses": 4
+      },
+      "afterUse": {
+        "change": -0.0779999999999994,
+        "wins": 5,
+        "losses": 3
+      },
+      "helperReady": {
+        "change": 6.275649999999999,
+        "wins": 3,
+        "losses": 5
+      },
+      "cycles": {
+        "change": -1450244.0,
+        "wins": 4,
+        "losses": 4
+      },
+      "hostCpu": {
+        "change": -7.8125,
+        "wins": 4,
+        "losses": 2
+      },
+      "helperCpu": {
+        "change": 0.0,
+        "wins": 3,
+        "losses": 2
+      },
+      "worstBeat": {
+        "change": 2.374500000000001,
+        "wins": 3,
+        "losses": 5
+      },
+      "lag": {
+        "change": -0.10569999999999946,
+        "wins": 4,
+        "losses": 4
+      },
+      "allMax": {
+        "change": 11.9018,
+        "wins": 0,
+        "losses": 8
+      },
+      "after": {
+        "change": -0.04220000000000046,
+        "wins": 4,
+        "losses": 4
+      },
+      "shown": {
+        "change": 6.772750000000002,
+        "wins": 3,
+        "losses": 5
+      }
+    },
+    "check2-check50": {
+      "command": {
+        "change": 2.460899999999995,
+        "wins": 3,
+        "losses": 5
+      },
+      "ready": {
+        "change": 2.597500000000011,
+        "wins": 3,
+        "losses": 5
+      },
+      "beforeUse": {
+        "change": 0.7197500000000048,
+        "wins": 3,
+        "losses": 5
+      },
+      "show": {
+        "change": 1.509050000000002,
+        "wins": 2,
+        "losses": 6
+      },
+      "afterUse": {
+        "change": 1.7084000000000001,
+        "wins": 3,
+        "losses": 5
+      },
+      "helperReady": {
+        "change": 46.91369999999999,
+        "wins": 3,
+        "losses": 5
+      },
+      "cycles": {
+        "change": -334852.0,
+        "wins": 4,
+        "losses": 4
+      },
+      "hostCpu": {
+        "change": 7.8125,
+        "wins": 3,
+        "losses": 4
+      },
+      "helperCpu": {
+        "change": 0.0,
+        "wins": 3,
+        "losses": 2
+      },
+      "worstBeat": {
+        "change": 40.7817,
+        "wins": 0,
+        "losses": 8
+      },
+      "lag": {
+        "change": 3.2778000000000005,
+        "wins": 2,
+        "losses": 6
+      },
+      "allMax": {
+        "change": 51.1255,
+        "wins": 0,
+        "losses": 8
+      },
+      "after": {
+        "change": 25.3431,
+        "wins": 3,
+        "losses": 5
+      },
+      "shown": {
+        "change": 46.778499999999994,
+        "wins": 3,
+        "losses": 5
+      }
+    },
+    "check2-quick": {
+      "command": {
+        "change": 15.078800000000001,
+        "wins": 3,
+        "losses": 5
+      },
+      "ready": {
+        "change": 15.128249999999994,
+        "wins": 3,
+        "losses": 5
+      },
+      "beforeUse": {
+        "change": 12.101250000000007,
+        "wins": 2,
+        "losses": 6
+      },
+      "show": {
+        "change": 0.4403499999999987,
+        "wins": 4,
+        "losses": 4
+      },
+      "afterUse": {
+        "change": -1.2909500000000005,
+        "wins": 6,
+        "losses": 2
+      },
+      "helperReady": {
+        "change": 13.588350000000005,
+        "wins": 3,
+        "losses": 5
+      },
+      "cycles": {
+        "change": 10798436.0,
+        "wins": 3,
+        "losses": 5
+      },
+      "hostCpu": {
+        "change": 0.0,
+        "wins": 3,
+        "losses": 2
+      },
+      "helperCpu": {
+        "change": -7.8125,
+        "wins": 4,
+        "losses": 1
+      },
+      "worstBeat": {
+        "change": 9.055299999999997,
+        "wins": 1,
+        "losses": 7
+      },
+      "lag": {
+        "change": -0.66825,
+        "wins": 4,
+        "losses": 4
+      },
+      "allMax": {
+        "change": 1.2707499999999996,
+        "wins": 2,
+        "losses": 6
+      },
+      "after": {
+        "change": -17.150750000000002,
+        "wins": 5,
+        "losses": 3
+      },
+      "shown": {
+        "change": 14.127350000000007,
+        "wins": 3,
+        "losses": 5
+      }
+    },
+    "check2-settle": {
+      "command": {
+        "change": -14.641149999999996,
+        "wins": 7,
+        "losses": 1
+      },
+      "ready": {
+        "change": -14.766300000000001,
+        "wins": 7,
+        "losses": 1
+      },
+      "beforeUse": {
+        "change": -2.9345500000000015,
+        "wins": 5,
+        "losses": 3
+      },
+      "show": {
+        "change": -0.03754999999999953,
+        "wins": 4,
+        "losses": 4
+      },
+      "afterUse": {
+        "change": -4.724900000000001,
+        "wins": 6,
+        "losses": 2
+      },
+      "helperReady": {
+        "change": 53.57254999999999,
+        "wins": 3,
+        "losses": 5
+      },
+      "cycles": {
+        "change": -7627816.0,
+        "wins": 5,
+        "losses": 3
+      },
+      "hostCpu": {
+        "change": 0.0,
+        "wins": 2,
+        "losses": 3
+      },
+      "helperCpu": {
+        "change": 0.0,
+        "wins": 2,
+        "losses": 2
+      },
+      "worstBeat": {
+        "change": 6.234150000000001,
+        "wins": 0,
+        "losses": 8
+      },
+      "lag": {
+        "change": 3.2933000000000003,
+        "wins": 3,
+        "losses": 5
+      },
+      "allMax": {
+        "change": 1.30945,
+        "wins": 3,
+        "losses": 5
+      },
+      "after": {
+        "change": 62.72364999999999,
+        "wins": 3,
+        "losses": 5
+      },
+      "shown": {
+        "change": 53.1199,
+        "wins": 3,
+        "losses": 5
+      }
+    },
+    "check10-check50": {
+      "command": {
+        "change": -0.39740000000000464,
+        "wins": 4,
+        "losses": 4
+      },
+      "ready": {
+        "change": -0.1858000000000004,
+        "wins": 4,
+        "losses": 4
+      },
+      "beforeUse": {
+        "change": -0.16294999999999504,
+        "wins": 4,
+        "losses": 4
+      },
+      "show": {
+        "change": 0.6060500000000033,
+        "wins": 3,
+        "losses": 5
+      },
+      "afterUse": {
+        "change": 1.7863999999999995,
+        "wins": 3,
+        "losses": 5
+      },
+      "helperReady": {
+        "change": 40.80085000000001,
+        "wins": 2,
+        "losses": 6
+      },
+      "cycles": {
+        "change": 1115392.0,
+        "wins": 4,
+        "losses": 4
+      },
+      "hostCpu": {
+        "change": 7.8125,
+        "wins": 3,
+        "losses": 4
+      },
+      "helperCpu": {
+        "change": 0.0,
+        "wins": 3,
+        "losses": 1
+      },
+      "worstBeat": {
+        "change": 38.5895,
+        "wins": 0,
+        "losses": 8
+      },
+      "lag": {
+        "change": 1.35145,
+        "wins": 2,
+        "losses": 6
+      },
+      "allMax": {
+        "change": 40.18025,
+        "wins": 0,
+        "losses": 8
+      },
+      "after": {
+        "change": 16.730349999999998,
+        "wins": 2,
+        "losses": 6
+      },
+      "shown": {
+        "change": 40.2118,
+        "wins": 2,
+        "losses": 6
+      }
+    },
+    "check10-quick": {
+      "command": {
+        "change": 12.99329999999999,
+        "wins": 4,
+        "losses": 4
+      },
+      "ready": {
+        "change": 13.181150000000002,
+        "wins": 4,
+        "losses": 4
+      },
+      "beforeUse": {
+        "change": 14.107649999999992,
+        "wins": 4,
+        "losses": 4
+      },
+      "show": {
+        "change": -0.6685999999999979,
+        "wins": 4,
+        "losses": 4
+      },
+      "afterUse": {
+        "change": -0.9265000000000008,
+        "wins": 5,
+        "losses": 3
+      },
+      "helperReady": {
+        "change": 5.0419000000000125,
+        "wins": 3,
+        "losses": 5
+      },
+      "cycles": {
+        "change": 14602329.0,
+        "wins": 4,
+        "losses": 4
+      },
+      "hostCpu": {
+        "change": 0.0,
+        "wins": 3,
+        "losses": 2
+      },
+      "helperCpu": {
+        "change": -7.8125,
+        "wins": 4,
+        "losses": 1
+      },
+      "worstBeat": {
+        "change": 2.9044999999999987,
+        "wins": 1,
+        "losses": 7
+      },
+      "lag": {
+        "change": 0.89865,
+        "wins": 4,
+        "losses": 4
+      },
+      "allMax": {
+        "change": -11.12715,
+        "wins": 6,
+        "losses": 2
+      },
+      "after": {
+        "change": -17.11345,
+        "wins": 5,
+        "losses": 3
+      },
+      "shown": {
+        "change": 4.124399999999994,
+        "wins": 3,
+        "losses": 5
+      }
+    },
+    "check10-settle": {
+      "command": {
+        "change": -11.838549999999998,
+        "wins": 6,
+        "losses": 2
+      },
+      "ready": {
+        "change": -12.068399999999997,
+        "wins": 6,
+        "losses": 2
+      },
+      "beforeUse": {
+        "change": -3.3712500000000034,
+        "wins": 6,
+        "losses": 2
+      },
+      "show": {
+        "change": -0.9098999999999968,
+        "wins": 5,
+        "losses": 3
+      },
+      "afterUse": {
+        "change": -3.1053000000000006,
+        "wins": 5,
+        "losses": 3
+      },
+      "helperReady": {
+        "change": 51.56020000000001,
+        "wins": 2,
+        "losses": 6
+      },
+      "cycles": {
+        "change": -4165741.0,
+        "wins": 5,
+        "losses": 3
+      },
+      "hostCpu": {
+        "change": 7.8125,
+        "wins": 1,
+        "losses": 4
+      },
+      "helperCpu": {
+        "change": 7.8125,
+        "wins": 2,
+        "losses": 4
+      },
+      "worstBeat": {
+        "change": 3.4583999999999975,
+        "wins": 1,
+        "losses": 7
+      },
+      "lag": {
+        "change": 0.41915000000000036,
+        "wins": 4,
+        "losses": 4
+      },
+      "allMax": {
+        "change": -9.07575,
+        "wins": 8,
+        "losses": 0
+      },
+      "after": {
+        "change": 57.72215,
+        "wins": 2,
+        "losses": 6
+      },
+      "shown": {
+        "change": 51.449,
+        "wins": 2,
+        "losses": 6
+      }
+    },
+    "check50-quick": {
+      "command": {
+        "change": 13.390699999999995,
+        "wins": 3,
+        "losses": 5
+      },
+      "ready": {
+        "change": 13.366950000000003,
+        "wins": 3,
+        "losses": 5
+      },
+      "beforeUse": {
+        "change": 13.96074999999999,
+        "wins": 3,
+        "losses": 5
+      },
+      "show": {
+        "change": -0.6838000000000015,
+        "wins": 5,
+        "losses": 3
+      },
+      "afterUse": {
+        "change": -2.5478500000000004,
+        "wins": 6,
+        "losses": 2
+      },
+      "helperReady": {
+        "change": -31.43745,
+        "wins": 6,
+        "losses": 2
+      },
+      "cycles": {
+        "change": 17874796.0,
+        "wins": 3,
+        "losses": 5
+      },
+      "hostCpu": {
+        "change": -7.8125,
+        "wins": 4,
+        "losses": 2
+      },
+      "helperCpu": {
+        "change": 0.0,
+        "wins": 2,
+        "losses": 1
+      },
+      "worstBeat": {
+        "change": -35.335350000000005,
+        "wins": 8,
+        "losses": 0
+      },
+      "lag": {
+        "change": -4.13705,
+        "wins": 5,
+        "losses": 3
+      },
+      "allMax": {
+        "change": -50.762299999999996,
+        "wins": 8,
+        "losses": 0
+      },
+      "after": {
+        "change": -30.079849999999997,
+        "wins": 7,
+        "losses": 1
+      },
+      "shown": {
+        "change": -31.254499999999993,
+        "wins": 6,
+        "losses": 2
+      }
+    },
+    "check50-settle": {
+      "command": {
+        "change": -14.822150000000008,
+        "wins": 6,
+        "losses": 2
+      },
+      "ready": {
+        "change": -15.102000000000004,
+        "wins": 6,
+        "losses": 2
+      },
+      "beforeUse": {
+        "change": -3.8236500000000007,
+        "wins": 5,
+        "losses": 3
+      },
+      "show": {
+        "change": -1.3202500000000015,
+        "wins": 6,
+        "losses": 2
+      },
+      "afterUse": {
+        "change": -3.208100000000001,
+        "wins": 5,
+        "losses": 3
+      },
+      "helperReady": {
+        "change": 13.278649999999999,
+        "wins": 1,
+        "losses": 7
+      },
+      "cycles": {
+        "change": -4568533.0,
+        "wins": 5,
+        "losses": 3
+      },
+      "hostCpu": {
+        "change": 7.8125,
+        "wins": 2,
+        "losses": 4
+      },
+      "helperCpu": {
+        "change": 7.8125,
+        "wins": 2,
+        "losses": 4
+      },
+      "worstBeat": {
+        "change": -35.13465000000001,
+        "wins": 8,
+        "losses": 0
+      },
+      "lag": {
+        "change": 0.6278500000000005,
+        "wins": 3,
+        "losses": 5
+      },
+      "allMax": {
+        "change": -49.1675,
+        "wins": 8,
+        "losses": 0
+      },
+      "after": {
+        "change": 35.06765,
+        "wins": 0,
+        "losses": 8
+      },
+      "shown": {
+        "change": 13.372349999999997,
+        "wins": 1,
+        "losses": 7
+      }
+    },
+    "quick-settle": {
+      "command": {
+        "change": -14.271649999999994,
+        "wins": 6,
+        "losses": 2
+      },
+      "ready": {
+        "change": -14.06649999999999,
+        "wins": 6,
+        "losses": 2
+      },
+      "beforeUse": {
+        "change": -23.35835,
+        "wins": 5,
+        "losses": 3
+      },
+      "show": {
+        "change": -0.04749999999999943,
+        "wins": 4,
+        "losses": 4
+      },
+      "afterUse": {
+        "change": 0.5804500000000008,
+        "wins": 3,
+        "losses": 5
+      },
+      "helperReady": {
+        "change": 48.592349999999996,
+        "wins": 2,
+        "losses": 6
+      },
+      "cycles": {
+        "change": -23221663.0,
+        "wins": 5,
+        "losses": 3
+      },
+      "hostCpu": {
+        "change": 15.625,
+        "wins": 1,
+        "losses": 5
+      },
+      "helperCpu": {
+        "change": 15.625,
+        "wins": 1,
+        "losses": 5
+      },
+      "worstBeat": {
+        "change": 0.0964000000000027,
+        "wins": 3,
+        "losses": 5
+      },
+      "lag": {
+        "change": 2.1838500000000005,
+        "wins": 4,
+        "losses": 4
+      },
+      "allMax": {
+        "change": -0.07014999999999993,
+        "wins": 5,
+        "losses": 3
+      },
+      "after": {
+        "change": 65.80080000000001,
+        "wins": 0,
+        "losses": 8
+      },
+      "shown": {
+        "change": 48.775000000000006,
+        "wins": 2,
+        "losses": 6
+      }
+    }
+  },
+  "busy": 0,
+  "host": "auto",
+  "groups": 8
+}

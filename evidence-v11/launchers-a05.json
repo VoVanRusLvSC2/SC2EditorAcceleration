@@ -1,0 +1,185 @@
+{
+  "hashes": {
+    "SC2EditorAccelerator.exe": "0523731807843f0464f5fd11f5fa34e8ba4a1c3d31c7aebe5ad9a7eeb6a34df3",
+    "SC2 Editor Acceleration.exe": "6370bcd76f52a3df5e0c427966335e308ea36732cb6dad3d11e8d5f64f52d590",
+    "SC2 Editor Warm Start.exe": "df7f5ba66e7784dfe94f2752542833f2c26732a288ca39cbbea54ff60fbe23be"
+  },
+  "tests": [
+    {
+      "script": "editor_start.py",
+      "args": [
+        "--module",
+        "Text"
+      ],
+      "runtime": [
+        3,
+        13,
+        17
+      ],
+      "utf8": 1,
+      "venv": false,
+      "clock": true,
+      "boost": null,
+      "launcher": "SC2 Editor Acceleration.exe",
+      "unicode_path": true
+    },
+    {
+      "script": "editor_start.py",
+      "args": [
+        "--module",
+        "UI"
+      ],
+      "runtime": [
+        3,
+        13,
+        17
+      ],
+      "utf8": 1,
+      "venv": false,
+      "clock": true,
+      "boost": "0",
+      "launcher": "SC2 Editor Acceleration.exe",
+      "unicode_path": true
+    },
+    {
+      "script": "editor_start.py",
+      "args": [
+        "--warm",
+        "--module",
+        "Data"
+      ],
+      "runtime": [
+        3,
+        13,
+        17
+      ],
+      "utf8": 1,
+      "venv": false,
+      "clock": true,
+      "boost": null,
+      "launcher": "SC2 Editor Warm Start.exe",
+      "unicode_path": true
+    },
+    {
+      "script": "panel.py",
+      "args": [],
+      "runtime": [
+        3,
+        13,
+        17
+      ],
+      "utf8": 1,
+      "venv": false,
+      "clock": true,
+      "boost": null,
+      "launcher": "SC2EditorAccelerator.exe",
+      "unicode_path": false
+    },
+    {
+      "script": "direct_open.py",
+      "args": [
+        "--module",
+        "Overview Manager"
+      ],
+      "runtime": [
+        3,
+        13,
+        17
+      ],
+      "utf8": 1,
+      "venv": false,
+      "clock": true,
+      "boost": null,
+      "launcher": "SC2EditorAccelerator.exe",
+      "unicode_path": true
+    },
+    {
+      "script": "editor_start.py",
+      "args": [
+        "--module",
+        "Text"
+      ],
+      "runtime": [
+        3,
+        13,
+        17
+      ],
+      "utf8": 1,
+      "venv": true,
+      "clock": true,
+      "boost": null,
+      "launcher": "SC2 Editor Acceleration.exe",
+      "unicode_path": true
+    },
+    {
+      "script": "editor_start.py",
+      "args": [
+        "--module",
+        "UI"
+      ],
+      "runtime": [
+        3,
+        13,
+        17
+      ],
+      "utf8": 1,
+      "venv": true,
+      "clock": true,
+      "boost": "0",
+      "launcher": "SC2 Editor Acceleration.exe",
+      "unicode_path": true
+    },
+    {
+      "script": "editor_start.py",
+      "args": [
+        "--warm",
+        "--module",
+        "Data"
+      ],
+      "runtime": [
+        3,
+        13,
+        17
+      ],
+      "utf8": 1,
+      "venv": true,
+      "clock": true,
+      "boost": null,
+      "launcher": "SC2 Editor Warm Start.exe",
+      "unicode_path": true
+    },
+    {
+      "script": "panel.py",
+      "args": [],
+      "runtime": [
+        3,
+        13,
+        17
+      ],
+      "utf8": 1,
+      "venv": true,
+      "clock": true,
+      "boost": null,
+      "launcher": "SC2EditorAccelerator.exe",
+      "unicode_path": false
+    },
+    {
+      "script": "direct_open.py",
+      "args": [
+        "--module",
+        "Overview Manager"
+      ],
+      "runtime": [
+        3,
+        13,
+        17
+      ],
+      "utf8": 1,
+      "venv": true,
+      "clock": true,
+      "boost": null,
+      "launcher": "SC2EditorAccelerator.exe",
+      "unicode_path": true
+    }
+  ]
+}

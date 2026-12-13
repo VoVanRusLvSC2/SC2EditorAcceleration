@@ -14,12 +14,31 @@ static bool editorHost() {
         reinterpret_cast<LPCWSTR>(&editorHost),&library)!=FALSE;
 }
 
+static bool ready() {
+    static const bool enabled=[] {
+        if(!editorHost()) {
+            catalog::trace(nullptr,"host-rejected");
+            return false;
+        }
+        catalog::diagnostic::session.connect();
+        catalog::trace(nullptr,"extension-ready");
+        return true;
+    }();
+    return enabled;
+}
+
+extern "C" __declspec(dllexport) LRESULT CALLBACK EditorCatalogCreated(int code,WPARAM wp,LPARAM lp) {
+    // Limit this policy to the launcher's one verified editor GUI thread.
+    if(code==HCBT_CREATEWND && wp && lp && ready()) {
+        auto event=reinterpret_cast<const CBT_CREATEWNDW*>(lp);
+        if(event->lpcs) catalog::dispatch::created(reinterpret_cast<HWND>(wp),*event->lpcs);
+    }
+    return CallNextHookEx(nullptr,code,wp,lp);
+}
+
 extern "C" __declspec(dllexport) LRESULT CALLBACK EditorCatalogMessage(int code,WPARAM wp,LPARAM lp) {
     if (code==HC_ACTION && lp) {
-        static const bool enabled=editorHost();
-        static const bool recorded=(catalog::trace(nullptr,enabled?"extension-ready":"host-rejected"),true);
-        (void)recorded;
-        if (enabled) catalog::observeWindow(*reinterpret_cast<const CWPSTRUCT*>(lp));
+        if (ready()) catalog::measuredWindow(*reinterpret_cast<const CWPSTRUCT*>(lp));
     }
     return CallNextHookEx(nullptr,code,wp,lp);
 }

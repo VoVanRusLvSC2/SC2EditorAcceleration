@@ -1,0 +1,1821 @@
+{
+  "busy": 0,
+  "results": {
+    "10x2": {
+      "stats": {
+        "plain-read": {
+          "create": {
+            "n": 8,
+            "median": 2.018,
+            "p95": 4.1218,
+            "maximum": 4.1218
+          },
+          "fill": {
+            "n": 8,
+            "median": 86.9857,
+            "p95": 87.8757,
+            "maximum": 87.8757
+          },
+          "present": {
+            "n": 8,
+            "median": 0.58875,
+            "p95": 1.1388,
+            "maximum": 1.1388
+          },
+          "paint": {
+            "n": 8,
+            "median": 2.32075,
+            "p95": 3.1648,
+            "maximum": 3.1648
+          },
+          "show": {
+            "n": 8,
+            "median": 2.97375,
+            "p95": 3.7261,
+            "maximum": 3.7261
+          },
+          "expand": {
+            "n": 8,
+            "median": 19.8712,
+            "p95": 35.2868,
+            "maximum": 35.2868
+          },
+          "select": {
+            "n": 8,
+            "median": 2.0077499999999997,
+            "p95": 2.4819,
+            "maximum": 2.4819
+          },
+          "confirm": {
+            "n": 8,
+            "median": 0.00075,
+            "p95": 0.0017,
+            "maximum": 0.0017
+          },
+          "beforeUse": {
+            "n": 8,
+            "median": 92.06485,
+            "p95": 94.7719,
+            "maximum": 94.7719
+          },
+          "afterUse": {
+            "n": 8,
+            "median": 21.82445,
+            "p95": 37.7696,
+            "maximum": 37.7696
+          },
+          "choice": {
+            "n": 8,
+            "median": 115.31514999999999,
+            "p95": 132.4234,
+            "maximum": 132.4234
+          },
+          "ready": {
+            "n": 8,
+            "median": 115.31585,
+            "p95": 132.4243,
+            "maximum": 132.4243
+          },
+          "cleanup": {
+            "n": 8,
+            "median": 14.4714,
+            "p95": 26.3829,
+            "maximum": 26.3829
+          },
+          "total": {
+            "n": 8,
+            "median": 130.8777,
+            "p95": 148.0075,
+            "maximum": 148.0075
+          },
+          "setupCycles": {
+            "n": 8,
+            "median": 168306901.0,
+            "p95": 177581752,
+            "maximum": 177581752
+          },
+          "cycles": {
+            "n": 8,
+            "median": 213596996.0,
+            "p95": 240624282,
+            "maximum": 240624282
+          },
+          "private": {
+            "n": 8,
+            "median": 2459648.0,
+            "p95": 2580480,
+            "maximum": 2580480
+          },
+          "peak": {
+            "n": 8,
+            "median": 9349120.0,
+            "p95": 9388032,
+            "maximum": 9388032
+          },
+          "handles": {
+            "n": 8,
+            "median": 119.0,
+            "p95": 120,
+            "maximum": 120
+          },
+          "gdi": {
+            "n": 8,
+            "median": 8.0,
+            "p95": 8,
+            "maximum": 8
+          },
+          "user": {
+            "n": 8,
+            "median": 4.0,
+            "p95": 4,
+            "maximum": 4
+          },
+          "batch": {
+            "n": 8,
+            "median": 0.0,
+            "p95": 0,
+            "maximum": 0
+          },
+          "startBatch": {
+            "n": 8,
+            "median": 0.0,
+            "p95": 0,
+            "maximum": 0
+          }
+        },
+        "auto-read": {
+          "create": {
+            "n": 8,
+            "median": 2.29245,
+            "p95": 2.9662,
+            "maximum": 2.9662
+          },
+          "fill": {
+            "n": 8,
+            "median": 10.856300000000001,
+            "p95": 15.3558,
+            "maximum": 15.3558
+          },
+          "present": {
+            "n": 8,
+            "median": 221.7877,
+            "p95": 231.5634,
+            "maximum": 231.5634
+          },
+          "paint": {
+            "n": 8,
+            "median": 1.3780999999999999,
+            "p95": 3.8333,
+            "maximum": 3.8333
+          },
+          "show": {
+            "n": 8,
+            "median": 223.33425,
+            "p95": 233.3239,
+            "maximum": 233.3239
+          },
+          "expand": {
+            "n": 8,
+            "median": 16.85455,
+            "p95": 33.5673,
+            "maximum": 33.5673
+          },
+          "select": {
+            "n": 8,
+            "median": 2.1356,
+            "p95": 2.8737,
+            "maximum": 2.8737
+          },
+          "confirm": {
+            "n": 8,
+            "median": 0.00065,
+            "p95": 0.0027,
+            "maximum": 0.0027
+          },
+          "beforeUse": {
+            "n": 8,
+            "median": 237.61225000000002,
+            "p95": 247.0111,
+            "maximum": 247.0111
+          },
+          "afterUse": {
+            "n": 8,
+            "median": 19.24105,
+            "p95": 35.7698,
+            "maximum": 35.7698
+          },
+          "choice": {
+            "n": 8,
+            "median": 262.84195,
+            "p95": 265.728,
+            "maximum": 265.728
+          },
+          "ready": {
+            "n": 8,
+            "median": 262.84265000000005,
+            "p95": 265.7307,
+            "maximum": 265.7307
+          },
+          "cleanup": {
+            "n": 8,
+            "median": 14.8018,
+            "p95": 16.4073,
+            "maximum": 16.4073
+          },
+          "total": {
+            "n": 8,
+            "median": 279.44870000000003,
+            "p95": 282.9345,
+            "maximum": 282.9345
+          },
+          "setupCycles": {
+            "n": 8,
+            "median": 28002675.0,
+            "p95": 33914036,
+            "maximum": 33914036
+          },
+          "cycles": {
+            "n": 8,
+            "median": 574473520.0,
+            "p95": 593177732,
+            "maximum": 593177732
+          },
+          "private": {
+            "n": 8,
+            "median": 2312192.0,
+            "p95": 2347008,
+            "maximum": 2347008
+          },
+          "peak": {
+            "n": 8,
+            "median": 9390080.0,
+            "p95": 9416704,
+            "maximum": 9416704
+          },
+          "handles": {
+            "n": 8,
+            "median": 119.0,
+            "p95": 119,
+            "maximum": 119
+          },
+          "gdi": {
+            "n": 8,
+            "median": 8.0,
+            "p95": 8,
+            "maximum": 8
+          },
+          "user": {
+            "n": 8,
+            "median": 4.0,
+            "p95": 4,
+            "maximum": 4
+          },
+          "batch": {
+            "n": 8,
+            "median": 1.0,
+            "p95": 1,
+            "maximum": 1
+          },
+          "startBatch": {
+            "n": 8,
+            "median": 64.0,
+            "p95": 64,
+            "maximum": 64
+          }
+        },
+        "text-first": {
+          "create": {
+            "n": 8,
+            "median": 2.29055,
+            "p95": 3.1408,
+            "maximum": 3.1408
+          },
+          "fill": {
+            "n": 8,
+            "median": 83.8752,
+            "p95": 87.6157,
+            "maximum": 87.6157
+          },
+          "present": {
+            "n": 8,
+            "median": 0.8057,
+            "p95": 1.9279,
+            "maximum": 1.9279
+          },
+          "paint": {
+            "n": 8,
+            "median": 2.1031,
+            "p95": 3.7816,
+            "maximum": 3.7816
+          },
+          "show": {
+            "n": 8,
+            "median": 3.04265,
+            "p95": 4.3843,
+            "maximum": 4.3843
+          },
+          "expand": {
+            "n": 8,
+            "median": 18.872100000000003,
+            "p95": 30.1047,
+            "maximum": 30.1047
+          },
+          "select": {
+            "n": 8,
+            "median": 1.9497499999999999,
+            "p95": 2.0475,
+            "maximum": 2.0475
+          },
+          "confirm": {
+            "n": 8,
+            "median": 0.0006,
+            "p95": 0.0007,
+            "maximum": 0.0007
+          },
+          "beforeUse": {
+            "n": 8,
+            "median": 89.86580000000001,
+            "p95": 93.9908,
+            "maximum": 93.9908
+          },
+          "afterUse": {
+            "n": 8,
+            "median": 20.808799999999998,
+            "p95": 32.1473,
+            "maximum": 32.1473
+          },
+          "choice": {
+            "n": 8,
+            "median": 111.24985000000001,
+            "p95": 119.8725,
+            "maximum": 119.8725
+          },
+          "ready": {
+            "n": 8,
+            "median": 111.25045,
+            "p95": 119.8732,
+            "maximum": 119.8732
+          },
+          "cleanup": {
+            "n": 8,
+            "median": 13.74315,
+            "p95": 25.8698,
+            "maximum": 25.8698
+          },
+          "total": {
+            "n": 8,
+            "median": 128.7183,
+            "p95": 137.0306,
+            "maximum": 137.0306
+          },
+          "setupCycles": {
+            "n": 8,
+            "median": 170033728.0,
+            "p95": 172991534,
+            "maximum": 172991534
+          },
+          "cycles": {
+            "n": 8,
+            "median": 214443086.0,
+            "p95": 226049650,
+            "maximum": 226049650
+          },
+          "private": {
+            "n": 8,
+            "median": 2367488.0,
+            "p95": 2584576,
+            "maximum": 2584576
+          },
+          "peak": {
+            "n": 8,
+            "median": 9340928.0,
+            "p95": 9375744,
+            "maximum": 9375744
+          },
+          "handles": {
+            "n": 8,
+            "median": 119.0,
+            "p95": 119,
+            "maximum": 119
+          },
+          "gdi": {
+            "n": 8,
+            "median": 8.0,
+            "p95": 8,
+            "maximum": 8
+          },
+          "user": {
+            "n": 8,
+            "median": 4.0,
+            "p95": 4,
+            "maximum": 4
+          },
+          "batch": {
+            "n": 8,
+            "median": 0.0,
+            "p95": 0,
+            "maximum": 0
+          },
+          "startBatch": {
+            "n": 8,
+            "median": 0.0,
+            "p95": 0,
+            "maximum": 0
+          }
+        },
+        "text-frequent": {
+          "create": {
+            "n": 8,
+            "median": 2.1420500000000002,
+            "p95": 2.6219,
+            "maximum": 2.6219
+          },
+          "fill": {
+            "n": 8,
+            "median": 83.5421,
+            "p95": 93.0533,
+            "maximum": 93.0533
+          },
+          "present": {
+            "n": 8,
+            "median": 0.62235,
+            "p95": 1.5311,
+            "maximum": 1.5311
+          },
+          "paint": {
+            "n": 8,
+            "median": 2.2584,
+            "p95": 3.2355,
+            "maximum": 3.2355
+          },
+          "show": {
+            "n": 8,
+            "median": 2.92865,
+            "p95": 4.3345,
+            "maximum": 4.3345
+          },
+          "expand": {
+            "n": 8,
+            "median": 19.9987,
+            "p95": 32.2035,
+            "maximum": 32.2035
+          },
+          "select": {
+            "n": 8,
+            "median": 2.04055,
+            "p95": 3.0055,
+            "maximum": 3.0055
+          },
+          "confirm": {
+            "n": 8,
+            "median": 0.0007,
+            "p95": 0.0009,
+            "maximum": 0.0009
+          },
+          "beforeUse": {
+            "n": 8,
+            "median": 88.42245,
+            "p95": 99.1266,
+            "maximum": 99.1266
+          },
+          "afterUse": {
+            "n": 8,
+            "median": 21.97605,
+            "p95": 35.2097,
+            "maximum": 35.2097
+          },
+          "choice": {
+            "n": 8,
+            "median": 114.8355,
+            "p95": 121.9573,
+            "maximum": 121.9573
+          },
+          "ready": {
+            "n": 8,
+            "median": 114.83615,
+            "p95": 121.958,
+            "maximum": 121.958
+          },
+          "cleanup": {
+            "n": 8,
+            "median": 13.79365,
+            "p95": 15.0617,
+            "maximum": 15.0617
+          },
+          "total": {
+            "n": 8,
+            "median": 130.56035000000003,
+            "p95": 138.0767,
+            "maximum": 138.0767
+          },
+          "setupCycles": {
+            "n": 8,
+            "median": 165856287.0,
+            "p95": 174752244,
+            "maximum": 174752244
+          },
+          "cycles": {
+            "n": 8,
+            "median": 210121162.0,
+            "p95": 226713266,
+            "maximum": 226713266
+          },
+          "private": {
+            "n": 8,
+            "median": 2457600.0,
+            "p95": 2666496,
+            "maximum": 2666496
+          },
+          "peak": {
+            "n": 8,
+            "median": 9349120.0,
+            "p95": 9383936,
+            "maximum": 9383936
+          },
+          "handles": {
+            "n": 8,
+            "median": 119.0,
+            "p95": 119,
+            "maximum": 119
+          },
+          "gdi": {
+            "n": 8,
+            "median": 8.0,
+            "p95": 8,
+            "maximum": 8
+          },
+          "user": {
+            "n": 8,
+            "median": 4.0,
+            "p95": 4,
+            "maximum": 4
+          },
+          "batch": {
+            "n": 8,
+            "median": 0.0,
+            "p95": 0,
+            "maximum": 0
+          },
+          "startBatch": {
+            "n": 8,
+            "median": 0.0,
+            "p95": 0,
+            "maximum": 0
+          }
+        }
+      },
+      "pairs": {
+        "plain-read-auto-read": {
+          "fill": {
+            "change": -73.75025,
+            "wins": 8,
+            "losses": 0
+          },
+          "show": {
+            "change": 220.765,
+            "wins": 0,
+            "losses": 8
+          },
+          "beforeUse": {
+            "change": 148.4087,
+            "wins": 0,
+            "losses": 8
+          },
+          "expand": {
+            "change": -0.30905000000000005,
+            "wins": 4,
+            "losses": 4
+          },
+          "afterUse": {
+            "change": -0.19899999999999984,
+            "wins": 4,
+            "losses": 4
+          },
+          "choice": {
+            "change": 147.98674999999997,
+            "wins": 0,
+            "losses": 8
+          },
+          "ready": {
+            "change": 147.98695000000004,
+            "wins": 0,
+            "losses": 8
+          },
+          "total": {
+            "change": 146.56765000000001,
+            "wins": 0,
+            "losses": 8
+          },
+          "cycles": {
+            "change": 354184694.0,
+            "wins": 0,
+            "losses": 8
+          },
+          "private": {
+            "change": -145408.0,
+            "wins": 8,
+            "losses": 0
+          },
+          "peak": {
+            "change": 24576.0,
+            "wins": 0,
+            "losses": 8
+          }
+        },
+        "plain-read-text-first": {
+          "fill": {
+            "change": 0.37665000000000504,
+            "wins": 3,
+            "losses": 5
+          },
+          "show": {
+            "change": 0.41669999999999985,
+            "wins": 3,
+            "losses": 5
+          },
+          "beforeUse": {
+            "change": -0.5718999999999994,
+            "wins": 5,
+            "losses": 3
+          },
+          "expand": {
+            "change": -0.66235,
+            "wins": 5,
+            "losses": 3
+          },
+          "afterUse": {
+            "change": -0.6742500000000007,
+            "wins": 5,
+            "losses": 3
+          },
+          "choice": {
+            "change": -0.9647500000000022,
+            "wins": 5,
+            "losses": 3
+          },
+          "ready": {
+            "change": -0.9647000000000006,
+            "wins": 5,
+            "losses": 3
+          },
+          "total": {
+            "change": -2.9516000000000133,
+            "wins": 6,
+            "losses": 2
+          },
+          "cycles": {
+            "change": -754965.0,
+            "wins": 5,
+            "losses": 3
+          },
+          "private": {
+            "change": -12288.0,
+            "wins": 6,
+            "losses": 2
+          },
+          "peak": {
+            "change": 2048.0,
+            "wins": 3,
+            "losses": 4
+          }
+        },
+        "plain-read-text-frequent": {
+          "fill": {
+            "change": -1.3449999999999918,
+            "wins": 4,
+            "losses": 4
+          },
+          "show": {
+            "change": 0.07565000000000022,
+            "wins": 4,
+            "losses": 4
+          },
+          "beforeUse": {
+            "change": -1.314300000000003,
+            "wins": 4,
+            "losses": 4
+          },
+          "expand": {
+            "change": 0.3774999999999995,
+            "wins": 3,
+            "losses": 5
+          },
+          "afterUse": {
+            "change": 0.2503499999999992,
+            "wins": 3,
+            "losses": 5
+          },
+          "choice": {
+            "change": 1.2256499999999946,
+            "wins": 3,
+            "losses": 5
+          },
+          "ready": {
+            "change": 1.225200000000001,
+            "wins": 3,
+            "losses": 5
+          },
+          "total": {
+            "change": 0.047750000000000625,
+            "wins": 4,
+            "losses": 4
+          },
+          "cycles": {
+            "change": -3691975.0,
+            "wins": 6,
+            "losses": 2
+          },
+          "private": {
+            "change": -2048.0,
+            "wins": 4,
+            "losses": 3
+          },
+          "peak": {
+            "change": 0.0,
+            "wins": 4,
+            "losses": 4
+          }
+        },
+        "auto-read-text-first": {
+          "fill": {
+            "change": 72.97664999999999,
+            "wins": 0,
+            "losses": 8
+          },
+          "show": {
+            "change": -220.25029999999998,
+            "wins": 8,
+            "losses": 0
+          },
+          "beforeUse": {
+            "change": -148.4959,
+            "wins": 8,
+            "losses": 0
+          },
+          "expand": {
+            "change": 1.9407000000000014,
+            "wins": 3,
+            "losses": 5
+          },
+          "afterUse": {
+            "change": 1.4978000000000016,
+            "wins": 3,
+            "losses": 5
+          },
+          "choice": {
+            "change": -150.30935,
+            "wins": 8,
+            "losses": 0
+          },
+          "ready": {
+            "change": -150.30940000000004,
+            "wins": 8,
+            "losses": 0
+          },
+          "total": {
+            "change": -151.74255,
+            "wins": 8,
+            "losses": 0
+          },
+          "cycles": {
+            "change": -362384265.0,
+            "wins": 8,
+            "losses": 0
+          },
+          "private": {
+            "change": 59392.0,
+            "wins": 0,
+            "losses": 8
+          },
+          "peak": {
+            "change": -34816.0,
+            "wins": 8,
+            "losses": 0
+          }
+        },
+        "auto-read-text-frequent": {
+          "fill": {
+            "change": 72.62365,
+            "wins": 0,
+            "losses": 8
+          },
+          "show": {
+            "change": -220.23815000000002,
+            "wins": 8,
+            "losses": 0
+          },
+          "beforeUse": {
+            "change": -146.94955,
+            "wins": 8,
+            "losses": 0
+          },
+          "expand": {
+            "change": 2.353749999999998,
+            "wins": 3,
+            "losses": 5
+          },
+          "afterUse": {
+            "change": 2.68445,
+            "wins": 3,
+            "losses": 5
+          },
+          "choice": {
+            "change": -146.73705,
+            "wins": 8,
+            "losses": 0
+          },
+          "ready": {
+            "change": -146.737,
+            "wins": 8,
+            "losses": 0
+          },
+          "total": {
+            "change": -147.37439999999998,
+            "wins": 8,
+            "losses": 0
+          },
+          "cycles": {
+            "change": -361373725.0,
+            "wins": 8,
+            "losses": 0
+          },
+          "private": {
+            "change": 145408.0,
+            "wins": 0,
+            "losses": 8
+          },
+          "peak": {
+            "change": -28672.0,
+            "wins": 8,
+            "losses": 0
+          }
+        },
+        "text-first-text-frequent": {
+          "fill": {
+            "change": -0.3868000000000009,
+            "wins": 5,
+            "losses": 3
+          },
+          "show": {
+            "change": -0.18494999999999995,
+            "wins": 4,
+            "losses": 4
+          },
+          "beforeUse": {
+            "change": 0.16619999999999635,
+            "wins": 4,
+            "losses": 4
+          },
+          "expand": {
+            "change": 0.6172999999999984,
+            "wins": 3,
+            "losses": 5
+          },
+          "afterUse": {
+            "change": 0.6399500000000007,
+            "wins": 3,
+            "losses": 5
+          },
+          "choice": {
+            "change": 2.909399999999998,
+            "wins": 3,
+            "losses": 5
+          },
+          "ready": {
+            "change": 2.9093500000000034,
+            "wins": 3,
+            "losses": 5
+          },
+          "total": {
+            "change": 4.399100000000011,
+            "wins": 3,
+            "losses": 5
+          },
+          "cycles": {
+            "change": -176291.0,
+            "wins": 4,
+            "losses": 4
+          },
+          "private": {
+            "change": 8192.0,
+            "wins": 3,
+            "losses": 5
+          },
+          "peak": {
+            "change": 2048.0,
+            "wins": 3,
+            "losses": 4
+          }
+        }
+      }
+    },
+    "25x1": {
+      "stats": {
+        "plain-read": {
+          "create": {
+            "n": 8,
+            "median": 1.9044,
+            "p95": 2.6687,
+            "maximum": 2.6687
+          },
+          "fill": {
+            "n": 8,
+            "median": 40.041650000000004,
+            "p95": 96.6782,
+            "maximum": 96.6782
+          },
+          "present": {
+            "n": 8,
+            "median": 0.5903,
+            "p95": 0.7789,
+            "maximum": 0.7789
+          },
+          "paint": {
+            "n": 8,
+            "median": 1.80175,
+            "p95": 2.8582,
+            "maximum": 2.8582
+          },
+          "show": {
+            "n": 8,
+            "median": 2.4206000000000003,
+            "p95": 3.4463,
+            "maximum": 3.4463
+          },
+          "expand": {
+            "n": 8,
+            "median": 16.3315,
+            "p95": 19.8047,
+            "maximum": 19.8047
+          },
+          "select": {
+            "n": 8,
+            "median": 3.52495,
+            "p95": 4.3695,
+            "maximum": 4.3695
+          },
+          "confirm": {
+            "n": 8,
+            "median": 0.00075,
+            "p95": 0.0034,
+            "maximum": 0.0034
+          },
+          "beforeUse": {
+            "n": 8,
+            "median": 45.4551,
+            "p95": 102.7513,
+            "maximum": 102.7513
+          },
+          "afterUse": {
+            "n": 8,
+            "median": 20.24705,
+            "p95": 23.4938,
+            "maximum": 23.4938
+          },
+          "choice": {
+            "n": 8,
+            "median": 66.0824,
+            "p95": 123.6472,
+            "maximum": 123.6472
+          },
+          "ready": {
+            "n": 8,
+            "median": 66.08445,
+            "p95": 123.6478,
+            "maximum": 123.6478
+          },
+          "cleanup": {
+            "n": 8,
+            "median": 11.6797,
+            "p95": 14.6023,
+            "maximum": 14.6023
+          },
+          "total": {
+            "n": 8,
+            "median": 80.3666,
+            "p95": 136.437,
+            "maximum": 136.437
+          },
+          "setupCycles": {
+            "n": 8,
+            "median": 82985185.0,
+            "p95": 133549806,
+            "maximum": 133549806
+          },
+          "cycles": {
+            "n": 8,
+            "median": 127133291.0,
+            "p95": 184577830,
+            "maximum": 184577830
+          },
+          "private": {
+            "n": 8,
+            "median": 2244608.0,
+            "p95": 2347008,
+            "maximum": 2347008
+          },
+          "peak": {
+            "n": 8,
+            "median": 9349120.0,
+            "p95": 9388032,
+            "maximum": 9388032
+          },
+          "handles": {
+            "n": 8,
+            "median": 119.0,
+            "p95": 120,
+            "maximum": 120
+          },
+          "gdi": {
+            "n": 8,
+            "median": 8.0,
+            "p95": 8,
+            "maximum": 8
+          },
+          "user": {
+            "n": 8,
+            "median": 4.0,
+            "p95": 4,
+            "maximum": 4
+          },
+          "batch": {
+            "n": 8,
+            "median": 0.0,
+            "p95": 0,
+            "maximum": 0
+          },
+          "startBatch": {
+            "n": 8,
+            "median": 0.0,
+            "p95": 0,
+            "maximum": 0
+          }
+        },
+        "auto-read": {
+          "create": {
+            "n": 8,
+            "median": 2.5180499999999997,
+            "p95": 4.9916,
+            "maximum": 4.9916
+          },
+          "fill": {
+            "n": 8,
+            "median": 11.05135,
+            "p95": 23.9982,
+            "maximum": 23.9982
+          },
+          "present": {
+            "n": 8,
+            "median": 236.788,
+            "p95": 245.1483,
+            "maximum": 245.1483
+          },
+          "paint": {
+            "n": 8,
+            "median": 1.35955,
+            "p95": 1.6202,
+            "maximum": 1.6202
+          },
+          "show": {
+            "n": 8,
+            "median": 237.8272,
+            "p95": 246.4868,
+            "maximum": 246.4868
+          },
+          "expand": {
+            "n": 8,
+            "median": 12.1511,
+            "p95": 19.355,
+            "maximum": 19.355
+          },
+          "select": {
+            "n": 8,
+            "median": 3.60105,
+            "p95": 3.8065,
+            "maximum": 3.8065
+          },
+          "confirm": {
+            "n": 8,
+            "median": 0.0007,
+            "p95": 0.0015,
+            "maximum": 0.0015
+          },
+          "beforeUse": {
+            "n": 8,
+            "median": 253.7851,
+            "p95": 266.2417,
+            "maximum": 266.2417
+          },
+          "afterUse": {
+            "n": 8,
+            "median": 15.9526,
+            "p95": 22.8842,
+            "maximum": 22.8842
+          },
+          "choice": {
+            "n": 8,
+            "median": 270.66380000000004,
+            "p95": 279.6536,
+            "maximum": 279.6536
+          },
+          "ready": {
+            "n": 8,
+            "median": 270.66445,
+            "p95": 279.6543,
+            "maximum": 279.6543
+          },
+          "cleanup": {
+            "n": 8,
+            "median": 12.26805,
+            "p95": 12.9591,
+            "maximum": 12.9591
+          },
+          "total": {
+            "n": 8,
+            "median": 284.93115,
+            "p95": 293.7699,
+            "maximum": 293.7699
+          },
+          "setupCycles": {
+            "n": 8,
+            "median": 29413126.0,
+            "p95": 37602054,
+            "maximum": 37602054
+          },
+          "cycles": {
+            "n": 8,
+            "median": 606282042.0,
+            "p95": 617910556,
+            "maximum": 617910556
+          },
+          "private": {
+            "n": 8,
+            "median": 2295808.0,
+            "p95": 2330624,
+            "maximum": 2330624
+          },
+          "peak": {
+            "n": 8,
+            "median": 9381888.0,
+            "p95": 9416704,
+            "maximum": 9416704
+          },
+          "handles": {
+            "n": 8,
+            "median": 119.0,
+            "p95": 119,
+            "maximum": 119
+          },
+          "gdi": {
+            "n": 8,
+            "median": 8.0,
+            "p95": 8,
+            "maximum": 8
+          },
+          "user": {
+            "n": 8,
+            "median": 4.0,
+            "p95": 4,
+            "maximum": 4
+          },
+          "batch": {
+            "n": 8,
+            "median": 1.0,
+            "p95": 1,
+            "maximum": 1
+          },
+          "startBatch": {
+            "n": 8,
+            "median": 64.0,
+            "p95": 64,
+            "maximum": 64
+          }
+        },
+        "text-first": {
+          "create": {
+            "n": 8,
+            "median": 2.0712,
+            "p95": 3.3037,
+            "maximum": 3.3037
+          },
+          "fill": {
+            "n": 8,
+            "median": 40.12175,
+            "p95": 41.6834,
+            "maximum": 41.6834
+          },
+          "present": {
+            "n": 8,
+            "median": 0.6205,
+            "p95": 1.502,
+            "maximum": 1.502
+          },
+          "paint": {
+            "n": 8,
+            "median": 2.4047,
+            "p95": 3.439,
+            "maximum": 3.439
+          },
+          "show": {
+            "n": 8,
+            "median": 3.30145,
+            "p95": 4.0657,
+            "maximum": 4.0657
+          },
+          "expand": {
+            "n": 8,
+            "median": 16.864150000000002,
+            "p95": 18.871,
+            "maximum": 18.871
+          },
+          "select": {
+            "n": 8,
+            "median": 3.54225,
+            "p95": 3.6957,
+            "maximum": 3.6957
+          },
+          "confirm": {
+            "n": 8,
+            "median": 0.00065,
+            "p95": 0.0013,
+            "maximum": 0.0013
+          },
+          "beforeUse": {
+            "n": 8,
+            "median": 44.64595,
+            "p95": 48.6466,
+            "maximum": 48.6466
+          },
+          "afterUse": {
+            "n": 8,
+            "median": 20.365450000000003,
+            "p95": 22.3965,
+            "maximum": 22.3965
+          },
+          "choice": {
+            "n": 8,
+            "median": 65.83825,
+            "p95": 69.0573,
+            "maximum": 69.0573
+          },
+          "ready": {
+            "n": 8,
+            "median": 65.83924999999999,
+            "p95": 69.0579,
+            "maximum": 69.0579
+          },
+          "cleanup": {
+            "n": 8,
+            "median": 11.921700000000001,
+            "p95": 15.4022,
+            "maximum": 15.4022
+          },
+          "total": {
+            "n": 8,
+            "median": 79.2926,
+            "p95": 84.585,
+            "maximum": 84.585
+          },
+          "setupCycles": {
+            "n": 8,
+            "median": 82309869.0,
+            "p95": 87013382,
+            "maximum": 87013382
+          },
+          "cycles": {
+            "n": 8,
+            "median": 126992882.0,
+            "p95": 140027018,
+            "maximum": 140027018
+          },
+          "private": {
+            "n": 8,
+            "median": 2318336.0,
+            "p95": 2428928,
+            "maximum": 2428928
+          },
+          "peak": {
+            "n": 8,
+            "median": 9347072.0,
+            "p95": 9375744,
+            "maximum": 9375744
+          },
+          "handles": {
+            "n": 8,
+            "median": 119.0,
+            "p95": 119,
+            "maximum": 119
+          },
+          "gdi": {
+            "n": 8,
+            "median": 8.0,
+            "p95": 8,
+            "maximum": 8
+          },
+          "user": {
+            "n": 8,
+            "median": 4.0,
+            "p95": 4,
+            "maximum": 4
+          },
+          "batch": {
+            "n": 8,
+            "median": 0.0,
+            "p95": 0,
+            "maximum": 0
+          },
+          "startBatch": {
+            "n": 8,
+            "median": 0.0,
+            "p95": 0,
+            "maximum": 0
+          }
+        },
+        "text-frequent": {
+          "create": {
+            "n": 8,
+            "median": 2.5002500000000003,
+            "p95": 3.3151,
+            "maximum": 3.3151
+          },
+          "fill": {
+            "n": 8,
+            "median": 39.4289,
+            "p95": 43.0801,
+            "maximum": 43.0801
+          },
+          "present": {
+            "n": 8,
+            "median": 0.6007,
+            "p95": 0.6362,
+            "maximum": 0.6362
+          },
+          "paint": {
+            "n": 8,
+            "median": 2.2494500000000004,
+            "p95": 3.5322,
+            "maximum": 3.5322
+          },
+          "show": {
+            "n": 8,
+            "median": 2.85015,
+            "p95": 4.1525,
+            "maximum": 4.1525
+          },
+          "expand": {
+            "n": 8,
+            "median": 16.3408,
+            "p95": 19.7188,
+            "maximum": 19.7188
+          },
+          "select": {
+            "n": 8,
+            "median": 3.5807,
+            "p95": 3.9395,
+            "maximum": 3.9395
+          },
+          "confirm": {
+            "n": 8,
+            "median": 0.0007,
+            "p95": 0.001,
+            "maximum": 0.001
+          },
+          "beforeUse": {
+            "n": 8,
+            "median": 45.25765,
+            "p95": 49.9577,
+            "maximum": 49.9577
+          },
+          "afterUse": {
+            "n": 8,
+            "median": 19.92925,
+            "p95": 23.6593,
+            "maximum": 23.6593
+          },
+          "choice": {
+            "n": 8,
+            "median": 66.20915,
+            "p95": 73.616,
+            "maximum": 73.616
+          },
+          "ready": {
+            "n": 8,
+            "median": 66.20985,
+            "p95": 73.617,
+            "maximum": 73.617
+          },
+          "cleanup": {
+            "n": 8,
+            "median": 10.999500000000001,
+            "p95": 13.6383,
+            "maximum": 13.6383
+          },
+          "total": {
+            "n": 8,
+            "median": 79.504,
+            "p95": 86.9954,
+            "maximum": 86.9954
+          },
+          "setupCycles": {
+            "n": 8,
+            "median": 82938889.0,
+            "p95": 86313328,
+            "maximum": 86313328
+          },
+          "cycles": {
+            "n": 8,
+            "median": 127150641.0,
+            "p95": 140933664,
+            "maximum": 140933664
+          },
+          "private": {
+            "n": 8,
+            "median": 2281472.0,
+            "p95": 2338816,
+            "maximum": 2338816
+          },
+          "peak": {
+            "n": 8,
+            "median": 9349120.0,
+            "p95": 9383936,
+            "maximum": 9383936
+          },
+          "handles": {
+            "n": 8,
+            "median": 119.0,
+            "p95": 119,
+            "maximum": 119
+          },
+          "gdi": {
+            "n": 8,
+            "median": 8.0,
+            "p95": 8,
+            "maximum": 8
+          },
+          "user": {
+            "n": 8,
+            "median": 4.0,
+            "p95": 4,
+            "maximum": 4
+          },
+          "batch": {
+            "n": 8,
+            "median": 0.0,
+            "p95": 0,
+            "maximum": 0
+          },
+          "startBatch": {
+            "n": 8,
+            "median": 0.0,
+            "p95": 0,
+            "maximum": 0
+          }
+        }
+      },
+      "pairs": {
+        "plain-read-auto-read": {
+          "fill": {
+            "change": -28.8973,
+            "wins": 8,
+            "losses": 0
+          },
+          "show": {
+            "change": 236.34825,
+            "wins": 0,
+            "losses": 8
+          },
+          "beforeUse": {
+            "change": 207.84980000000002,
+            "wins": 0,
+            "losses": 8
+          },
+          "expand": {
+            "change": -3.1095999999999995,
+            "wins": 6,
+            "losses": 2
+          },
+          "afterUse": {
+            "change": -3.015250000000001,
+            "wins": 6,
+            "losses": 2
+          },
+          "choice": {
+            "change": 201.1146,
+            "wins": 0,
+            "losses": 8
+          },
+          "ready": {
+            "change": 201.114,
+            "wins": 0,
+            "losses": 8
+          },
+          "total": {
+            "change": 201.42975,
+            "wins": 0,
+            "losses": 8
+          },
+          "cycles": {
+            "change": 466884929.0,
+            "wins": 0,
+            "losses": 8
+          },
+          "private": {
+            "change": 34816.0,
+            "wins": 3,
+            "losses": 5
+          },
+          "peak": {
+            "change": 24576.0,
+            "wins": 0,
+            "losses": 7
+          }
+        },
+        "plain-read-text-first": {
+          "fill": {
+            "change": -0.36590000000000344,
+            "wins": 4,
+            "losses": 4
+          },
+          "show": {
+            "change": 0.4183999999999999,
+            "wins": 2,
+            "losses": 6
+          },
+          "beforeUse": {
+            "change": 0.3340999999999994,
+            "wins": 3,
+            "losses": 5
+          },
+          "expand": {
+            "change": -0.06390000000000029,
+            "wins": 4,
+            "losses": 4
+          },
+          "afterUse": {
+            "change": -0.04494999999999827,
+            "wins": 4,
+            "losses": 4
+          },
+          "choice": {
+            "change": 0.666400000000003,
+            "wins": 3,
+            "losses": 5
+          },
+          "ready": {
+            "change": 0.6666000000000025,
+            "wins": 3,
+            "losses": 5
+          },
+          "total": {
+            "change": -0.5112499999999898,
+            "wins": 4,
+            "losses": 4
+          },
+          "cycles": {
+            "change": -304540.0,
+            "wins": 4,
+            "losses": 4
+          },
+          "private": {
+            "change": 0.0,
+            "wins": 4,
+            "losses": 4
+          },
+          "peak": {
+            "change": 2048.0,
+            "wins": 3,
+            "losses": 4
+          }
+        },
+        "plain-read-text-frequent": {
+          "fill": {
+            "change": -0.5126500000000007,
+            "wins": 5,
+            "losses": 3
+          },
+          "show": {
+            "change": 0.47224999999999984,
+            "wins": 2,
+            "losses": 6
+          },
+          "beforeUse": {
+            "change": 0.8170500000000018,
+            "wins": 3,
+            "losses": 5
+          },
+          "expand": {
+            "change": 0.21575000000000077,
+            "wins": 3,
+            "losses": 5
+          },
+          "afterUse": {
+            "change": -0.0840500000000004,
+            "wins": 4,
+            "losses": 4
+          },
+          "choice": {
+            "change": -0.32614999999999483,
+            "wins": 4,
+            "losses": 4
+          },
+          "ready": {
+            "change": -0.32750000000000057,
+            "wins": 4,
+            "losses": 4
+          },
+          "total": {
+            "change": -1.987099999999998,
+            "wins": 6,
+            "losses": 2
+          },
+          "cycles": {
+            "change": -1371830.0,
+            "wins": 6,
+            "losses": 2
+          },
+          "private": {
+            "change": 6144.0,
+            "wins": 2,
+            "losses": 5
+          },
+          "peak": {
+            "change": 0.0,
+            "wins": 4,
+            "losses": 4
+          }
+        },
+        "auto-read-text-first": {
+          "fill": {
+            "change": 28.630149999999997,
+            "wins": 0,
+            "losses": 8
+          },
+          "show": {
+            "change": -235.69279999999998,
+            "wins": 8,
+            "losses": 0
+          },
+          "beforeUse": {
+            "change": -206.0508,
+            "wins": 8,
+            "losses": 0
+          },
+          "expand": {
+            "change": 3.905599999999999,
+            "wins": 1,
+            "losses": 7
+          },
+          "afterUse": {
+            "change": 3.6976000000000013,
+            "wins": 1,
+            "losses": 7
+          },
+          "choice": {
+            "change": -204.91035,
+            "wins": 8,
+            "losses": 0
+          },
+          "ready": {
+            "change": -204.91040000000004,
+            "wins": 8,
+            "losses": 0
+          },
+          "total": {
+            "change": -203.88420000000002,
+            "wins": 8,
+            "losses": 0
+          },
+          "cycles": {
+            "change": -473384914.0,
+            "wins": 8,
+            "losses": 0
+          },
+          "private": {
+            "change": -10240.0,
+            "wins": 6,
+            "losses": 2
+          },
+          "peak": {
+            "change": -30720.0,
+            "wins": 7,
+            "losses": 0
+          }
+        },
+        "auto-read-text-frequent": {
+          "fill": {
+            "change": 28.16265,
+            "wins": 0,
+            "losses": 8
+          },
+          "show": {
+            "change": -235.64135,
+            "wins": 8,
+            "losses": 0
+          },
+          "beforeUse": {
+            "change": -207.6866,
+            "wins": 8,
+            "losses": 0
+          },
+          "expand": {
+            "change": 3.4929999999999994,
+            "wins": 2,
+            "losses": 6
+          },
+          "afterUse": {
+            "change": 3.2696500000000004,
+            "wins": 2,
+            "losses": 6
+          },
+          "choice": {
+            "change": -204.41695,
+            "wins": 8,
+            "losses": 0
+          },
+          "ready": {
+            "change": -204.41695,
+            "wins": 8,
+            "losses": 0
+          },
+          "total": {
+            "change": -205.3742,
+            "wins": 8,
+            "losses": 0
+          },
+          "cycles": {
+            "change": -473300921.0,
+            "wins": 8,
+            "losses": 0
+          },
+          "private": {
+            "change": -18432.0,
+            "wins": 6,
+            "losses": 2
+          },
+          "peak": {
+            "change": -28672.0,
+            "wins": 8,
+            "losses": 0
+          }
+        },
+        "text-first-text-frequent": {
+          "fill": {
+            "change": -0.28245000000000076,
+            "wins": 5,
+            "losses": 3
+          },
+          "show": {
+            "change": -0.05090000000000017,
+            "wins": 5,
+            "losses": 3
+          },
+          "beforeUse": {
+            "change": 0.3103000000000016,
+            "wins": 3,
+            "losses": 5
+          },
+          "expand": {
+            "change": 0.40270000000000117,
+            "wins": 4,
+            "losses": 4
+          },
+          "afterUse": {
+            "change": 0.4416499999999992,
+            "wins": 4,
+            "losses": 4
+          },
+          "choice": {
+            "change": 0.19464999999999577,
+            "wins": 4,
+            "losses": 4
+          },
+          "ready": {
+            "change": 0.19460000000000477,
+            "wins": 4,
+            "losses": 4
+          },
+          "total": {
+            "change": -0.3776499999999956,
+            "wins": 4,
+            "losses": 4
+          },
+          "cycles": {
+            "change": -298381.0,
+            "wins": 4,
+            "losses": 4
+          },
+          "private": {
+            "change": 2048.0,
+            "wins": 4,
+            "losses": 4
+          },
+          "peak": {
+            "change": 2048.0,
+            "wins": 3,
+            "losses": 4
+          }
+        }
+      }
+    }
+  }
+}

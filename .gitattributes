@@ -1,5 +1,12 @@
 * text=auto eol=lf
 *.cmd text eol=crlf
+setup-v11.cmd text eol=lf
 # Keep the SHA-256 inputs of verify_pairs_v10.py byte-identical across checkouts.
 evidence-v10/**/*.csv -text whitespace=cr-at-eol
+# Keep the raw V11 measurement bytes and ledger stable across hosts.
+evidence-v11/**/*.json -text whitespace=cr-at-eol
+evidence-v11/**/*.jsonl -text whitespace=cr-at-eol
+evidence-v11/**/*.gz binary
+evidence-v11/**/*.csv -text whitespace=cr-at-eol
+V11_WORKLOG.csv -text whitespace=cr-at-eol
 *.patch text eol=lf whitespace=-blank-at-eol

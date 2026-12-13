@@ -8,6 +8,7 @@ import time
 import os
 from pathlib import Path
 import subprocess
+import threading
 
 from project_paths import GAME
 
@@ -16,12 +17,17 @@ LIBRARY = Path(__file__).with_name("bin") / "SC2EditorCatalog.dll"
 SUPPORTED = "c31f1ac714f237a0190179f5dbb49298c8e2dbcbda30008297a316b1b18394c4"
 
 
+_log_lock = threading.Lock()
+
+
 def record(event, **fields):
     destination = os.getenv("SC2_ACCEL_LAUNCH_LOG")
     if destination:
+        at = time.perf_counter()
         try:
-            with open(destination, "a", encoding="utf8") as log:
-                print(json.dumps(dict(event=event, qpc=time.perf_counter(), **fields)), file=log)
+            line = json.dumps(dict(event=event, qpc=at, **fields))
+            with _log_lock, open(destination, "a", encoding="utf8") as log:
+                print(line, file=log)
         except OSError:
             pass
 
@@ -34,8 +40,10 @@ def compatibility(executable):
     try:
         if not executable.samefile(GAME / "Support64/SC2Editor_x64.exe"):
             return "wrong-editor"
+        record("hash-begin")
         with executable.open("rb") as stream:
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        record("hash-end")
         record("editor-identity", sha256=digest)
         return "compatible" if digest == SUPPORTED else "unsupported-version"
     except OSError:
@@ -52,12 +60,13 @@ def start_editor(command):
 
     exe = Path(command[0])
     extension = None
+    localized = os.getenv("SC2_V11_DISPATCH", "1") == "1"
     reason = compatibility(exe)
     record("compatibility", reason=reason)
     if reason == "compatible":
         try:
             dll = c.WinDLL(str(LIBRARY))
-            callback = dll.EditorCatalogMessage
+            callback = dll.EditorCatalogCreated if localized else dll.EditorCatalogMessage
             extension = dll
         except (OSError, AttributeError) as exc:
             record("library-error", reason=type(exc).__name__)
@@ -73,6 +82,16 @@ def start_editor(command):
     user.SetWindowsHookExW.restype = w.HANDLE
     user.UnhookWindowsHookEx.argtypes = [w.HANDLE]
     env = dict(os.environ, SC2_ACCEL_CATALOG_HOST=str(exe))
+    if localized:
+        # Child-only defaults. Leave control groups and redraw policy independently reversible.
+        for option in ("TREE_FORWARD", "TREE_ACTIVE", "TREE_READ", "TREE_COUNT",
+                       "WAIT_ROWS", "NATIVE_PATH", "QUERY_WIDE", "TREE_SHAPE"):
+            env.setdefault("SC2_V11_" + option, "1")
+        env.setdefault("SC2_V11_TREE_TEXT", "3")
+        env.setdefault("SC2_V11_TREE_BATCH", "0")
+        record("catalog-policy", mode="created", batch=env["SC2_V11_TREE_BATCH"])
+    else:
+        record("catalog-policy", mode="legacy")
     process, thread, pid, tid = win32process.CreateProcess(
         str(exe), subprocess.list2cmdline(command), None, None, False, 0,
         env, str(exe.parent), win32process.STARTUPINFO()
@@ -86,7 +105,7 @@ def start_editor(command):
             import win32event
             for attempt in (1,2):
                 try:
-                    hook = user.SetWindowsHookExW(4,callback,extension._handle,tid)
+                    hook = user.SetWindowsHookExW(5 if localized else 4,callback,extension._handle,tid)
                 except OSError as exc:
                     code=exc.winerror
                 else:

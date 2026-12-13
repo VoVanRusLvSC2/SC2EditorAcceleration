@@ -82,6 +82,10 @@ void launch(){
     auto slash=root.find_last_of(L'\\');
     if(slash==String::npos) throw L"Некорректный путь лаунчера.";
     root.resize(slash+1);
+    // Resolve only the venv installed next to this launcher. Never search the caller's CWD.
+    const auto local=root+L".venv\\Scripts\\pythonw.exe";
+    const bool isolated=file(root+L".venv\\pyvenv.cfg") && file(local);
+    const String runtime=isolated?L" -X utf8 ":L" -3.13 -X utf8 ";
     int i=1;
 #ifdef FAST_EDITOR
 #ifdef WARM_START
@@ -105,11 +109,11 @@ void launch(){
     if((left>1 && !direct) || (left==1 && !wcsncmp(args.values[i],L"--",2)))
         throw L"Параметры запуска [--boost-open | --no-boost-open] [--warm] [--module NAME] [MAP].";
     String script=root+L"editor_start.py";
-    String options=L" -3.11 -X utf8 "+argument(script);
+    String options=runtime+argument(script);
     if(warm) options+=L" --warm";
 #else
     String script=root+(direct?L"direct_open.py":L"panel.py");
-    String options=L" -3 "+argument(script);
+    String options=runtime+argument(script);
 #endif
     if(!file(script)) throw L"Скрипт запуска отсутствует. Проверьте распаковку сборки.";
     if(direct){
@@ -127,7 +131,7 @@ void launch(){
         set(L"SC2_ACCEL_LAUNCH_TICKS",std::to_wstring(entry.QuadPart));
         set(L"SC2_ACCEL_LAUNCH_HZ",std::to_wstring(hz.QuadPart));
     }
-    auto exe=pythonLauncher();
+    auto exe=isolated?local:pythonLauncher();
     auto command=argument(exe)+options;
     STARTUPINFOW si{};si.cb=sizeof(si);
     PROCESS_INFORMATION process{};

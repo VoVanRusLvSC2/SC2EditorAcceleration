@@ -1,0 +1,759 @@
+{
+  "busy": 0,
+  "stats": {
+    "normal": {
+      "request_ms": {
+        "n": 8,
+        "median": 0.022949999999999998,
+        "p95": 0.0451,
+        "max": 0.0451
+      },
+      "response_ms": {
+        "n": 8,
+        "median": 34.6325,
+        "p95": 51.8608,
+        "max": 51.8608
+      },
+      "choice_ms": {
+        "n": 8,
+        "median": 49.70695,
+        "p95": 65.5535,
+        "max": 65.5535
+      },
+      "full_ms": {
+        "n": 8,
+        "median": 49.732749999999996,
+        "p95": 65.5779,
+        "max": 65.5779
+      },
+      "fill_ms": {
+        "n": 8,
+        "median": 19.32775,
+        "p95": 25.5545,
+        "max": 25.5545
+      },
+      "insert_ms": {
+        "n": 8,
+        "median": 7.4483999999999995,
+        "p95": 24.6441,
+        "max": 24.6441
+      },
+      "before_fill": 0,
+      "before_choice": 0,
+      "cpu_ms": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 15.625,
+        "max": 15.625
+      },
+      "cycles": {
+        "n": 8,
+        "median": 72962636.0,
+        "p95": 120307096,
+        "max": 120307096
+      },
+      "private": {
+        "n": 8,
+        "median": 1644544.0,
+        "p95": 1650688,
+        "max": 1650688
+      },
+      "change": 0.0,
+      "wins": 0
+    },
+    "pre": {
+      "request_ms": {
+        "n": 8,
+        "median": 0.5907,
+        "p95": 0.6471,
+        "max": 0.6471
+      },
+      "response_ms": {
+        "n": 8,
+        "median": 30.49615,
+        "p95": 94.0189,
+        "max": 94.0189
+      },
+      "choice_ms": {
+        "n": 8,
+        "median": 45.137550000000005,
+        "p95": 109.9007,
+        "max": 109.9007
+      },
+      "full_ms": {
+        "n": 8,
+        "median": 45.757,
+        "p95": 110.5146,
+        "max": 110.5146
+      },
+      "fill_ms": {
+        "n": 8,
+        "median": 19.63705,
+        "p95": 54.0275,
+        "max": 54.0275
+      },
+      "insert_ms": {
+        "n": 8,
+        "median": 7.512700000000001,
+        "p95": 33.8127,
+        "max": 33.8127
+      },
+      "delay_ms": {
+        "n": 8,
+        "median": -0.1192,
+        "p95": -0.0752,
+        "max": -0.0752
+      },
+      "restore_ms": {
+        "n": 8,
+        "median": 0.29000000000000004,
+        "p95": 0.5156,
+        "max": 0.5156
+      },
+      "before_fill": 8,
+      "before_choice": 8,
+      "cpu_ms": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "cycles": {
+        "n": 8,
+        "median": 69004619.0,
+        "p95": 141410876,
+        "max": 141410876
+      },
+      "private": {
+        "n": 8,
+        "median": 1640448.0,
+        "p95": 1650688,
+        "max": 1650688
+      },
+      "change": -3.995149999999999,
+      "wins": 5
+    },
+    "request": {
+      "request_ms": {
+        "n": 8,
+        "median": 0.11929999999999999,
+        "p95": 0.149,
+        "max": 0.149
+      },
+      "response_ms": {
+        "n": 8,
+        "median": 33.20805,
+        "p95": 48.9439,
+        "max": 48.9439
+      },
+      "choice_ms": {
+        "n": 8,
+        "median": 49.04365,
+        "p95": 65.855,
+        "max": 65.855
+      },
+      "full_ms": {
+        "n": 8,
+        "median": 49.1817,
+        "p95": 65.9394,
+        "max": 65.9394
+      },
+      "fill_ms": {
+        "n": 8,
+        "median": 20.29295,
+        "p95": 31.0182,
+        "max": 31.0182
+      },
+      "insert_ms": {
+        "n": 8,
+        "median": 6.3955,
+        "p95": 19.6778,
+        "max": 19.6778
+      },
+      "delay_ms": {
+        "n": 8,
+        "median": 0.3915,
+        "p95": 0.473,
+        "max": 0.473
+      },
+      "restore_ms": {
+        "n": 8,
+        "median": 0.26705,
+        "p95": 0.4149,
+        "max": 0.4149
+      },
+      "before_fill": 8,
+      "before_choice": 8,
+      "cpu_ms": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "cycles": {
+        "n": 8,
+        "median": 75681424.0,
+        "p95": 108895072,
+        "max": 108895072
+      },
+      "private": {
+        "n": 8,
+        "median": 1640448.0,
+        "p95": 1650688,
+        "max": 1650688
+      },
+      "change": 0.45335000000000036,
+      "wins": 4
+    },
+    "delayed": {
+      "request_ms": {
+        "n": 8,
+        "median": 0.01595,
+        "p95": 0.0322,
+        "max": 0.0322
+      },
+      "response_ms": {
+        "n": 8,
+        "median": 34.8082,
+        "p95": 54.8974,
+        "max": 54.8974
+      },
+      "choice_ms": {
+        "n": 8,
+        "median": 46.9928,
+        "p95": 67.8231,
+        "max": 67.8231
+      },
+      "full_ms": {
+        "n": 8,
+        "median": 47.00815,
+        "p95": 67.8553,
+        "max": 67.8553
+      },
+      "fill_ms": {
+        "n": 8,
+        "median": 22.4807,
+        "p95": 26.1488,
+        "max": 26.1488
+      },
+      "insert_ms": {
+        "n": 8,
+        "median": 7.12105,
+        "p95": 27.5562,
+        "max": 27.5562
+      },
+      "before_fill": 0,
+      "before_choice": 0,
+      "cpu_ms": {
+        "n": 8,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "cycles": {
+        "n": 8,
+        "median": 73189487.0,
+        "p95": 120409964,
+        "max": 120409964
+      },
+      "private": {
+        "n": 8,
+        "median": 1640448.0,
+        "p95": 1650688,
+        "max": 1650688
+      },
+      "change": 3.964649999999999,
+      "wins": 4
+    }
+  },
+  "rows": {
+    "normal": [
+      {
+        "request_ms": 0.0244,
+        "response_ms": 51.8608,
+        "choice_ms": 65.5535,
+        "full_ms": 65.5779,
+        "fill_ms": 22.4905,
+        "insert_ms": 24.6441,
+        "delay_ms": null,
+        "restore_ms": null,
+        "before_fill": false,
+        "before_choice": false,
+        "cpu_ms": 0.0,
+        "cycles": 120307096,
+        "private": 1646592
+      },
+      {
+        "request_ms": 0.0375,
+        "response_ms": 39.0917,
+        "choice_ms": 52.4104,
+        "full_ms": 52.4479,
+        "fill_ms": 25.5545,
+        "insert_ms": 7.997,
+        "delay_ms": null,
+        "restore_ms": null,
+        "before_fill": false,
+        "before_choice": false,
+        "cpu_ms": 15.625,
+        "cycles": 79462324,
+        "private": 1646592
+      },
+      {
+        "request_ms": 0.02,
+        "response_ms": 25.8539,
+        "choice_ms": 39.3161,
+        "full_ms": 39.3361,
+        "fill_ms": 15.9603,
+        "insert_ms": 5.9684,
+        "delay_ms": null,
+        "restore_ms": null,
+        "before_fill": false,
+        "before_choice": false,
+        "cpu_ms": 0.0,
+        "cycles": 64847072,
+        "private": 1650688
+      },
+      {
+        "request_ms": 0.0215,
+        "response_ms": 42.4381,
+        "choice_ms": 58.3397,
+        "full_ms": 58.3612,
+        "fill_ms": 18.6539,
+        "insert_ms": 21.5131,
+        "delay_ms": null,
+        "restore_ms": null,
+        "before_fill": false,
+        "before_choice": false,
+        "cpu_ms": 0.0,
+        "cycles": 102572038,
+        "private": 1646592
+      },
+      {
+        "request_ms": 0.0451,
+        "response_ms": 34.1747,
+        "choice_ms": 47.5963,
+        "full_ms": 47.6414,
+        "fill_ms": 19.5186,
+        "insert_ms": 7.7332,
+        "delay_ms": null,
+        "restore_ms": null,
+        "before_fill": false,
+        "before_choice": false,
+        "cpu_ms": 0.0,
+        "cycles": 72525790,
+        "private": 1642496
+      },
+      {
+        "request_ms": 0.0176,
+        "response_ms": 35.0903,
+        "choice_ms": 50.2155,
+        "full_ms": 50.2331,
+        "fill_ms": 23.6751,
+        "insert_ms": 7.1636,
+        "delay_ms": null,
+        "restore_ms": null,
+        "before_fill": false,
+        "before_choice": false,
+        "cpu_ms": 0.0,
+        "cycles": 70668728,
+        "private": 1634304
+      },
+      {
+        "request_ms": 0.034,
+        "response_ms": 33.7296,
+        "choice_ms": 49.1984,
+        "full_ms": 49.2324,
+        "fill_ms": 19.1369,
+        "insert_ms": 6.7293,
+        "delay_ms": null,
+        "restore_ms": null,
+        "before_fill": false,
+        "before_choice": false,
+        "cpu_ms": 15.625,
+        "cycles": 73399482,
+        "private": 1634304
+      },
+      {
+        "request_ms": 0.0161,
+        "response_ms": 26.4183,
+        "choice_ms": 36.5143,
+        "full_ms": 36.5304,
+        "fill_ms": 16.226,
+        "insert_ms": 6.6727,
+        "delay_ms": null,
+        "restore_ms": null,
+        "before_fill": false,
+        "before_choice": false,
+        "cpu_ms": 0.0,
+        "cycles": 57144976,
+        "private": 1638400
+      }
+    ],
+    "pre": [
+      {
+        "request_ms": 0.5956,
+        "response_ms": 32.0766,
+        "choice_ms": 47.9103,
+        "full_ms": 48.5059,
+        "fill_ms": 20.3207,
+        "insert_ms": 7.3369,
+        "delay_ms": -0.2048,
+        "restore_ms": 0.3057,
+        "before_fill": true,
+        "before_choice": true,
+        "cpu_ms": 0.0,
+        "cycles": 69792776,
+        "private": 1646592
+      },
+      {
+        "request_ms": 0.5858,
+        "response_ms": 35.2582,
+        "choice_ms": 51.1958,
+        "full_ms": 51.7816,
+        "fill_ms": 22.1641,
+        "insert_ms": 8.966,
+        "delay_ms": -0.122,
+        "restore_ms": 0.3369,
+        "before_fill": true,
+        "before_choice": true,
+        "cpu_ms": 0.0,
+        "cycles": 78898924,
+        "private": 1634304
+      },
+      {
+        "request_ms": 0.6139,
+        "response_ms": 94.0189,
+        "choice_ms": 109.9007,
+        "full_ms": 110.5146,
+        "fill_ms": 54.0275,
+        "insert_ms": 33.8127,
+        "delay_ms": -0.1448,
+        "restore_ms": 0.2179,
+        "before_fill": true,
+        "before_choice": true,
+        "cpu_ms": 0.0,
+        "cycles": 141410876,
+        "private": 1650688
+      },
+      {
+        "request_ms": 0.4187,
+        "response_ms": 26.0076,
+        "choice_ms": 35.1905,
+        "full_ms": 35.6092,
+        "fill_ms": 15.7082,
+        "insert_ms": 4.9229,
+        "delay_ms": -0.0865,
+        "restore_ms": 0.2175,
+        "before_fill": true,
+        "before_choice": true,
+        "cpu_ms": 0.0,
+        "cycles": 54900708,
+        "private": 1646592
+      },
+      {
+        "request_ms": 0.6471,
+        "response_ms": 28.9157,
+        "choice_ms": 39.6703,
+        "full_ms": 40.3174,
+        "fill_ms": 18.9534,
+        "insert_ms": 7.6885,
+        "delay_ms": -0.1231,
+        "restore_ms": 0.5021,
+        "before_fill": true,
+        "before_choice": true,
+        "cpu_ms": 0.0,
+        "cycles": 67924756,
+        "private": 1642496
+      },
+      {
+        "request_ms": 0.4818,
+        "response_ms": 41.5894,
+        "choice_ms": 56.3034,
+        "full_ms": 56.7852,
+        "fill_ms": 23.8132,
+        "insert_ms": 15.9885,
+        "delay_ms": -0.1164,
+        "restore_ms": 0.5156,
+        "before_fill": true,
+        "before_choice": true,
+        "cpu_ms": 0.0,
+        "cycles": 92466608,
+        "private": 1634304
+      },
+      {
+        "request_ms": 0.4597,
+        "response_ms": 25.7902,
+        "choice_ms": 37.8459,
+        "full_ms": 38.3056,
+        "fill_ms": 16.4827,
+        "insert_ms": 6.0808,
+        "delay_ms": -0.0752,
+        "restore_ms": 0.2743,
+        "before_fill": true,
+        "before_choice": true,
+        "cpu_ms": 0.0,
+        "cycles": 57944986,
+        "private": 1634304
+      },
+      {
+        "request_ms": 0.6433,
+        "response_ms": 28.6298,
+        "choice_ms": 42.3648,
+        "full_ms": 43.0081,
+        "fill_ms": 18.8705,
+        "insert_ms": 6.66,
+        "delay_ms": -0.1161,
+        "restore_ms": 0.2535,
+        "before_fill": true,
+        "before_choice": true,
+        "cpu_ms": 0.0,
+        "cycles": 68216462,
+        "private": 1638400
+      }
+    ],
+    "request": [
+      {
+        "request_ms": 0.12,
+        "response_ms": 30.2245,
+        "choice_ms": 42.0158,
+        "full_ms": 42.1358,
+        "fill_ms": 20.9308,
+        "insert_ms": 6.1035,
+        "delay_ms": 0.473,
+        "restore_ms": 0.2421,
+        "before_fill": true,
+        "before_choice": true,
+        "cpu_ms": 0.0,
+        "cycles": 66158582,
+        "private": 1646592
+      },
+      {
+        "request_ms": 0.1449,
+        "response_ms": 42.4222,
+        "choice_ms": 55.1601,
+        "full_ms": 55.305,
+        "fill_ms": 31.0182,
+        "insert_ms": 7.2997,
+        "delay_ms": 0.391,
+        "restore_ms": 0.2752,
+        "before_fill": true,
+        "before_choice": true,
+        "cpu_ms": 0.0,
+        "cycles": 83698584,
+        "private": 1634304
+      },
+      {
+        "request_ms": 0.1271,
+        "response_ms": 36.1916,
+        "choice_ms": 49.9536,
+        "full_ms": 50.0807,
+        "fill_ms": 24.3952,
+        "insert_ms": 6.3914,
+        "delay_ms": 0.448,
+        "restore_ms": 0.3679,
+        "before_fill": true,
+        "before_choice": true,
+        "cpu_ms": 0.0,
+        "cycles": 83368270,
+        "private": 1650688
+      },
+      {
+        "request_ms": 0.1186,
+        "response_ms": 28.0064,
+        "choice_ms": 39.5292,
+        "full_ms": 39.6478,
+        "fill_ms": 19.0096,
+        "insert_ms": 4.5307,
+        "delay_ms": 0.392,
+        "restore_ms": 0.2884,
+        "before_fill": true,
+        "before_choice": true,
+        "cpu_ms": 0.0,
+        "cycles": 61909446,
+        "private": 1646592
+      },
+      {
+        "request_ms": 0.0844,
+        "response_ms": 48.9439,
+        "choice_ms": 65.855,
+        "full_ms": 65.9394,
+        "fill_ms": 25.2185,
+        "insert_ms": 19.6778,
+        "delay_ms": 0.3245,
+        "restore_ms": 0.2007,
+        "before_fill": true,
+        "before_choice": true,
+        "cpu_ms": 0.0,
+        "cycles": 108895072,
+        "private": 1642496
+      },
+      {
+        "request_ms": 0.149,
+        "response_ms": 27.3829,
+        "choice_ms": 48.1337,
+        "full_ms": 48.2827,
+        "fill_ms": 17.9925,
+        "insert_ms": 6.3996,
+        "delay_ms": 0.4134,
+        "restore_ms": 0.2589,
+        "before_fill": true,
+        "before_choice": true,
+        "cpu_ms": 0.0,
+        "cycles": 67994578,
+        "private": 1634304
+      },
+      {
+        "request_ms": 0.0526,
+        "response_ms": 25.5258,
+        "choice_ms": 37.6863,
+        "full_ms": 37.7389,
+        "fill_ms": 16.6287,
+        "insert_ms": 4.3629,
+        "delay_ms": 0.3596,
+        "restore_ms": 0.2564,
+        "before_fill": true,
+        "before_choice": true,
+        "cpu_ms": 0.0,
+        "cycles": 60505358,
+        "private": 1634304
+      },
+      {
+        "request_ms": 0.0732,
+        "response_ms": 40.3172,
+        "choice_ms": 55.2751,
+        "full_ms": 55.3483,
+        "fill_ms": 19.6551,
+        "insert_ms": 17.6396,
+        "delay_ms": 0.2459,
+        "restore_ms": 0.4149,
+        "before_fill": true,
+        "before_choice": true,
+        "cpu_ms": 0.0,
+        "cycles": 93977670,
+        "private": 1638400
+      }
+    ],
+    "delayed": [
+      {
+        "request_ms": 0.0155,
+        "response_ms": 32.229,
+        "choice_ms": 46.4795,
+        "full_ms": 46.495,
+        "fill_ms": 21.5584,
+        "insert_ms": 5.3717,
+        "delay_ms": null,
+        "restore_ms": null,
+        "before_fill": false,
+        "before_choice": false,
+        "cpu_ms": 0.0,
+        "cycles": 75319656,
+        "private": 1646592
+      },
+      {
+        "request_ms": 0.0322,
+        "response_ms": 54.8974,
+        "choice_ms": 67.8231,
+        "full_ms": 67.8553,
+        "fill_ms": 24.6757,
+        "insert_ms": 27.5562,
+        "delay_ms": null,
+        "restore_ms": null,
+        "before_fill": false,
+        "before_choice": false,
+        "cpu_ms": 0.0,
+        "cycles": 120409964,
+        "private": 1634304
+      },
+      {
+        "request_ms": 0.0265,
+        "response_ms": 39.0312,
+        "choice_ms": 54.7957,
+        "full_ms": 54.8222,
+        "fill_ms": 26.1488,
+        "insert_ms": 8.6224,
+        "delay_ms": null,
+        "restore_ms": null,
+        "before_fill": false,
+        "before_choice": false,
+        "cpu_ms": 0.0,
+        "cycles": 92944964,
+        "private": 1650688
+      },
+      {
+        "request_ms": 0.0164,
+        "response_ms": 36.9711,
+        "choice_ms": 46.4351,
+        "full_ms": 46.4515,
+        "fill_ms": 22.1051,
+        "insert_ms": 7.5926,
+        "delay_ms": null,
+        "restore_ms": null,
+        "before_fill": false,
+        "before_choice": false,
+        "cpu_ms": 0.0,
+        "cycles": 71059318,
+        "private": 1646592
+      },
+      {
+        "request_ms": 0.0155,
+        "response_ms": 32.6453,
+        "choice_ms": 44.5643,
+        "full_ms": 44.5798,
+        "fill_ms": 22.8563,
+        "insert_ms": 4.5273,
+        "delay_ms": null,
+        "restore_ms": null,
+        "before_fill": false,
+        "before_choice": false,
+        "cpu_ms": 0.0,
+        "cycles": 66309702,
+        "private": 1642496
+      },
+      {
+        "request_ms": 0.0203,
+        "response_ms": 28.3014,
+        "choice_ms": 43.4019,
+        "full_ms": 43.4222,
+        "fill_ms": 18.3461,
+        "insert_ms": 5.0078,
+        "delay_ms": null,
+        "restore_ms": null,
+        "before_fill": false,
+        "before_choice": false,
+        "cpu_ms": 0.0,
+        "cycles": 62570098,
+        "private": 1634304
+      },
+      {
+        "request_ms": 0.0118,
+        "response_ms": 48.432,
+        "choice_ms": 64.4633,
+        "full_ms": 64.4751,
+        "fill_ms": 23.7307,
+        "insert_ms": 17.6951,
+        "delay_ms": null,
+        "restore_ms": null,
+        "before_fill": false,
+        "before_choice": false,
+        "cpu_ms": 0.0,
+        "cycles": 100409200,
+        "private": 1634304
+      },
+      {
+        "request_ms": 0.0152,
+        "response_ms": 28.8937,
+        "choice_ms": 47.5061,
+        "full_ms": 47.5213,
+        "fill_ms": 20.9027,
+        "insert_ms": 6.6495,
+        "delay_ms": null,
+        "restore_ms": null,
+        "before_fill": false,
+        "before_choice": false,
+        "cpu_ms": 0.0,
+        "cycles": 61311952,
+        "private": 1638400
+      }
+    ]
+  }
+}

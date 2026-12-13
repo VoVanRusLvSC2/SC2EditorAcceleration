@@ -1,0 +1,45 @@
+{
+  "start": "2026-12-13T13:26:34.274927+00:00",
+  "groups": 8,
+  "n": 5000,
+  "arms": [
+    "held-wait",
+    "fast-batch"
+  ],
+  "scenarios": [
+    "text",
+    "direct",
+    "late",
+    "concurrent",
+    "edit",
+    "visible",
+    "owned",
+    "triggersText"
+  ],
+  "flags": [
+    {
+      "WAIT_ROWS": "1",
+      "TREE_BATCH": "1"
+    },
+    {
+      "WAIT_ROWS": "1",
+      "TREE_FORWARD": "1",
+      "REQUIRE_FORWARD": "1",
+      "TREE_BATCH": "1"
+    }
+  ],
+  "sha": {
+    "bench_v11_transitions.cpp": "dfeb54e0a5e42322621eac7550bf451f3966e1e5ad284ed4b86b6284b224cf80",
+    "bench_v11_path_host.cpp": "a928fb7d0d1273cd5dacd332d6a32a03ad15a226974e4a9b80ca93e4223c202e",
+    "bench_v11_cross.py": "a9a307427ad8e01225c129b07e6236e6c87da2faf4897919675f1463010e53f2",
+    "bench_v11_transitions.py": "1ca2ce352554b936b8e3147d318cfa53aef2abceed47c5ec78e68a632045414f",
+    "catalog_dispatch.h": "dfa0283213f193779b28452e1d7c7e312f16eb35db3a1fe57b734130c2b6e984",
+    "catalog_forward.h": "3ae4444f92579dcaf15af6a00c11f3dc5bde48a0e62aeb251453c4adc1c6e933",
+    "catalog_milestones.h": "2a062617e93a0303cc5a69bc47db5806456440edecf51d1015da54b93bdc82cf",
+    "catalog_batch.h": "381ccc1cb1b442fb6c6cbbbda4c78e141777bc88887b4bddb7eab84e8e5041df",
+    "catalog_controls.h": "8fdb3b13711eb85812366507d0fefdcfa5b3f5217c06897bd0d2f37975b36607",
+    "transitions9.exe": "d43700cd4518a5903ba85e404b078b4aa77c4ee47ce4ec2cede314d46f2f4a99",
+    "transitions10.exe": "27425249d03449581d046f0411ad49099a23f41344029e43050842b7282f312d",
+    "transitions11.exe": "e3421b077deb7708734f7bf737abcf82d738b21ca442217f2ded9eee68caeb4e"
+  }
+}

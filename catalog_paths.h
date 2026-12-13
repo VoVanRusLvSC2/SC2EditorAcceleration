@@ -25,7 +25,15 @@ struct PathIndex {
     struct Entry { HTREEITEM item; mutable size_t key; };
     struct Group {
         HTREEITEM parent=nullptr;
-        std::vector<Entry> names;
+        mutable std::vector<Entry> names;
+        mutable unsigned scans=0;
+        mutable bool ordered=false,dirty=false;
+        // Sorting is local to the index. The Win32 order never changes.
+        void prepare() const {
+            if(ordered || dirty || names.size()<512 || ++scans<8) return;
+            std::sort(names.begin(),names.end(),[](auto& a,auto& b){return a.key<b.key;});
+            ordered=true;
+        }
     };
     struct Hit { std::wstring path; HTREEITEM item=nullptr; };
     static constexpr size_t groupLimit=experiment(WideGroups)?128:(experiment(MoreGroups)?64:8);
@@ -42,6 +50,25 @@ struct PathIndex {
     size_t slots=0;
     unsigned long long epoch=0;
     size_t cursor=0,last=0;
+    size_t visitLimit=32768,groupSize=4096;
+    bool order=false,inlineRead=false,inlineLarge=false;
+    size_t reserveHint=0;
+
+    void configure(unsigned observed=0) {
+        auto enabled=[](const wchar_t* name) {
+            wchar_t value[2]{};
+            return GetEnvironmentVariableW(name,value,2)==1 && value[0]==L'1';
+        };
+        if(enabled(L"SC2_V11_QUERY_WIDE") && experiment(MoreGroups)) {
+            visitLimit=65536;
+            groupSize=65536;
+        }
+        order=enabled(L"SC2_V11_QUERY_ORDER");
+        inlineRead=enabled(L"SC2_V11_QUERY_INLINE");
+        inlineLarge=enabled(L"SC2_V11_QUERY_LARGE");
+        if(observed>4096 && groupSize>4096 && enabled(L"SC2_V11_QUERY_RESERVE"))
+            reserveHint=(std::min)(groupSize,size_t(observed));
+    }
     void forgetLabel(HTREEITEM item) {
         // Renaming another sibling can turn any recent hit into an ambiguous
         // path. Invalidate those hits, but retain unrelated groups of names.
@@ -55,6 +82,9 @@ struct PathIndex {
                     // Zero forces one verified native read on the next lookup.
                     // This also handles a vetoed or adjusted rename.
                     name.key=0;
+                    g.ordered=false;
+                    g.dirty=true;
+                    g.scans=0;
                 } else {
                     g.parent=nullptr;
                     g.names.clear();
@@ -78,7 +108,7 @@ struct PathIndex {
         return nullptr;
     }
     void add(HTREEITEM parent,std::vector<Entry>& names) {
-        if(names.empty() || names.size()>4096 || find(parent)) return;
+        if(names.empty() || names.size()>groupSize || find(parent)) return;
         size_t position=parent==TVI_ROOT ? 0 : 1+cursor++%groupLimit;
         if(experiment(GrowGroups) && position>initialGroups && !extra)
             extra=std::make_unique<Group[]>(groupLimit-initialGroups);
@@ -91,6 +121,8 @@ struct PathIndex {
         }
         if(experiment(GrowGroups) && position>activeGroups) activeGroups=position;
         g.parent=parent;
+        g.scans=0;
+        g.ordered=g.dirty=false;
         g.names.swap(names);
     }
     HTREEITEM previous(const wchar_t* text,size_t size) const {

@@ -78,23 +78,71 @@ def worker_count(limit, size, grain):
     return min(limit, 1 << (useful.bit_length()-1))
 
 
+def recent_activity(current, previous):
+    """Both clocks are 32-bit Windows tick counts and can wrap."""
+    return ((current - previous) & 0xFFFFFFFF) < 340
+
+
+class _Activity:
+    """Check only the verified editor's foreground, capture, menu and disabled owner."""
+
+    def __init__(self):
+        import ctypes as c
+        from ctypes import wintypes as w
+        import modules as m
+        import picker_windows as ui
+
+        class LastInput(c.Structure):
+            _fields_ = [("cbSize", w.UINT), ("dwTime", w.DWORD)]
+
+        self.c = c
+        self.win = m
+        self.ui = ui
+        self.last_type = LastInput
+        self.last_input = m.api("GetLastInputInfo", w.BOOL, c.POINTER(LastInput))
+        self.get_prop = m.api("GetPropW", w.HANDLE, w.HWND, w.LPCWSTR)
+        self.extended = os.getenv("SC2_V11_ACTIVITY") != "0"
+
+    def sample(self, pid):
+        ui, win, c = self.ui, self.win, self.c
+        h = ui.foreground()
+        if not h or not pid or ui.pid_of(h) != pid:
+            return False
+        info = win.ThreadInfo()
+        info.cbSize = c.sizeof(info)
+        tid = win.get_pid(h, None)
+        if not tid or not win.gui_thread(tid, c.byref(info)):
+            # An ambiguous foreground during a transition must stop optional warm-up.
+            return self.extended
+        if info.capture:
+            return True
+        if self.extended:
+            if info.active != h or info.menuOwner or info.moveSize or (info.flags & 0x1E):
+                return True
+            owner = ui.owner(h, 4)  # GW_OWNER
+            if owner and ui.pid_of(owner) == pid and not win.enabled(owner):
+                return True
+        tick = self.get_prop(h, "SC2AccelActiveTick")
+        if tick and recent_activity(win.kernel.GetTickCount(), tick):
+            return True
+        if not self.extended:
+            return False
+        # The creation-only observer does not see normal keyboard and mouse messages.
+        # Read an age, never the input itself. Do not retain it or send it to the log.
+        if ui.foreground() != h or ui.pid_of(h) != pid:
+            return True
+        last = self.last_type()
+        last.cbSize = c.sizeof(last)
+        if not self.last_input(c.byref(last)):
+            return True
+        return recent_activity(win.kernel.GetTickCount(), last.dwTime)
+
+
+_activity = None
+
+
 def editor_activity(pid):
-    """Observe capture/drag and editing in this editor only. Never read input text."""
-    import ctypes as c
-    import modules as m
-    import picker_windows as ui
-    h = ui.foreground()
-    if not h or ui.pid_of(h)!=pid:
-        return False
-    info = m.ThreadInfo()
-    info.cbSize = c.sizeof(info)
-    tid = m.get_pid(h,None)
-    if not tid or not m.gui_thread(tid,c.byref(info)):
-        return False
-    if info.capture:
-        return True
-    # The DLL marks recent scroll, mouse and edit messages on its own frame.
-    import ctypes.wintypes as w
-    prop = m.api("GetPropW",w.HANDLE,w.HWND,w.LPCWSTR)
-    tick = prop(h,"SC2AccelActiveTick")
-    return bool(tick and ((m.kernel.GetTickCount()-tick) & 0xffffffff)<340)
+    global _activity
+    if _activity is None:
+        _activity = _Activity()
+    return _activity.sample(pid)

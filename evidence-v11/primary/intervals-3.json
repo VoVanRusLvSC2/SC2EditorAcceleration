@@ -1,0 +1,2710 @@
+{
+  "attempt": 3,
+  "excluded": true,
+  "steps": [
+    {
+      "step": 1,
+      "module": "Text",
+      "command": 0,
+      "route": "launch",
+      "all_bracketing": {
+        "observations": 158,
+        "duration_ns": 20700641900,
+        "cycles": 35208732190,
+        "ui_account_ns": 11859375000,
+        "read_bytes": 149003634,
+        "zero_account": 39,
+        "zero_cycles": 11,
+        "same_priority": [
+          32,
+          32768
+        ]
+      },
+      "strictly_inside": {
+        "observations": 157,
+        "duration_ns": 20659101900,
+        "cycles": 35168091462,
+        "ui_account_ns": 11859375000,
+        "read_bytes": 148956828,
+        "zero_account": 38,
+        "zero_cycles": 11,
+        "same_priority": [
+          32,
+          32768
+        ]
+      },
+      "intervals": [
+        {
+          "begin_ns": 565066200,
+          "end_ns": 640885800,
+          "ui_cycles": 0,
+          "ui_account_ns": 0,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32,
+            32
+          ]
+        },
+        {
+          "begin_ns": 640885800,
+          "end_ns": 694686400,
+          "ui_cycles": 52842772,
+          "ui_account_ns": 15625000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32,
+            32
+          ]
+        },
+        {
+          "begin_ns": 694686400,
+          "end_ns": 815379400,
+          "ui_cycles": 275039262,
+          "ui_account_ns": 125000000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32,
+            32
+          ]
+        },
+        {
+          "begin_ns": 815379400,
+          "end_ns": 936676400,
+          "ui_cycles": 233336574,
+          "ui_account_ns": 93750000,
+          "read_bytes": 0,
+          "helper_read_bytes": 668338,
+          "priority": [
+            32,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 936676400,
+          "end_ns": 1057606900,
+          "ui_cycles": 276930838,
+          "ui_account_ns": 109375000,
+          "read_bytes": 0,
+          "helper_read_bytes": 321702,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 1057606900,
+          "end_ns": 1188834400,
+          "ui_cycles": 300290878,
+          "ui_account_ns": 140625000,
+          "read_bytes": 0,
+          "helper_read_bytes": 105568,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 1188834400,
+          "end_ns": 1317647400,
+          "ui_cycles": 295266916,
+          "ui_account_ns": 125000000,
+          "read_bytes": 0,
+          "helper_read_bytes": 422414,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 1317647400,
+          "end_ns": 1441651300,
+          "ui_cycles": 266737882,
+          "ui_account_ns": 93750000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 1441651300,
+          "end_ns": 1564953900,
+          "ui_cycles": 269104436,
+          "ui_account_ns": 0,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 1564953900,
+          "end_ns": 1686042200,
+          "ui_cycles": 272748102,
+          "ui_account_ns": 93750000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 1686042200,
+          "end_ns": 1808748400,
+          "ui_cycles": 279467182,
+          "ui_account_ns": 93750000,
+          "read_bytes": 136232,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 1808748400,
+          "end_ns": 1983584300,
+          "ui_cycles": 272406682,
+          "ui_account_ns": 62500000,
+          "read_bytes": 10246768,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 1983584300,
+          "end_ns": 2105523400,
+          "ui_cycles": 123766,
+          "ui_account_ns": 0,
+          "read_bytes": 5760,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 2105523400,
+          "end_ns": 2228458400,
+          "ui_cycles": 153254,
+          "ui_account_ns": 0,
+          "read_bytes": 4760362,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 2228458400,
+          "end_ns": 2362001000,
+          "ui_cycles": 257006,
+          "ui_account_ns": 0,
+          "read_bytes": 25071617,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 2362001000,
+          "end_ns": 2485592500,
+          "ui_cycles": 142066,
+          "ui_account_ns": 0,
+          "read_bytes": 24195072,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 2485592500,
+          "end_ns": 2640382300,
+          "ui_cycles": 224552,
+          "ui_account_ns": 0,
+          "read_bytes": 3673742,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 2640382300,
+          "end_ns": 2762004800,
+          "ui_cycles": 106614,
+          "ui_account_ns": 0,
+          "read_bytes": 16289851,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 2762004800,
+          "end_ns": 2882217200,
+          "ui_cycles": 147825980,
+          "ui_account_ns": 62500000,
+          "read_bytes": 9484447,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 2882217200,
+          "end_ns": 3015113900,
+          "ui_cycles": 114422984,
+          "ui_account_ns": 31250000,
+          "read_bytes": 5131886,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 3015113900,
+          "end_ns": 3135247900,
+          "ui_cycles": 74424,
+          "ui_account_ns": 0,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 3135247900,
+          "end_ns": 3293783900,
+          "ui_cycles": 101154,
+          "ui_account_ns": 0,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 3293783900,
+          "end_ns": 3415702700,
+          "ui_cycles": 79258,
+          "ui_account_ns": 0,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 3415702700,
+          "end_ns": 3539566500,
+          "ui_cycles": 87534,
+          "ui_account_ns": 0,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 3539566500,
+          "end_ns": 3660896900,
+          "ui_cycles": 59708,
+          "ui_account_ns": 0,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 3660896900,
+          "end_ns": 3782442600,
+          "ui_cycles": 269557384,
+          "ui_account_ns": 93750000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 3782442600,
+          "end_ns": 3956979400,
+          "ui_cycles": 401091522,
+          "ui_account_ns": 171875000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 3956979400,
+          "end_ns": 4078950000,
+          "ui_cycles": 280473992,
+          "ui_account_ns": 125000000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 4078950000,
+          "end_ns": 4210920300,
+          "ui_cycles": 303335792,
+          "ui_account_ns": 140625000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 4210920300,
+          "end_ns": 4331416900,
+          "ui_cycles": 262400664,
+          "ui_account_ns": 62500000,
+          "read_bytes": 365341,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 4331416900,
+          "end_ns": 4455316000,
+          "ui_cycles": 119052138,
+          "ui_account_ns": 0,
+          "read_bytes": 137920,
+          "helper_read_bytes": 187098,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 4455316000,
+          "end_ns": 4621576200,
+          "ui_cycles": 333494360,
+          "ui_account_ns": 78125000,
+          "read_bytes": 676768,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 4621576200,
+          "end_ns": 4801997000,
+          "ui_cycles": 361859852,
+          "ui_account_ns": 78125000,
+          "read_bytes": 421917,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 4801997000,
+          "end_ns": 4927295100,
+          "ui_cycles": 214419974,
+          "ui_account_ns": 0,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 4927295100,
+          "end_ns": 5051953500,
+          "ui_cycles": 285929538,
+          "ui_account_ns": 125000000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 5051953500,
+          "end_ns": 5257846000,
+          "ui_cycles": 473478502,
+          "ui_account_ns": 203125000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 5257846000,
+          "end_ns": 5405339600,
+          "ui_cycles": 286895216,
+          "ui_account_ns": 109375000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 5405339600,
+          "end_ns": 5532667900,
+          "ui_cycles": 160449578,
+          "ui_account_ns": 31250000,
+          "read_bytes": 175539,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 5532667900,
+          "end_ns": 5654260000,
+          "ui_cycles": 271574998,
+          "ui_account_ns": 93750000,
+          "read_bytes": 529072,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 5654260000,
+          "end_ns": 5784604700,
+          "ui_cycles": 299890378,
+          "ui_account_ns": 125000000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 5784604700,
+          "end_ns": 5932375200,
+          "ui_cycles": 289194558,
+          "ui_account_ns": 93750000,
+          "read_bytes": 339929,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 5932375200,
+          "end_ns": 6065429300,
+          "ui_cycles": 276375144,
+          "ui_account_ns": 78125000,
+          "read_bytes": 671673,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 6065429300,
+          "end_ns": 6199642000,
+          "ui_cycles": 286753896,
+          "ui_account_ns": 46875000,
+          "read_bytes": 543771,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 6199642000,
+          "end_ns": 6330223400,
+          "ui_cycles": 294840368,
+          "ui_account_ns": 93750000,
+          "read_bytes": 237962,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 6330223400,
+          "end_ns": 6462860200,
+          "ui_cycles": 302669274,
+          "ui_account_ns": 109375000,
+          "read_bytes": 304735,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 6462860200,
+          "end_ns": 6598253000,
+          "ui_cycles": 296857524,
+          "ui_account_ns": 93750000,
+          "read_bytes": 326614,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 6598253000,
+          "end_ns": 6729540500,
+          "ui_cycles": 295887752,
+          "ui_account_ns": 93750000,
+          "read_bytes": 429199,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 6729540500,
+          "end_ns": 6859125600,
+          "ui_cycles": 261800116,
+          "ui_account_ns": 109375000,
+          "read_bytes": 197781,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 6859125600,
+          "end_ns": 6980854700,
+          "ui_cycles": 253437008,
+          "ui_account_ns": 46875000,
+          "read_bytes": 371201,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 6980854700,
+          "end_ns": 7110226800,
+          "ui_cycles": 296008174,
+          "ui_account_ns": 125000000,
+          "read_bytes": 199953,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 7110226800,
+          "end_ns": 7259663500,
+          "ui_cycles": 338928722,
+          "ui_account_ns": 125000000,
+          "read_bytes": 47269,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 7259663500,
+          "end_ns": 7390558700,
+          "ui_cycles": 301062144,
+          "ui_account_ns": 156250000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 7390558700,
+          "end_ns": 7511987500,
+          "ui_cycles": 279095514,
+          "ui_account_ns": 109375000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 7511987500,
+          "end_ns": 7644788500,
+          "ui_cycles": 300300546,
+          "ui_account_ns": 109375000,
+          "read_bytes": 57304,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 7644788500,
+          "end_ns": 7779452100,
+          "ui_cycles": 302571666,
+          "ui_account_ns": 109375000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 7779452100,
+          "end_ns": 7915518900,
+          "ui_cycles": 312827886,
+          "ui_account_ns": 125000000,
+          "read_bytes": 38626,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 7915518900,
+          "end_ns": 8041403000,
+          "ui_cycles": 289051244,
+          "ui_account_ns": 140625000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 8041403000,
+          "end_ns": 8174533500,
+          "ui_cycles": 306033848,
+          "ui_account_ns": 140625000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 8174533500,
+          "end_ns": 8294641300,
+          "ui_cycles": 267541198,
+          "ui_account_ns": 93750000,
+          "read_bytes": 213495,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 8294641300,
+          "end_ns": 8420400300,
+          "ui_cycles": 281624378,
+          "ui_account_ns": 78125000,
+          "read_bytes": 430419,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 8420400300,
+          "end_ns": 8582001200,
+          "ui_cycles": 314347734,
+          "ui_account_ns": 93750000,
+          "read_bytes": 91463,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 8582001200,
+          "end_ns": 8715315400,
+          "ui_cycles": 242417658,
+          "ui_account_ns": 93750000,
+          "read_bytes": 3,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 8715315400,
+          "end_ns": 8847266200,
+          "ui_cycles": 10083710,
+          "ui_account_ns": 0,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 8847266200,
+          "end_ns": 8978650500,
+          "ui_cycles": 7735374,
+          "ui_account_ns": 0,
+          "read_bytes": 9719,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 8978650500,
+          "end_ns": 9107419800,
+          "ui_cycles": 0,
+          "ui_account_ns": 0,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 9107419800,
+          "end_ns": 9230289400,
+          "ui_cycles": 0,
+          "ui_account_ns": 0,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 9230289400,
+          "end_ns": 9361212500,
+          "ui_cycles": 0,
+          "ui_account_ns": 0,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 9361212500,
+          "end_ns": 9496702700,
+          "ui_cycles": 0,
+          "ui_account_ns": 0,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 9496702700,
+          "end_ns": 9627259500,
+          "ui_cycles": 0,
+          "ui_account_ns": 0,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 9627259500,
+          "end_ns": 9761537900,
+          "ui_cycles": 0,
+          "ui_account_ns": 0,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 9761537900,
+          "end_ns": 9887584200,
+          "ui_cycles": 6728042,
+          "ui_account_ns": 0,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 9887584200,
+          "end_ns": 10012946500,
+          "ui_cycles": 210082730,
+          "ui_account_ns": 46875000,
+          "read_bytes": 9721,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 10012946500,
+          "end_ns": 10143298800,
+          "ui_cycles": 206206904,
+          "ui_account_ns": 0,
+          "read_bytes": 524289,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 10143298800,
+          "end_ns": 10281664100,
+          "ui_cycles": 257965886,
+          "ui_account_ns": 62500000,
+          "read_bytes": 370115,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 10281664100,
+          "end_ns": 10405315700,
+          "ui_cycles": 92641740,
+          "ui_account_ns": 31250000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 10405315700,
+          "end_ns": 10564428800,
+          "ui_cycles": 0,
+          "ui_account_ns": 0,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 10564428800,
+          "end_ns": 10690480900,
+          "ui_cycles": 0,
+          "ui_account_ns": 0,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 10690480900,
+          "end_ns": 10825925500,
+          "ui_cycles": 0,
+          "ui_account_ns": 0,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 10825925500,
+          "end_ns": 10955519200,
+          "ui_cycles": 0,
+          "ui_account_ns": 0,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 10955519200,
+          "end_ns": 11086736400,
+          "ui_cycles": 3989000,
+          "ui_account_ns": 0,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 11086736400,
+          "end_ns": 11208075300,
+          "ui_cycles": 20243078,
+          "ui_account_ns": 0,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 11208075300,
+          "end_ns": 11333634500,
+          "ui_cycles": 71713406,
+          "ui_account_ns": 0,
+          "read_bytes": 721857,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 11333634500,
+          "end_ns": 11454446000,
+          "ui_cycles": 173309750,
+          "ui_account_ns": 15625000,
+          "read_bytes": 3632589,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 11454446000,
+          "end_ns": 11588392700,
+          "ui_cycles": 307875114,
+          "ui_account_ns": 140625000,
+          "read_bytes": 6334858,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 11588392700,
+          "end_ns": 11720351800,
+          "ui_cycles": 303177006,
+          "ui_account_ns": 125000000,
+          "read_bytes": 5834085,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 11720351800,
+          "end_ns": 11862687300,
+          "ui_cycles": 327269980,
+          "ui_account_ns": 156250000,
+          "read_bytes": 5987476,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 11862687300,
+          "end_ns": 11997054900,
+          "ui_cycles": 308975154,
+          "ui_account_ns": 125000000,
+          "read_bytes": 1786228,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 11997054900,
+          "end_ns": 12118441400,
+          "ui_cycles": 279037462,
+          "ui_account_ns": 125000000,
+          "read_bytes": 80572,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 12118441400,
+          "end_ns": 12246209000,
+          "ui_cycles": 287900920,
+          "ui_account_ns": 109375000,
+          "read_bytes": 3471369,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 12246209000,
+          "end_ns": 12372272100,
+          "ui_cycles": 247072802,
+          "ui_account_ns": 78125000,
+          "read_bytes": 1700126,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 12372272100,
+          "end_ns": 12529944500,
+          "ui_cycles": 312255246,
+          "ui_account_ns": 93750000,
+          "read_bytes": 6866959,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 12529944500,
+          "end_ns": 12663646700,
+          "ui_cycles": 78626702,
+          "ui_account_ns": 31250000,
+          "read_bytes": 3378522,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 12663646700,
+          "end_ns": 12794380200,
+          "ui_cycles": 206453822,
+          "ui_account_ns": 46875000,
+          "read_bytes": 1158495,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 12794380200,
+          "end_ns": 12929829700,
+          "ui_cycles": 212486842,
+          "ui_account_ns": 46875000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 12929829700,
+          "end_ns": 13054258900,
+          "ui_cycles": 283968210,
+          "ui_account_ns": 125000000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 13054258900,
+          "end_ns": 13189137000,
+          "ui_cycles": 308558076,
+          "ui_account_ns": 140625000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 13189137000,
+          "end_ns": 13315340000,
+          "ui_cycles": 288385828,
+          "ui_account_ns": 125000000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 13315340000,
+          "end_ns": 13445564400,
+          "ui_cycles": 290397362,
+          "ui_account_ns": 109375000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 13445564400,
+          "end_ns": 13586247600,
+          "ui_cycles": 323352718,
+          "ui_account_ns": 140625000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 13586247600,
+          "end_ns": 13718386300,
+          "ui_cycles": 206229536,
+          "ui_account_ns": 78125000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 13718386300,
+          "end_ns": 13846905400,
+          "ui_cycles": 188195902,
+          "ui_account_ns": 0,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 13846905400,
+          "end_ns": 13981462100,
+          "ui_cycles": 167776148,
+          "ui_account_ns": 0,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 13981462100,
+          "end_ns": 14113127400,
+          "ui_cycles": 234475492,
+          "ui_account_ns": 46875000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 14113127400,
+          "end_ns": 14239790200,
+          "ui_cycles": 196157628,
+          "ui_account_ns": 0,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 14239790200,
+          "end_ns": 14360170400,
+          "ui_cycles": 132154024,
+          "ui_account_ns": 0,
+          "read_bytes": 3546,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 14360170400,
+          "end_ns": 14495078700,
+          "ui_cycles": 217184598,
+          "ui_account_ns": 15625000,
+          "read_bytes": 27130,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 14495078700,
+          "end_ns": 14621667700,
+          "ui_cycles": 270800530,
+          "ui_account_ns": 78125000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 14621667700,
+          "end_ns": 14759822900,
+          "ui_cycles": 251830662,
+          "ui_account_ns": 15625000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 14759822900,
+          "end_ns": 14879919900,
+          "ui_cycles": 258023462,
+          "ui_account_ns": 31250000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 14879919900,
+          "end_ns": 15006102300,
+          "ui_cycles": 290167802,
+          "ui_account_ns": 125000000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 15006102300,
+          "end_ns": 15199228500,
+          "ui_cycles": 443061170,
+          "ui_account_ns": 125000000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 15199228500,
+          "end_ns": 15328154500,
+          "ui_cycles": 295518978,
+          "ui_account_ns": 140625000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 15328154500,
+          "end_ns": 15461632400,
+          "ui_cycles": 306789714,
+          "ui_account_ns": 140625000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 15461632400,
+          "end_ns": 15586719800,
+          "ui_cycles": 287313502,
+          "ui_account_ns": 109375000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 15586719800,
+          "end_ns": 15792866700,
+          "ui_cycles": 474091598,
+          "ui_account_ns": 203125000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 15792866700,
+          "end_ns": 15840210800,
+          "ui_cycles": 108715198,
+          "ui_account_ns": 46875000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 15840210800,
+          "end_ns": 15972707000,
+          "ui_cycles": 304662528,
+          "ui_account_ns": 125000000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 15972707000,
+          "end_ns": 16108524100,
+          "ui_cycles": 311880960,
+          "ui_account_ns": 125000000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 16108524100,
+          "end_ns": 16229245100,
+          "ui_cycles": 230618952,
+          "ui_account_ns": 62500000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 16229245100,
+          "end_ns": 16361465600,
+          "ui_cycles": 151037666,
+          "ui_account_ns": 0,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 16361465600,
+          "end_ns": 16491927600,
+          "ui_cycles": 278047416,
+          "ui_account_ns": 31250000,
+          "read_bytes": 212686,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 16491927600,
+          "end_ns": 16623669000,
+          "ui_cycles": 297921700,
+          "ui_account_ns": 78125000,
+          "read_bytes": 149955,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 16623669000,
+          "end_ns": 16753766500,
+          "ui_cycles": 282749214,
+          "ui_account_ns": 125000000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 16753766500,
+          "end_ns": 16879030700,
+          "ui_cycles": 285524854,
+          "ui_account_ns": 125000000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 16879030700,
+          "end_ns": 17004375700,
+          "ui_cycles": 286398456,
+          "ui_account_ns": 125000000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 17004375700,
+          "end_ns": 17128022600,
+          "ui_cycles": 282050426,
+          "ui_account_ns": 125000000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 17128022600,
+          "end_ns": 17263753400,
+          "ui_cycles": 308271250,
+          "ui_account_ns": 140625000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 17263753400,
+          "end_ns": 17399406500,
+          "ui_cycles": 305125044,
+          "ui_account_ns": 125000000,
+          "read_bytes": 18746,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 17399406500,
+          "end_ns": 17522655100,
+          "ui_cycles": 283376882,
+          "ui_account_ns": 125000000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 17522655100,
+          "end_ns": 17648030300,
+          "ui_cycles": 288264746,
+          "ui_account_ns": 125000000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 17648030300,
+          "end_ns": 17786805200,
+          "ui_cycles": 314236530,
+          "ui_account_ns": 125000000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 17786805200,
+          "end_ns": 17916453900,
+          "ui_cycles": 259366676,
+          "ui_account_ns": 109375000,
+          "read_bytes": 1714,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 17916453900,
+          "end_ns": 18046436600,
+          "ui_cycles": 252922734,
+          "ui_account_ns": 78125000,
+          "read_bytes": 108759,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 18046436600,
+          "end_ns": 18166444700,
+          "ui_cycles": 272020886,
+          "ui_account_ns": 93750000,
+          "read_bytes": 155181,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 18166444700,
+          "end_ns": 18286471700,
+          "ui_cycles": 270188866,
+          "ui_account_ns": 109375000,
+          "read_bytes": 21167,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 18286471700,
+          "end_ns": 18455647600,
+          "ui_cycles": 381929604,
+          "ui_account_ns": 125000000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 18455647600,
+          "end_ns": 18590365000,
+          "ui_cycles": 309674356,
+          "ui_account_ns": 140625000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 18590365000,
+          "end_ns": 18716472700,
+          "ui_cycles": 289976682,
+          "ui_account_ns": 125000000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 18716472700,
+          "end_ns": 18839423000,
+          "ui_cycles": 282544372,
+          "ui_account_ns": 125000000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 18839423000,
+          "end_ns": 18967274700,
+          "ui_cycles": 285245698,
+          "ui_account_ns": 109375000,
+          "read_bytes": 1714,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 18967274700,
+          "end_ns": 19105416300,
+          "ui_cycles": 306464512,
+          "ui_account_ns": 125000000,
+          "read_bytes": 74305,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 19105416300,
+          "end_ns": 19233364200,
+          "ui_cycles": 293184556,
+          "ui_account_ns": 109375000,
+          "read_bytes": 207847,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 19233364200,
+          "end_ns": 19356347400,
+          "ui_cycles": 282856768,
+          "ui_account_ns": 109375000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 19356347400,
+          "end_ns": 19479872300,
+          "ui_cycles": 278151730,
+          "ui_account_ns": 93750000,
+          "read_bytes": 21128,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 19479872300,
+          "end_ns": 19605381400,
+          "ui_cycles": 282059678,
+          "ui_account_ns": 140625000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 19605381400,
+          "end_ns": 19761066600,
+          "ui_cycles": 357928540,
+          "ui_account_ns": 156250000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 19761066600,
+          "end_ns": 19887825000,
+          "ui_cycles": 291449948,
+          "ui_account_ns": 125000000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 19887825000,
+          "end_ns": 20009747800,
+          "ui_cycles": 276411566,
+          "ui_account_ns": 109375000,
+          "read_bytes": 1714,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 20009747800,
+          "end_ns": 20135531300,
+          "ui_cycles": 286110934,
+          "ui_account_ns": 109375000,
+          "read_bytes": 39,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 20135531300,
+          "end_ns": 20260083900,
+          "ui_cycles": 276994778,
+          "ui_account_ns": 93750000,
+          "read_bytes": 47977,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 20260083900,
+          "end_ns": 20413699600,
+          "ui_cycles": 342041762,
+          "ui_account_ns": 93750000,
+          "read_bytes": 155246,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 20413699600,
+          "end_ns": 20540953700,
+          "ui_cycles": 283720250,
+          "ui_account_ns": 109375000,
+          "read_bytes": 73207,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 20540953700,
+          "end_ns": 20665841300,
+          "ui_cycles": 247045032,
+          "ui_account_ns": 31250000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 20665841300,
+          "end_ns": 20786886300,
+          "ui_cycles": 262486392,
+          "ui_account_ns": 31250000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 20786886300,
+          "end_ns": 20925690200,
+          "ui_cycles": 249154616,
+          "ui_account_ns": 31250000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 20925690200,
+          "end_ns": 21069507100,
+          "ui_cycles": 233273874,
+          "ui_account_ns": 0,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 21069507100,
+          "end_ns": 21224168100,
+          "ui_cycles": 278381156,
+          "ui_account_ns": 31250000,
+          "read_bytes": 4096,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 21224168100,
+          "end_ns": 21265708100,
+          "ui_cycles": 40640728,
+          "ui_account_ns": 0,
+          "read_bytes": 46806,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        }
+      ]
+    },
+    {
+      "step": 2,
+      "module": "UI",
+      "command": 22517723800,
+      "route": "first-open",
+      "all_bracketing": {
+        "observations": 13,
+        "duration_ns": 1517054500,
+        "cycles": 3160876410,
+        "ui_account_ns": 593750000,
+        "read_bytes": 2021874,
+        "zero_account": 4,
+        "zero_cycles": 0,
+        "same_priority": [
+          32768
+        ]
+      },
+      "strictly_inside": {
+        "observations": 11,
+        "duration_ns": 1375428600,
+        "cycles": 2922939860,
+        "ui_account_ns": 531250000,
+        "read_bytes": 2021388,
+        "zero_account": 3,
+        "zero_cycles": 0,
+        "same_priority": [
+          32768
+        ]
+      },
+      "intervals": [
+        {
+          "begin_ns": -175400,
+          "end_ns": 46940700,
+          "ui_cycles": 50798934,
+          "ui_account_ns": 0,
+          "read_bytes": 486,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 46940700,
+          "end_ns": 168361200,
+          "ui_cycles": 248378900,
+          "ui_account_ns": 46875000,
+          "read_bytes": 362405,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 168361200,
+          "end_ns": 290746400,
+          "ui_cycles": 271262198,
+          "ui_account_ns": 78125000,
+          "read_bytes": 379269,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 290746400,
+          "end_ns": 414468000,
+          "ui_cycles": 279053788,
+          "ui_account_ns": 78125000,
+          "read_bytes": 457760,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 414468000,
+          "end_ns": 537480400,
+          "ui_cycles": 282927190,
+          "ui_account_ns": 109375000,
+          "read_bytes": 792890,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 537480400,
+          "end_ns": 659730700,
+          "ui_cycles": 241806366,
+          "ui_account_ns": 78125000,
+          "read_bytes": 29064,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 659730700,
+          "end_ns": 781061600,
+          "ui_cycles": 244741812,
+          "ui_account_ns": 0,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 781061600,
+          "end_ns": 903970200,
+          "ui_cycles": 252309184,
+          "ui_account_ns": 15625000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 903970200,
+          "end_ns": 1024328500,
+          "ui_cycles": 246814740,
+          "ui_account_ns": 0,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 1024328500,
+          "end_ns": 1152188700,
+          "ui_cycles": 263186342,
+          "ui_account_ns": 0,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 1152188700,
+          "end_ns": 1302348400,
+          "ui_cycles": 322939730,
+          "ui_account_ns": 46875000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 1302348400,
+          "end_ns": 1422369300,
+          "ui_cycles": 269519610,
+          "ui_account_ns": 78125000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 1422369300,
+          "end_ns": 1516879100,
+          "ui_cycles": 187137616,
+          "ui_account_ns": 62500000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        }
+      ]
+    },
+    {
+      "step": 3,
+      "module": "Triggers",
+      "command": 24753332500,
+      "route": "first-open",
+      "all_bracketing": {
+        "observations": 10,
+        "duration_ns": 1227573400,
+        "cycles": 2503161646,
+        "ui_account_ns": 515625000,
+        "read_bytes": 2131319,
+        "zero_account": 3,
+        "zero_cycles": 0,
+        "same_priority": [
+          32768
+        ]
+      },
+      "strictly_inside": {
+        "observations": 8,
+        "duration_ns": 1021848200,
+        "cycles": 2190880982,
+        "ui_account_ns": 484375000,
+        "read_bytes": 1977749,
+        "zero_account": 2,
+        "zero_cycles": 0,
+        "same_priority": [
+          32768
+        ]
+      },
+      "intervals": [
+        {
+          "begin_ns": -167100,
+          "end_ns": 118398100,
+          "ui_cycles": 151551106,
+          "ui_account_ns": 31250000,
+          "read_bytes": 150640,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 118398100,
+          "end_ns": 240964900,
+          "ui_cycles": 277747244,
+          "ui_account_ns": 93750000,
+          "read_bytes": 567970,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 240964900,
+          "end_ns": 366768200,
+          "ui_cycles": 268252234,
+          "ui_account_ns": 93750000,
+          "read_bytes": 376426,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 366768200,
+          "end_ns": 487812400,
+          "ui_cycles": 278261298,
+          "ui_account_ns": 109375000,
+          "read_bytes": 160341,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 487812400,
+          "end_ns": 654552100,
+          "ui_cycles": 356483396,
+          "ui_account_ns": 140625000,
+          "read_bytes": 562783,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 654552100,
+          "end_ns": 775358400,
+          "ui_cycles": 258637044,
+          "ui_account_ns": 31250000,
+          "read_bytes": 298316,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 775358400,
+          "end_ns": 895925600,
+          "ui_cycles": 237359110,
+          "ui_account_ns": 15625000,
+          "read_bytes": 3504,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 895925600,
+          "end_ns": 1016974700,
+          "ui_cycles": 252815244,
+          "ui_account_ns": 0,
+          "read_bytes": 6160,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 1016974700,
+          "end_ns": 1140246300,
+          "ui_cycles": 261325412,
+          "ui_account_ns": 0,
+          "read_bytes": 2249,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 1140246300,
+          "end_ns": 1227406300,
+          "ui_cycles": 160729558,
+          "ui_account_ns": 0,
+          "read_bytes": 2930,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        }
+      ]
+    },
+    {
+      "step": 4,
+      "module": "Data",
+      "command": 26584332400,
+      "route": "first-open",
+      "all_bracketing": {
+        "observations": 16,
+        "duration_ns": 2014795900,
+        "cycles": 3996654506,
+        "ui_account_ns": 1265625000,
+        "read_bytes": 117658,
+        "zero_account": 4,
+        "zero_cycles": 0,
+        "same_priority": [
+          32768
+        ]
+      },
+      "strictly_inside": {
+        "observations": 14,
+        "duration_ns": 1825571600,
+        "cycles": 3766631730,
+        "ui_account_ns": 1265625000,
+        "read_bytes": 117658,
+        "zero_account": 2,
+        "zero_cycles": 0,
+        "same_priority": [
+          32768
+        ]
+      },
+      "intervals": [
+        {
+          "begin_ns": -249300,
+          "end_ns": 127993300,
+          "ui_cycles": 145799154,
+          "ui_account_ns": 0,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 127993300,
+          "end_ns": 258692300,
+          "ui_cycles": 197323636,
+          "ui_account_ns": 15625000,
+          "read_bytes": 53150,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 258692300,
+          "end_ns": 391152000,
+          "ui_cycles": 176269926,
+          "ui_account_ns": 0,
+          "read_bytes": 11358,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 391152000,
+          "end_ns": 513352900,
+          "ui_cycles": 268161830,
+          "ui_account_ns": 93750000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 513352900,
+          "end_ns": 649381100,
+          "ui_cycles": 312790024,
+          "ui_account_ns": 125000000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 649381100,
+          "end_ns": 771964900,
+          "ui_cycles": 281026888,
+          "ui_account_ns": 125000000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 771964900,
+          "end_ns": 896415200,
+          "ui_cycles": 286059042,
+          "ui_account_ns": 125000000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 896415200,
+          "end_ns": 1022270000,
+          "ui_cycles": 289135248,
+          "ui_account_ns": 125000000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 1022270000,
+          "end_ns": 1146252200,
+          "ui_cycles": 285176924,
+          "ui_account_ns": 125000000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 1146252200,
+          "end_ns": 1301984000,
+          "ui_cycles": 358225728,
+          "ui_account_ns": 156250000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 1301984000,
+          "end_ns": 1426304900,
+          "ui_cycles": 285986716,
+          "ui_account_ns": 125000000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 1426304900,
+          "end_ns": 1548103400,
+          "ui_cycles": 280268912,
+          "ui_account_ns": 109375000,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 1548103400,
+          "end_ns": 1669534700,
+          "ui_cycles": 267694664,
+          "ui_account_ns": 109375000,
+          "read_bytes": 37345,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 1669534700,
+          "end_ns": 1795678000,
+          "ui_cycles": 201133506,
+          "ui_account_ns": 31250000,
+          "read_bytes": 15805,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 1795678000,
+          "end_ns": 1953564900,
+          "ui_cycles": 277378686,
+          "ui_account_ns": 0,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        },
+        {
+          "begin_ns": 1953564900,
+          "end_ns": 2014546600,
+          "ui_cycles": 84223622,
+          "ui_account_ns": 0,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        }
+      ]
+    },
+    {
+      "step": 5,
+      "module": "Text",
+      "command": 29208503200,
+      "route": "return",
+      "all_bracketing": {
+        "observations": 1,
+        "duration_ns": 37640100,
+        "cycles": 17145714,
+        "ui_account_ns": 0,
+        "read_bytes": 0,
+        "zero_account": 1,
+        "zero_cycles": 0,
+        "same_priority": [
+          32768
+        ]
+      },
+      "strictly_inside": {
+        "observations": 0,
+        "duration_ns": 0,
+        "cycles": 0,
+        "ui_account_ns": 0,
+        "read_bytes": 0,
+        "zero_account": 0,
+        "zero_cycles": 0,
+        "same_priority": []
+      },
+      "intervals": [
+        {
+          "begin_ns": -178100,
+          "end_ns": 37462000,
+          "ui_cycles": 17145714,
+          "ui_account_ns": 0,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        }
+      ]
+    },
+    {
+      "step": 6,
+      "module": "UI",
+      "command": 29628974000,
+      "route": "return",
+      "all_bracketing": {
+        "observations": 1,
+        "duration_ns": 18248500,
+        "cycles": 16985786,
+        "ui_account_ns": 0,
+        "read_bytes": 0,
+        "zero_account": 1,
+        "zero_cycles": 0,
+        "same_priority": [
+          32768
+        ]
+      },
+      "strictly_inside": {
+        "observations": 0,
+        "duration_ns": 0,
+        "cycles": 0,
+        "ui_account_ns": 0,
+        "read_bytes": 0,
+        "zero_account": 0,
+        "zero_cycles": 0,
+        "same_priority": []
+      },
+      "intervals": [
+        {
+          "begin_ns": -177700,
+          "end_ns": 18070800,
+          "ui_cycles": 16985786,
+          "ui_account_ns": 0,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        }
+      ]
+    },
+    {
+      "step": 7,
+      "module": "Triggers",
+      "command": 30046693600,
+      "route": "return",
+      "all_bracketing": {
+        "observations": 1,
+        "duration_ns": 47415000,
+        "cycles": 67089190,
+        "ui_account_ns": 0,
+        "read_bytes": 788,
+        "zero_account": 1,
+        "zero_cycles": 0,
+        "same_priority": [
+          32768
+        ]
+      },
+      "strictly_inside": {
+        "observations": 0,
+        "duration_ns": 0,
+        "cycles": 0,
+        "ui_account_ns": 0,
+        "read_bytes": 0,
+        "zero_account": 0,
+        "zero_cycles": 0,
+        "same_priority": []
+      },
+      "intervals": [
+        {
+          "begin_ns": -240200,
+          "end_ns": 47174800,
+          "ui_cycles": 67089190,
+          "ui_account_ns": 0,
+          "read_bytes": 788,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        }
+      ]
+    },
+    {
+      "step": 8,
+      "module": "Data",
+      "command": 30472442800,
+      "route": "return",
+      "all_bracketing": {
+        "observations": 1,
+        "duration_ns": 46155600,
+        "cycles": 19671542,
+        "ui_account_ns": 0,
+        "read_bytes": 0,
+        "zero_account": 1,
+        "zero_cycles": 0,
+        "same_priority": [
+          32768
+        ]
+      },
+      "strictly_inside": {
+        "observations": 0,
+        "duration_ns": 0,
+        "cycles": 0,
+        "ui_account_ns": 0,
+        "read_bytes": 0,
+        "zero_account": 0,
+        "zero_cycles": 0,
+        "same_priority": []
+      },
+      "intervals": [
+        {
+          "begin_ns": -205600,
+          "end_ns": 45950000,
+          "ui_cycles": 19671542,
+          "ui_account_ns": 0,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        }
+      ]
+    },
+    {
+      "step": 9,
+      "module": "Text",
+      "command": 30919290300,
+      "route": "return",
+      "all_bracketing": {
+        "observations": 1,
+        "duration_ns": 40672600,
+        "cycles": 15365080,
+        "ui_account_ns": 0,
+        "read_bytes": 0,
+        "zero_account": 1,
+        "zero_cycles": 0,
+        "same_priority": [
+          32768
+        ]
+      },
+      "strictly_inside": {
+        "observations": 0,
+        "duration_ns": 0,
+        "cycles": 0,
+        "ui_account_ns": 0,
+        "read_bytes": 0,
+        "zero_account": 0,
+        "zero_cycles": 0,
+        "same_priority": []
+      },
+      "intervals": [
+        {
+          "begin_ns": -223200,
+          "end_ns": 40449400,
+          "ui_cycles": 15365080,
+          "ui_account_ns": 0,
+          "read_bytes": 0,
+          "helper_read_bytes": 0,
+          "priority": [
+            32768,
+            32768
+          ]
+        }
+      ]
+    }
+  ]
+}

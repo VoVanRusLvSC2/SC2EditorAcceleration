@@ -7,6 +7,7 @@
 #include <memory>
 #include <cstdio>
 #include <share.h>
+#include <cstring>
 #include <future>
 #include <atomic>
 #include <chrono>
@@ -41,13 +42,19 @@ static thread_local LiveControls live;
 static thread_local HWND lastTree=nullptr, lastTable=nullptr, lastGrid=nullptr;
 static thread_local HWND ignoredPalette=nullptr;
 
+#include "catalog_diagnostics.h"
+
 // Read settings once per process. No diagnostic file or timer calls on the normal path.
 static bool tracing(){
     static const bool enabled=GetEnvironmentVariableW(L"SC2_CATALOG_LOG",nullptr,0)>1;
-    return enabled;
+    return enabled || diagnostic::session.page!=nullptr;
 }
 static void trace(HWND h, const char* event, size_t count=0, size_t detail=0) {
     if (!tracing()) return;
+    if(diagnostic::session.page) {
+        diagnostic::session.record(h,event,count,detail);
+        return;
+    }
     static thread_local FILE* log=[] {
         wchar_t file[1024]{};
         DWORD length=GetEnvironmentVariableW(L"SC2_CATALOG_LOG",file,_countof(file));
@@ -90,6 +97,13 @@ struct Timing {
 #include "catalog_rows.h"
 
 static LRESULT CALLBACK tableProc(HWND,UINT,WPARAM,LPARAM);
+namespace dispatch {
+constexpr UINT_PTR token=0x5C211;
+static LRESULT CALLBACK asset(HWND,UINT,WPARAM,LPARAM,UINT_PTR,DWORD_PTR);
+}
+static LRESULT forwardTable(WNDPROC original,HWND h,UINT msg,WPARAM wp,LPARAM lp) {
+    return original?CallWindowProcW(original,h,msg,wp,lp):DefSubclassProc(h,msg,wp,lp);
+}
 struct Table {
     HiddenRows rows;
     bool pending=true;
@@ -128,6 +142,9 @@ struct Table {
 
     LRESULT apply(HWND h,UINT message,WPARAM index,LVITEMW* item) {
         auto param=reinterpret_cast<LPARAM>(item);
+        // The local observer stays in its original subclass slot. Replay native
+        // rows only below that slot. Higher layers saw the logical writes already.
+        if(!original) return DefSubclassProc(h,message,index,param);
         if(gridOption(NativeRows) && IsWindowUnicode(h) &&
            GetWindowLongPtrW(h,GWLP_WNDPROC)==reinterpret_cast<LONG_PTR>(tableProc)) {
             return CallWindowProcW(original,h,message,index,param);
@@ -142,7 +159,8 @@ struct Table {
 
         Timing timing(Channel::Show);
         trace(h,"materializing",rows.size(),writes);
-        ListView_SetItemCount(h,static_cast<int>(rows.size()));
+        if(original) ListView_SetItemCount(h,static_cast<int>(rows.size()));
+        else DefSubclassProc(h,LVM_SETITEMCOUNT,rows.size(),0);
         // The native prefix owns its item data. Retry only the uncommitted suffix.
         int& index=inserted;
         while(index<static_cast<int>(rows.size())) {
@@ -180,7 +198,8 @@ struct Table {
             needsCell=false;
             ++index;
         }
-        ListView_SetSelectionMark(h,selectionMark);
+        if(original) ListView_SetSelectionMark(h,selectionMark);
+        else DefSubclassProc(h,LVM_SETSELECTIONMARK,0,selectionMark);
         if (index && tracing()) {
             int matched=0;
             for (int i : {0,index/2,index-1}) for(int col=0;col<2;++col) {
@@ -217,13 +236,14 @@ static LRESULT CALLBACK tableProc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
     if (msg==WM_NCDESTROY) {
         if(enabled9(TableLookup) && cached==h) {cached=nullptr;value=nullptr;}
         if (lastTable==h) lastTable=nullptr;
-        SetWindowLongPtrW(h,GWLP_WNDPROC,reinterpret_cast<LONG_PTR>(original));
+        if(original) SetWindowLongPtrW(h,GWLP_WNDPROC,reinterpret_cast<LONG_PTR>(original));
+        else RemoveWindowSubclass(h,dispatch::asset,dispatch::token);
         RemovePropW(h,L"SC2AccelCatalogTable");
         trace(h,"delete-stats",table.removed,table.shifted);
         delete &table;
-        return CallWindowProcW(original,h,msg,wp,lp);
+        return forwardTable(original,h,msg,wp,lp);
     }
-    if (!table.pending) return CallWindowProcW(original,h,msg,wp,lp);
+    if (!table.pending) return forwardTable(original,h,msg,wp,lp);
     if (msg==WM_DESTROY) {
         table.pending=false;
         if(table.inserted || table.needsCell) {
@@ -232,13 +252,13 @@ static LRESULT CALLBACK tableProc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
         } else table.reset(h);
     } else if ((msg==WM_SHOWWINDOW && wp) ||
         (msg==WM_WINDOWPOSCHANGING && lp && (reinterpret_cast<WINDOWPOS*>(lp)->flags & SWP_SHOWWINDOW))) {
-        if(tracing()) trace(h,"switch",rows.size(),CallWindowProcW(original,h,LVM_GETITEMCOUNT,0,0));
+        if(tracing()) trace(h,"switch",rows.size(),forwardTable(original,h,LVM_GETITEMCOUNT,0,0));
         table.show(h);
     } else if (msg>=LVM_FIRST && msg<LVM_FIRST+256) {
         if(table.inserted || table.needsCell) {
             if(msg==LVM_GETITEMCOUNT) return rows.size();
             if(!table.show(h)) return msg==LVM_INSERTITEMW ? -1 : FALSE;
-            return CallWindowProcW(original,h,msg,wp,lp);
+            return forwardTable(original,h,msg,wp,lp);
         }
         switch(msg) {
         case LVM_DELETEITEM: {
@@ -316,14 +336,14 @@ static LRESULT CALLBACK tableProc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
         case LVM_GETSELECTEDCOUNT:
         case LVM_GETIMAGELIST:
         case LVM_GETNEXTITEM:
-            return CallWindowProcW(original,h,msg,wp,lp);
+            return forwardTable(original,h,msg,wp,lp);
         default: break;
         }
         trace(h,"fallback",msg,wp);
         // Fall back before operations that require real native rows (e.g. sorting).
         if(!table.show(h)) return msg==LVM_INSERTITEMW ? -1 : FALSE;
     }
-    return CallWindowProcW(original,h,msg,wp,lp);
+    return forwardTable(original,h,msg,wp,lp);
 }
 
 #include "catalog_paths.h"
@@ -343,10 +363,13 @@ static constexpr wchar_t navigationProperty[] = L"SC2AccelModulePathV5";
 static constexpr ULONG_PTR navigationTag = 0x53433550;
 struct Tree {
     std::shared_ptr<PathIndex> paths;
+    unsigned observedRows=0;
     std::shared_ptr<unsigned long long> readEpoch;
     std::shared_ptr<PathIndex> topology;
     std::shared_ptr<CapturedGroups> captured;
     std::shared_ptr<InsertCursor> tail;
+    HWND boundOwner=nullptr, boundRoot=nullptr;
+    WNDPROC originalTree=nullptr;
     bool fixedLabels=false;
     bool navigation=false;
     bool defer=true;
@@ -498,6 +521,7 @@ struct Tree {
     // ambiguity again, even for an identical request on the same document.
     std::vector<HTREEITEM> roots;
     void invalidate(HTREEITEM label=nullptr){
+        if(!label) observedRows=0;
         if(readEpoch) ++*readEpoch;
         if(experiment(ChildHandles)) topology.reset();
         if(paths) {
@@ -582,7 +606,10 @@ static LRESULT CALLBACK treeOwner(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR i
         if (n->hdr.hwndFrom==tree->h && (n->hdr.code==TVN_ITEMEXPANDINGW || n->hdr.code==TVN_ITEMEXPANDINGA)
             && (n->action&TVE_EXPAND)) tree->expand(n->itemNew.hItem);
     }
-    if (msg==WM_NCDESTROY) RemoveWindowSubclass(h,treeOwner,id);
+    if (msg==WM_NCDESTROY) {
+        tree->boundOwner=nullptr;
+        RemoveWindowSubclass(h,treeOwner,id);
+    }
     return DefSubclassProc(h,msg,wp,lp);
 }
 
@@ -596,6 +623,18 @@ static bool labelSpace(wchar_t c) {
     return (c>=9 && c<=13) || (c>=28 && c<=32) || c==0x85 || c==0xA0 ||
            c==0x1680 || (c>=0x2000 && c<=0x200A) || c==0x2028 ||
            c==0x2029 || c==0x202F || c==0x205F || c==0x3000;
+}
+
+static void removeOwner(Tree& tree) noexcept {
+    // A reparented control can outlive its first parent, or vice versa.
+    // Remove only this exact registration from its original owner.
+    auto parent=tree.boundOwner;
+    tree.boundOwner=nullptr;
+    const auto key=reinterpret_cast<UINT_PTR>(tree.h);
+    DWORD_PTR current=0;
+    if(parent && GetWindowSubclass(parent,treeOwner,key,&current) &&
+       current==reinterpret_cast<DWORD_PTR>(&tree))
+        RemoveWindowSubclass(parent,treeOwner,key);
 }
 
 static bool catalogLabel(HWND h, HTREEITEM node, std::wstring& label) {
@@ -759,10 +798,22 @@ static HTREEITEM modulePath(Tree& tree, const COPYDATASTRUCT& request) {
 #include "catalog_lookup.h"
 #include "catalog_observation.h"
 
+#include "catalog_active.h"
 static LRESULT CALLBACK treeProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id,DWORD_PTR data) {
     auto& tree=*reinterpret_cast<Tree*>(data);
+    // Save the procedure, never the tree object, across synchronous calls or deletion.
+    const auto pass=[original=tree.originalTree](HWND window,UINT code,WPARAM first,LPARAM second) {
+        return original?CallWindowProcW(original,window,code,first,second):
+                        DefSubclassProc(window,code,first,second);
+    };
     if (tree.navigation && msg==WM_COPYDATA && lp) {
+        if(!tree.boundOwner || GetParent(h)!=tree.boundOwner || GetAncestor(h,GA_ROOT)!=tree.boundRoot)
+            return pass(h,msg,wp,lp);
         const auto& request=*reinterpret_cast<const COPYDATASTRUCT*>(lp);
+        if(request.dwData==candidatePathTag && GetPropW(h,candidatePathProperty)) {
+            try {return reinterpret_cast<LRESULT>(checkedPath(tree,request,false));}
+            catch(const std::bad_alloc&) {return 0;}
+        }
         if(request.dwData==verifyPathTag) {
             try {return reinterpret_cast<LRESULT>(selectedPath(tree,request));}
             catch(const std::bad_alloc&) {return 0;}
@@ -807,6 +858,7 @@ static LRESULT CALLBACK treeProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id
         if(uncertain) {
             if(tracing()) trace(h,"label-invalidated",msg);
             tree.fixedLabels=false;
+            RemovePropW(h,candidatePathProperty);
             RemovePropW(h,verifyPathProperty);
         }
     }
@@ -852,14 +904,16 @@ static LRESULT CALLBACK treeProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id
     if (msg==WM_NCDESTROY) {
         RemovePropW(h,lookupProperty);
         if(tree.navigation) {
+            RemovePropW(h,candidatePathProperty);
             RemovePropW(h,verifyPathProperty);
             RemovePropW(h,navigationProperty);
             trace(h,"module-end",tree.deferred,tree.pending.size());
         }
         if(enabled9(MultiControl)) live.remove(h);
         if (lastTree==h) lastTree=nullptr;
-        RemoveWindowSubclass(GetParent(h),treeOwner,reinterpret_cast<UINT_PTR>(h));
-        RemoveWindowSubclass(h,treeProc,id);
+        removeOwner(tree);
+        if(tree.originalTree) opened::windows.close(tree);
+        else RemoveWindowSubclass(h,treeProc,id);
         trace(h,"tree-end",tree.pending.size(),tree.hidden);
         trace(h,"paint-size",tree.paints,tree.resizes);
         delete &tree;
@@ -882,7 +936,7 @@ static LRESULT CALLBACK treeProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id
                 lp=reinterpret_cast<LPARAM>(&copy);
             }
             cursor->item=nullptr;
-            auto result=DefSubclassProc(h,msg,wp,lp);
+            auto result=pass(h,msg,wp,lp);
             if(result && cursor->epoch==epoch) {
                 cursor->parent=parent;
                 cursor->item=reinterpret_cast<HTREEITEM>(result);
@@ -902,7 +956,7 @@ static LRESULT CALLBACK treeProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id
                         hash=PathIndex::key(label+begin,end-begin);
                     }
                 }
-                auto result=DefSubclassProc(h,msg,wp,lp);
+                auto result=pass(h,msg,wp,lp);
                 source->add(child?parent:TVI_ROOT,reinterpret_cast<HTREEITEM>(result),hash);
                 return result;
             }
@@ -923,7 +977,7 @@ static LRESULT CALLBACK treeProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id
             insert.item.mask=TVIF_TEXT;
             wchar_t empty[]=L"";
             insert.item.pszText=empty;
-            auto result=DefSubclassProc(h,msg,wp,reinterpret_cast<LPARAM>(&insert));
+            auto result=pass(h,msg,wp,reinterpret_cast<LPARAM>(&insert));
             if (result) {
                 if(cursor && cursor->epoch==epoch) {
                     cursor->parent=parent;
@@ -944,7 +998,7 @@ static LRESULT CALLBACK treeProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id
         if(measure) {
             LARGE_INTEGER start{},end{};
             QueryPerformanceCounter(&start);
-            LRESULT removed=DefSubclassProc(h,msg,wp,lp);
+            LRESULT removed=pass(h,msg,wp,lp);
             QueryPerformanceCounter(&end);
             trace(h,"release-native-qpc",start.QuadPart,end.QuadPart);
             return removed;
@@ -952,14 +1006,14 @@ static LRESULT CALLBACK treeProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id
     } else if (tree.pending.empty()) {
         // No unresolved labels. In particular do not enumerate a whole branch
         // before every native sort while the module is being populated.
-        return DefSubclassProc(h,msg,wp,lp);
+        return pass(h,msg,wp,lp);
     } else if (msg==TVM_EXPAND && (wp&TVE_EXPAND)) {
         tree.expand(reinterpret_cast<HTREEITEM>(lp));
     } else if (msg==TVM_SORTCHILDREN) {
         Timing timing(Channel::Sort);
         // The common control compares its own label storage.
         tree.bindChildren(reinterpret_cast<HTREEITEM>(lp));
-        return DefSubclassProc(h,msg,wp,lp);
+        return pass(h,msg,wp,lp);
     } else if (msg==TVM_SELECTITEM || msg==TVM_ENSUREVISIBLE) {
         tree.bind(reinterpret_cast<HTREEITEM>(lp));
     } else if (msg==TVM_MAPHTREEITEMTOACCID) {
@@ -973,7 +1027,7 @@ static LRESULT CALLBACK treeProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id
         auto& item=*reinterpret_cast<TVITEMW*>(lp);
         if (msg==TVM_SETITEMW && (item.mask&TVIF_STATE) &&
             (item.stateMask&item.state&TVIS_EXPANDED)) tree.expand(item.hItem);
-        if (!(item.mask&(TVIF_TEXT|TVIF_IMAGE|TVIF_SELECTEDIMAGE))) return DefSubclassProc(h,msg,wp,lp);
+        if (!(item.mask&(TVIF_TEXT|TVIF_IMAGE|TVIF_SELECTEDIMAGE))) return pass(h,msg,wp,lp);
         auto it=tree.pending.find(item.hItem);
         if (it!=tree.pending.end()) {
             auto& branch=it->second;
@@ -1000,7 +1054,7 @@ static LRESULT CALLBACK treeProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id
             if (item.mask&(TVIF_TEXT|TVIF_IMAGE|TVIF_SELECTEDIMAGE)) tree.bind(item.hItem);
         }
     }
-    return DefSubclassProc(h,msg,wp,lp);
+    return pass(h,msg,wp,lp);
 }
 
 // Cache only measurements. Item values, state and control notifications
@@ -1119,7 +1173,11 @@ static bool moduleTitle(HWND root,LPCWSTR module) {
     return wcsncmp(title,module,wcslen(module))==0;
 }
 
-static void attachModule(HWND h,int id,bool list,bool probe=false) {
+namespace dispatch::forward {
+static WNDPROC navigation(HWND h,int id);
+}
+static void attachModule(HWND h,int id,bool list,bool probe=false,
+                         const InitialTree* observed=&initialTree,bool tryDirect=false) {
     if(GetPropW(h,L"SC2AccelModuleV5")) {
         if (list) lastGrid=h; else lastTree=h;
         return;
@@ -1151,36 +1209,64 @@ static void attachModule(HWND h,int id,bool list,bool probe=false) {
         SetPropW(h,L"SC2AccelModuleV5",HANDLE(1));
         if(feature(L"SC2_ACCEL_BUFFERED") && !(GetWindowLongW(h,GWL_STYLE)&LVS_OWNERDATA))
             ListView_SetExtendedListViewStyleEx(h,LVS_EX_DOUBLEBUFFER,LVS_EX_DOUBLEBUFFER);
+        DWORD_PTR stillAttached=0;
+        if(!GetWindowSubclass(h,widthsProc,5,&stillAttached) || stillAttached!=reference) return;
         lastGrid=h;
         if(enabled9(MultiControl)) live.add(h);
         trace(h,"attached-widths",id);
     } else {
-        const bool layout=id==18 && moduleTitle(root,L"UI - ") && feature(L"SC2_ACCEL_UI");
-        const bool triggers=(id==18 || id==28) && moduleTitle(root,L"Triggers - ") && feature(L"SC2_ACCEL_TRIGGERS");
+        // The root may change its document between probes. Use a single live title
+        // for both decisions and never carry a successful caption over to another HWND.
+        wchar_t current[96]{};
+        if(!GetWindowTextW(root,current,_countof(current))) return;
+        const bool layout=id==18 && !wcsncmp(current,L"UI - ",5) &&
+                          feature(L"SC2_ACCEL_UI") && feature(L"SC2_V11_UI");
+        const bool triggers=(id==18 || id==28) && !wcsncmp(current,L"Triggers - ",11) &&
+                            feature(L"SC2_ACCEL_TRIGGERS") && feature(L"SC2_V11_TRIGGERS");
         if(!layout && !triggers) return;
         DWORD_PTR occupied=0;
-        if(GetWindowSubclass(h,treeProc,1,&occupied)) return;
-        auto tree=std::make_unique<Tree>();
+        if(opened::windows.find(h) || GetWindowSubclass(h,treeProc,1,&occupied)) return;
+        auto pending=std::make_unique<Tree>();
+        auto* tree=pending.get();
         tree->h=h;
         tree->navigation=true;
         const bool editable=(GetWindowLongW(h,GWL_STYLE)&TVS_EDITLABELS)!=0;
         tree->defer=!experiment(EagerText) && feature(L"SC2_ACCEL_DEFER_MODULES") && !editable;
-        auto ref=reinterpret_cast<DWORD_PTR>(tree.get());
-        if(!SetWindowSubclass(GetParent(h),treeOwner,reinterpret_cast<UINT_PTR>(h),ref)) return;
-        if(!SetWindowSubclass(h,treeProc,1,ref)) {
-            RemoveWindowSubclass(GetParent(h),treeOwner,reinterpret_cast<UINT_PTR>(h));
+        auto ref=reinterpret_cast<DWORD_PTR>(tree);
+        tree->boundOwner=GetParent(h);
+        tree->boundRoot=root;
+        if(!SetWindowSubclass(tree->boundOwner,treeOwner,reinterpret_cast<UINT_PTR>(h),ref)) return;
+        auto forwardTree=tryDirect?dispatch::forward::navigation(h,id):nullptr;
+        const bool direct=forwardTree && opened::windows.install(*tree,forwardTree);
+        if(!direct && !SetWindowSubclass(h,treeProc,1,ref)) {
+            removeOwner(*tree);
             return;
         }
+        // From here WM_NCDESTROY owns deletion. A synchronous probe can
+        // destroy the window, so do not retain unique_ptr across a send.
+        pending.release();
+        if(direct) trace(h,"direct-navigation",id);
+        const auto attachedNow=[direct,h,ref] {
+            if(direct) return reinterpret_cast<DWORD_PTR>(opened::windows.find(h))==ref;
+            DWORD_PTR test=0;
+            return GetWindowSubclass(h,treeProc,1,&test) && test==ref;
+        };
         SetPropW(h,navigationProperty,HANDLE(1));
         lastTree=h;
         // lastTree is set before this synchronous message, so observation
         // can't recursively attach another subclass to the same control.
         if(!tree->defer && !editable && (experiment(RootNames)||experiment(BranchNames)||experiment(RecentPaths))) {
             const unsigned total=TreeView_GetCount(h);
-            tree->fixedLabels=total==0 || (experiment(ObserveLabels) && initialTree.matches(h,total));
-            if(tree->fixedLabels) SetPropW(h,verifyPathProperty,HANDLE(1));
+            if(!attachedNow()) return;
+            tree->fixedLabels=total==0 || (experiment(ObserveLabels) && observed && observed->matches(h,total));
+            if(tree->fixedLabels && SetPropW(h,verifyPathProperty,HANDLE(1))) {
+                tree->observedRows=total;
+                wchar_t policy[2]{};
+                if(GetEnvironmentVariableW(L"SC2_V11_NATIVE_PATH",policy,2)==1 && policy[0]==L'1')
+                    SetPropW(h,candidatePathProperty,HANDLE(1));
+            }
             if(tracing()) {
-                trace(h,"insert-count",static_cast<size_t>(initialTree.inserted),total);
+                trace(h,"insert-count",observed?static_cast<size_t>(observed->inserted):0,total);
                 trace(h,"label-index",tree->fixedLabels);
             }
         }
@@ -1193,16 +1279,16 @@ static void attachModule(HWND h,int id,bool list,bool probe=false) {
             catch(const std::bad_alloc&) {} // retain ordinary lookup
         }
         trace(h,layout?"attached-ui":"attached-triggers",id,tree->defer);
-        tree.release();
         if(enabled9(MultiControl)) live.add(h);
         if(feature(L"SC2_ACCEL_BUFFERED"))
             TreeView_SetExtendedStyle(h,TVS_EX_DOUBLEBUFFER,TVS_EX_DOUBLEBUFFER);
+        if(!attachedNow()) return;
     }
     SetPropW(h,L"SC2AccelModuleV5",HANDLE(1));
     RemovePropW(h,L"SC2AccelProbeV5");
 }
 
-static void observe(const CWPSTRUCT& m) {
+static void observe(const CWPSTRUCT& m,bool scoped=false) {
     // All values are aggregate activity ticks. Never retain key codes, text or positions.
     if(m.message==WM_MOUSEWHEEL || m.message==WM_LBUTTONDOWN || m.message==WM_KEYDOWN ||
        m.message==WM_HSCROLL || m.message==WM_VSCROLL ||
@@ -1292,8 +1378,14 @@ static void observe(const CWPSTRUCT& m) {
         }
         auto table=std::make_unique<Table>();
         if (!SetPropW(h,L"SC2AccelCatalogTable",table.get())) return;
-        table->original=reinterpret_cast<WNDPROC>(SetWindowLongPtrW(h,GWLP_WNDPROC,reinterpret_cast<LONG_PTR>(tableProc)));
-        if (!table->original) RemovePropW(h,L"SC2AccelCatalogTable");
+        bool installed=false;
+        if(scoped) {
+            installed=SetWindowSubclass(h,dispatch::asset,dispatch::token,0)!=FALSE;
+        } else {
+            table->original=reinterpret_cast<WNDPROC>(SetWindowLongPtrW(h,GWLP_WNDPROC,reinterpret_cast<LONG_PTR>(tableProc)));
+            installed=table->original!=nullptr;
+        }
+        if (!installed) RemovePropW(h,L"SC2AccelCatalogTable");
         else {
             table.release();
             lastTable=h;
@@ -1303,7 +1395,7 @@ static void observe(const CWPSTRUCT& m) {
         // This experiment applies only to the hidden palette controls.
         // Leave the asset tree and any separate lookup window unchanged.
         if(experiment(NativePalette) && terrain && (id==1442 || id==1642) && !(style&WS_VISIBLE)) {
-            if(SetPropW(h,L"SC2AccelIgnore",HANDLE(1)) && experiment(RememberPalette))
+            if(SetPropW(h,L"SC2AccelIgnore",HANDLE(1)) && !scoped && experiment(RememberPalette))
                 ignoredPalette=h;
             return;
         }
@@ -1316,9 +1408,10 @@ static void observe(const CWPSTRUCT& m) {
             catch(const std::bad_alloc&) {}
         }
         auto ref=reinterpret_cast<DWORD_PTR>(tree.get());
-        if (!SetWindowSubclass(GetParent(h),treeOwner,reinterpret_cast<UINT_PTR>(h),ref)) return;
+        tree->boundOwner=GetParent(h);
+        if (!SetWindowSubclass(tree->boundOwner,treeOwner,reinterpret_cast<UINT_PTR>(h),ref)) return;
         if (!SetWindowSubclass(h,treeProc,1,ref)) {
-            RemoveWindowSubclass(GetParent(h),treeOwner,reinterpret_cast<UINT_PTR>(h));
+            removeOwner(*tree);
             return;
         }
         if(scene && id==25) SetPropW(h,lookupProperty,HANDLE(1));
@@ -1364,4 +1457,13 @@ static inline void observeWindow(const CWPSTRUCT& m) {
     }
     observe(m);
 }
+
+static inline void measuredWindow(const CWPSTRUCT& m) {
+    auto& session=diagnostic::session;
+    if(!session.page || !session.detailMode) return observeWindow(m);
+    diagnostic::Scope timing(session,m);
+    observeWindow(m);
+}
+
+#include "catalog_dispatch.h"
 }

@@ -1,0 +1,39 @@
+{
+  "start": "2026-12-13T13:10:22.720509+00:00",
+  "groups": 8,
+  "n": 5000,
+  "arms": [
+    "stock",
+    "held-wait"
+  ],
+  "scenarios": [
+    "text",
+    "direct",
+    "late",
+    "concurrent",
+    "edit",
+    "visible",
+    "owned",
+    "triggersText"
+  ],
+  "flags": [
+    {},
+    {
+      "WAIT_ROWS": "1",
+      "TREE_BATCH": "1"
+    }
+  ],
+  "sha": {
+    "bench_v11_transitions.cpp": "0c21b08b0af5cbc0fdeadcf6b34991b618586baeb548d6551645bb2aa4244ec5",
+    "bench_v11_path_host.cpp": "a928fb7d0d1273cd5dacd332d6a32a03ad15a226974e4a9b80ca93e4223c202e",
+    "bench_v11_cross.py": "0bbf6609d27914366370716428f115233444c682d4d71fde408cac7c2569073c",
+    "bench_v11_transitions.py": "f80deb6beb6c21c70c9d4f621b113da938ce55e4e2633af56d25ba6822931d67",
+    "catalog_dispatch.h": "346b69ae4255d4c243104d88e07b37bedddef1fd54b0882437862dddff0596aa",
+    "catalog_milestones.h": "515c2309b4028d9b07dc6a259e5e61cbf3b7bebb07cf6a26570315e54127bdce",
+    "catalog_batch.h": "381ccc1cb1b442fb6c6cbbbda4c78e141777bc88887b4bddb7eab84e8e5041df",
+    "catalog_controls.h": "2335a7fa8bcd35371b8d45ce31ab4ca92e02ff814f32afcc4e4bfd62d15916c4",
+    "transitions9.exe": "d43700cd4518a5903ba85e404b078b4aa77c4ee47ce4ec2cede314d46f2f4a99",
+    "transitions10.exe": "27425249d03449581d046f0411ad49099a23f41344029e43050842b7282f312d",
+    "transitions11.exe": "49fa60bf9cebfb4a51d99bba1166f45890bc40697fddc71529dbcb55cc3d16af"
+  }
+}

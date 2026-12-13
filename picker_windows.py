@@ -624,28 +624,73 @@ def selected_module_path(tree,node,parts):
                 and reply.value==node)
 
 
-def navigate_module(pid,frame,filename,parts,cancelled):
+def _checked_candidate(h, parts, *, selected=False):
+    """The owning literal-label tree checks uniqueness and the entire current path."""
+    if not 0 < len(parts) <= 48 or any(not part or "\0" in part for part in parts):
+        return None
+    raw = ("\0".join(parts) + "\0").encode("utf-16-le")
+    if len(raw) > 4096:
+        return None
+    buf = c.create_string_buffer(raw)
+    req = CatalogRequest(0x53435041 if selected else 0x53435042, len(raw), c.addressof(buf))
+    reply = c.c_size_t()
+    if not send(h, 0x4A, 0, c.addressof(req), 2, 2000, c.byref(reply)):
+        return None
+    return reply.value or None
+
+
+def navigate_module(pid, frame, filename, parts, cancelled):
     """Select a uniquely resolved branch of the currently displayed document."""
     def valid():
-        return (not cancelled() and pid_of(frame)==pid and visible(frame)
-                and map_caption(caption(frame))==filename.casefold())
+        return (not cancelled() and pid_of(frame) == pid and visible(frame) and enabled(frame)
+                and map_caption(caption(frame)) == filename.casefold())
+
     if not valid():
         raise ValueError("Документ изменился.")
-    module=caption(frame).partition(" - [")[0]
-    required={"UI":18,"Triggers":28}.get(module)
-    trees=[h for h in children(frame) if control_id(h)==required and cls(h)=="SysTreeView32"
-           and pid_of(h)==pid and visible(h) and enabled(h)]
-    if len(trees)!=1:
+    module = caption(frame).partition(" - [")[0]
+    required = {"UI": 18, "Triggers": 28}.get(module)
+    trees = [h for h in children(frame) if control_id(h) == required and cls(h) == "SysTreeView32"
+             and pid_of(h) == pid and visible(h) and enabled(h)]
+    if not required or len(trees) != 1:
         raise ValueError("Штатное дерево недоступно.")
-    tree=NativeTree(trees[0])
-    tree_message(tree.tree,0x1105)  # Retry late-created controls after the title is available.
-    node=module_candidate(tree,parts)
+    h = trees[0]
+    parts = tuple(parts)
+
+    def same_tree():
+        return (valid() and pid_of(h) == pid and ancestor(h, 2) == frame and visible(h)
+                and enabled(h) and control_id(h) == required and cls(h) == "SysTreeView32"
+                and caption(frame).startswith(module + " - ["))
+
+    native = (os.getenv("SC2_V11_DISPATCH", "1") == "1"
+              and os.getenv("SC2_V11_NATIVE_PATH", "1") == "1"
+              and os.getenv("SC2_ACCEL_NATIVE_READBACK", "1") == "1")
+    probed = native
+    if native:
+        # Never construct a COM wrapper on a certified path. The probe also gives
+        # trees created before their final window title a chance to register.
+        tree_message(h, 0x1105)
+        if not same_tree():
+            raise ValueError("Окно изменилось.")
+        native = bool(_catalog_prop(h, "SC2AccelCandidatePathV11")
+                      and _catalog_prop(h, "SC2AccelSelectedPathV10"))
+    if native:
+        node = _checked_candidate(h, parts)
+    else:
+        tree = NativeTree(h)
+        if not probed:
+            tree_message(h, 0x1105)
+        node = module_candidate(tree, parts)
     if not node:
         raise ValueError("Полный путь не найден или неоднозначен. Проверьте ветвь в редакторе.")
-    if not valid() or ancestor(tree.tree,2)!=frame or pid_of(tree.tree)!=pid:
+    if not same_tree() or (native and not _catalog_prop(h, "SC2AccelCandidatePathV11")):
         raise ValueError("Окно изменилось.")
-    tree_message(tree.tree,0x110B,9,node)
-    if (not valid() or tree_message(tree.tree,0x110A,9)!=node or
-            not selected_module_path(tree,node,parts)):
+    tree_message(h, 0x110B, 9, node)
+    ok = same_tree() and tree_message(h, 0x110A, 9) == node
+    if ok and native:
+        ok = (_catalog_prop(h, "SC2AccelCandidatePathV11")
+              and _checked_candidate(h, parts, selected=True) == node and same_tree())
+    elif ok:
+        ok = selected_module_path(tree, node, parts)
+    if not ok:
         raise ValueError("Редактор не подтвердил выбор.")
     return node

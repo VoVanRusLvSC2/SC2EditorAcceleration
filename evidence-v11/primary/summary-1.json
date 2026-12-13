@@ -1,0 +1,73 @@
+{
+  "variant": "stock",
+  "index": 1,
+  "eligible": false,
+  "desktop": "Default",
+  "source_sha": "112565f32eda77d89fd4821d83a9585057783235695b9bb4ba631542fbf0d7e3",
+  "editor_sha": "c31f1ac714f237a0190179f5dbb49298c8e2dbcbda30008297a316b1b18394c4",
+  "protocol_sha": "0449c7f05d05f0b746c193a11f2f8d3eb30313304a20f57f1b34e5a6e9fd70e2",
+  "interpreter_sha": "22ced961587b067d18c9ff7a0505b8c4c3031d111e0a662f72f970b96f14654c",
+  "steps": [
+    {
+      "module": "Text",
+      "route": "launch",
+      "confirmed": true,
+      "command_s": 0.0,
+      "reply_ms": 23324.8426,
+      "eligible_ms": 23038.9185,
+      "eligible_to_reply_ms": 285.9241,
+      "confirm_ms": 24342.0028,
+      "proven_useful_ms": null,
+      "foreground": false,
+      "active": true,
+      "editor": {
+        "cpu_ms": 17234.375,
+        "read_bytes": 149003634,
+        "reads": 42084,
+        "private_delta": 800374784,
+        "ui_cpu_ms": 15593.75,
+        "ui_cycles": 42801727520
+      },
+      "sample_span_ms": 23315.7823,
+      "priority_before": 32,
+      "priority_reply": 32,
+      "private_bytes": 872443904,
+      "peak_rss": 829476864,
+      "machine_cpu_pct": 18.302187211933294,
+      "guard_max_ms": 208.1437
+    },
+    {
+      "module": "UI",
+      "route": "first-open",
+      "confirmed": false,
+      "command_s": 24.6256321,
+      "reply_ms": 1799.8366,
+      "eligible_ms": 1797.8577,
+      "eligible_to_reply_ms": 1.9789,
+      "confirm_ms": null,
+      "proven_useful_ms": null,
+      "foreground": false,
+      "active": true,
+      "editor": {
+        "cpu_ms": 640.625,
+        "read_bytes": 2021874,
+        "reads": 927,
+        "private_delta": 57606144,
+        "ui_cpu_ms": 640.625,
+        "ui_cycles": 3677411704
+      },
+      "sample_span_ms": 1800.1602,
+      "priority_before": 32,
+      "priority_reply": 32,
+      "private_bytes": 922939392,
+      "peak_rss": 880603136,
+      "machine_cpu_pct": 8.75,
+      "guard_max_ms": 120.1243,
+      "label_start_est_ms": null,
+      "count_probe": false
+    }
+  ],
+  "first_four_ms": null,
+  "returns_median_ms": null,
+  "returns_max_ms": null
+}

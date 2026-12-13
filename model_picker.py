@@ -509,6 +509,7 @@ class Picker:
         def work():
             count = 0
             try:
+                record("index-start", version=version)
                 def priority():
                     def publish(rows):
                         if not stop.is_set():

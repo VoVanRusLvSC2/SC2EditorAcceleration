@@ -30,11 +30,14 @@ class FirstOpen:
             self.seen.add(name)
             self.serial+=1
             self.expected=name
+            record("priority-request",module=name)
             self.condition.notify_all()
 
     def end(self,name=None):
         with self.condition:
             if name is None or self.expected==name:
+                if name is not None:
+                    record("first-open-complete",module=name)
                 self.expected=None
                 self.condition.notify_all()
 
@@ -74,6 +77,9 @@ class FirstOpen:
                 record("first-open-priority-unavailable",reason=type(exc).__name__)
                 return
             finally:
+                record("priority-end",module=name)
+                if "after" in schedule and schedule["after"]==schedule.get("original"):
+                    record("priority-restored",module=name,priority=schedule["after"])
                 record("first-open-priority-end",module=name,settings=schedule)
 
     def close(self):
@@ -86,7 +92,8 @@ class FirstOpen:
 @contextmanager
 def temporary_priority(pid,initial):
     task=None
-    if initial in NAMES and os.getenv("SC2_ACCEL_BOOST_OPEN","1")=="1":
+    if (initial in NAMES and os.getenv("SC2_ACCEL_BOOST_OPEN","1")=="1"
+            and os.getenv("SC2_V11_PRIORITY")!="0"):
         try:
             state=snapshot(pid)
             if state:

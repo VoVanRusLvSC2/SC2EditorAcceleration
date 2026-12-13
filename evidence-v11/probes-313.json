@@ -1,0 +1,751 @@
+[
+  {
+    "scenario": 0,
+    "n": 50,
+    "fixture_proof": true,
+    "markers": [
+      "reply",
+      "confirm",
+      "caret"
+    ],
+    "row": {
+      "module": "UI",
+      "route": "first-open",
+      "offset_ns": {
+        "title": 4075000,
+        "menu": 4075000,
+        "visible": 11619000,
+        "eligible": 11619000,
+        "reply": 12096400,
+        "confirm": 479734200,
+        "control": 481347500,
+        "content": 481347500,
+        "action": 481370300,
+        "verified": 484153200
+      },
+      "flags": {
+        "active": false,
+        "foreground": false,
+        "empty": false
+      },
+      "confirmed": true,
+      "verified": true,
+      "read_only": false,
+      "useful_ns": 484153200,
+      "passes": 24,
+      "probes": 4,
+      "blocked": 0,
+      "revisions": 0,
+      "error": null,
+      "proof": {
+        "guard_ns": 592500,
+        "max_guard_ns": 197100,
+        "max_reply_gap_ns": 4009900,
+        "max_reply_probe_ns": 444500,
+        "reply_failures": 0,
+        "foreground_at_confirm": false,
+        "active_at_confirm": false,
+        "children": [
+          {
+            "kind": "label",
+            "number": null,
+            "visible": true,
+            "enabled": false,
+            "count": 1
+          },
+          {
+            "kind": "label",
+            "number": null,
+            "visible": true,
+            "enabled": true,
+            "count": 1
+          },
+          {
+            "kind": "tree",
+            "number": 18,
+            "visible": true,
+            "enabled": true,
+            "count": 1
+          }
+        ],
+        "inventory_ns": 479976400,
+        "probe": "select-first-root",
+        "queries": [
+          {
+            "op": 4362,
+            "ns": 90300
+          },
+          {
+            "op": 4362,
+            "ns": 82300
+          },
+          {
+            "op": 4362,
+            "ns": 90700
+          },
+          {
+            "op": 4362,
+            "ns": 85000
+          },
+          {
+            "op": 4363,
+            "ns": 1706400
+          },
+          {
+            "op": 4362,
+            "ns": 41300
+          },
+          {
+            "op": 4362,
+            "ns": 34300
+          }
+        ],
+        "root_present": true,
+        "selected_before": false,
+        "root_already_selected": false,
+        "root_seen_ns": 480402400,
+        "selection_start_ns": 481374000,
+        "selection_return_ns": 483413200,
+        "accepted": true,
+        "caret_verified": true,
+        "caret_check_ns": 484124200,
+        "inventory_changed": true
+      }
+    }
+  },
+  {
+    "scenario": 1,
+    "n": 50,
+    "fixture_proof": true,
+    "markers": [
+      "reply",
+      "confirm",
+      "caret"
+    ],
+    "row": {
+      "module": "UI",
+      "route": "first-open",
+      "offset_ns": {
+        "title": 4233900,
+        "menu": 4233900,
+        "visible": 4233900,
+        "eligible": 4233900,
+        "reply": 5079100,
+        "confirm": 465683500,
+        "control": 466692400,
+        "content": 466692400,
+        "action": 466704100,
+        "verified": 469312400
+      },
+      "flags": {
+        "active": false,
+        "foreground": false,
+        "empty": false
+      },
+      "confirmed": true,
+      "verified": true,
+      "read_only": false,
+      "useful_ns": 469312400,
+      "passes": 22,
+      "probes": 4,
+      "blocked": 0,
+      "revisions": 0,
+      "error": null,
+      "proof": {
+        "guard_ns": 301100,
+        "max_guard_ns": 89600,
+        "max_reply_gap_ns": 3838200,
+        "max_reply_probe_ns": 794000,
+        "reply_failures": 0,
+        "foreground_at_confirm": false,
+        "active_at_confirm": false,
+        "children": [
+          {
+            "kind": "label",
+            "number": null,
+            "visible": true,
+            "enabled": false,
+            "count": 1
+          },
+          {
+            "kind": "label",
+            "number": null,
+            "visible": true,
+            "enabled": true,
+            "count": 1
+          },
+          {
+            "kind": "tree",
+            "number": 18,
+            "visible": true,
+            "enabled": true,
+            "count": 1
+          }
+        ],
+        "inventory_ns": 465855300,
+        "probe": "select-first-root",
+        "queries": [
+          {
+            "op": 4362,
+            "ns": 83700
+          },
+          {
+            "op": 4362,
+            "ns": 36200
+          },
+          {
+            "op": 4362,
+            "ns": 81500
+          },
+          {
+            "op": 4362,
+            "ns": 81900
+          },
+          {
+            "op": 4363,
+            "ns": 1464200
+          },
+          {
+            "op": 4362,
+            "ns": 74000
+          },
+          {
+            "op": 4362,
+            "ns": 72400
+          }
+        ],
+        "root_present": true,
+        "selected_before": false,
+        "root_already_selected": false,
+        "root_seen_ns": 466176800,
+        "selection_start_ns": 466707700,
+        "selection_return_ns": 468478100,
+        "accepted": true,
+        "caret_verified": true,
+        "caret_check_ns": 469286700,
+        "inventory_changed": true
+      }
+    }
+  },
+  {
+    "scenario": 3,
+    "n": 50,
+    "fixture_proof": false,
+    "markers": [
+      "reply",
+      "confirm",
+      "caret"
+    ],
+    "row": {
+      "module": "UI",
+      "route": "first-open",
+      "offset_ns": {
+        "title": 4333800,
+        "menu": 4333800,
+        "visible": 150105400,
+        "eligible": 150105400,
+        "reply": 150549900,
+        "confirm": 614351200
+      },
+      "flags": {
+        "active": false,
+        "foreground": false
+      },
+      "confirmed": true,
+      "verified": false,
+      "read_only": false,
+      "useful_ns": null,
+      "passes": 47,
+      "probes": 4,
+      "blocked": 0,
+      "revisions": 0,
+      "error": null,
+      "proof": {
+        "guard_ns": 4676800,
+        "max_guard_ns": 771100,
+        "max_reply_gap_ns": 8500400,
+        "max_reply_probe_ns": 409700,
+        "reply_failures": 0,
+        "foreground_at_confirm": false,
+        "active_at_confirm": false,
+        "children": [
+          {
+            "kind": "label",
+            "number": null,
+            "visible": true,
+            "enabled": false,
+            "count": 1
+          },
+          {
+            "kind": "label",
+            "number": null,
+            "visible": true,
+            "enabled": true,
+            "count": 1
+          },
+          {
+            "kind": "tree",
+            "number": 18,
+            "visible": true,
+            "enabled": true,
+            "count": 1
+          }
+        ],
+        "inventory_ns": 614511200,
+        "probe": "select-first-root",
+        "queries": [
+          {
+            "op": 4362,
+            "ns": 144100
+          },
+          {
+            "op": 4362,
+            "ns": 129300
+          },
+          {
+            "op": 4362,
+            "ns": 156200
+          },
+          {
+            "op": 4362,
+            "ns": 77300
+          },
+          {
+            "op": 4363,
+            "ns": 1242200
+          },
+          {
+            "op": 4362,
+            "ns": 79400
+          },
+          {
+            "op": 4362,
+            "ns": 35100
+          }
+        ],
+        "root_present": true,
+        "selected_before": false,
+        "root_already_selected": false,
+        "root_seen_ns": 615053400,
+        "selection_start_ns": 616436000,
+        "selection_return_ns": 618198900,
+        "accepted": true,
+        "caret_verified": true,
+        "caret_check_ns": 618895000,
+        "inventory_changed": true
+      }
+    }
+  },
+  {
+    "scenario": 4,
+    "n": 50,
+    "fixture_proof": true,
+    "markers": [
+      "reply",
+      "confirm",
+      "caret"
+    ],
+    "row": {
+      "module": "UI",
+      "route": "first-open",
+      "offset_ns": {
+        "title": 4455500,
+        "menu": 4455500,
+        "visible": 4455500,
+        "eligible": 4455500,
+        "reply": 4819900,
+        "confirm": 470838600,
+        "control": 472259400,
+        "content": 472259400,
+        "action": 472271100,
+        "verified": 475899300
+      },
+      "flags": {
+        "active": false,
+        "foreground": false,
+        "empty": false
+      },
+      "confirmed": true,
+      "verified": true,
+      "read_only": false,
+      "useful_ns": 475899300,
+      "passes": 22,
+      "probes": 4,
+      "blocked": 0,
+      "revisions": 0,
+      "error": null,
+      "proof": {
+        "guard_ns": 481200,
+        "max_guard_ns": 189100,
+        "max_reply_gap_ns": 4165600,
+        "max_reply_probe_ns": 335000,
+        "reply_failures": 0,
+        "foreground_at_confirm": false,
+        "active_at_confirm": false,
+        "children": [
+          {
+            "kind": "label",
+            "number": null,
+            "visible": true,
+            "enabled": false,
+            "count": 1
+          },
+          {
+            "kind": "label",
+            "number": null,
+            "visible": true,
+            "enabled": true,
+            "count": 1
+          },
+          {
+            "kind": "tree",
+            "number": 18,
+            "visible": true,
+            "enabled": true,
+            "count": 1
+          }
+        ],
+        "inventory_ns": 471012700,
+        "probe": "select-first-root",
+        "queries": [
+          {
+            "op": 4362,
+            "ns": 42600
+          },
+          {
+            "op": 4362,
+            "ns": 45800
+          },
+          {
+            "op": 4362,
+            "ns": 48500
+          },
+          {
+            "op": 4362,
+            "ns": 35600
+          },
+          {
+            "op": 4363,
+            "ns": 2472300
+          },
+          {
+            "op": 4362,
+            "ns": 47900
+          },
+          {
+            "op": 4362,
+            "ns": 86600
+          }
+        ],
+        "root_present": true,
+        "selected_before": false,
+        "root_already_selected": false,
+        "root_seen_ns": 471470100,
+        "selection_start_ns": 472273400,
+        "selection_return_ns": 475044600,
+        "accepted": true,
+        "caret_verified": true,
+        "caret_check_ns": 475866600,
+        "inventory_changed": true
+      }
+    }
+  },
+  {
+    "scenario": 5,
+    "n": 50,
+    "fixture_proof": false,
+    "markers": [
+      "reply",
+      "confirm",
+      "caret"
+    ],
+    "row": {
+      "module": "UI",
+      "route": "first-open",
+      "offset_ns": {
+        "title": 4739600,
+        "menu": 4739600,
+        "visible": 4739600,
+        "eligible": 4739600,
+        "reply": 5104400,
+        "confirm": 471479700
+      },
+      "flags": {
+        "active": false,
+        "foreground": false
+      },
+      "confirmed": true,
+      "verified": false,
+      "read_only": false,
+      "useful_ns": null,
+      "passes": 22,
+      "probes": 4,
+      "blocked": 0,
+      "revisions": 0,
+      "error": null,
+      "proof": {
+        "guard_ns": 412800,
+        "max_guard_ns": 113300,
+        "max_reply_gap_ns": 3681600,
+        "max_reply_probe_ns": 327300,
+        "reply_failures": 0,
+        "foreground_at_confirm": false,
+        "active_at_confirm": false,
+        "children": [
+          {
+            "kind": "label",
+            "number": null,
+            "visible": true,
+            "enabled": false,
+            "count": 1
+          },
+          {
+            "kind": "label",
+            "number": null,
+            "visible": true,
+            "enabled": true,
+            "count": 1
+          },
+          {
+            "kind": "tree",
+            "number": 18,
+            "visible": true,
+            "enabled": true,
+            "count": 1
+          }
+        ],
+        "inventory_ns": 471650700,
+        "probe": "select-first-root",
+        "queries": [
+          {
+            "op": 4362,
+            "ns": 116200
+          },
+          {
+            "op": 4362,
+            "ns": 107000
+          },
+          {
+            "op": 4362,
+            "ns": 105700
+          },
+          {
+            "op": 4362,
+            "ns": 116000
+          },
+          {
+            "op": 4363,
+            "ns": 1651600
+          },
+          {
+            "op": 4362,
+            "ns": 114000
+          },
+          {
+            "op": 4362,
+            "ns": 106400
+          }
+        ],
+        "root_present": true,
+        "selected_before": false,
+        "root_already_selected": false,
+        "root_seen_ns": 472087000,
+        "selection_start_ns": 472787200,
+        "selection_return_ns": 474756300,
+        "accepted": true,
+        "caret_verified": true,
+        "caret_check_ns": 475682800,
+        "inventory_changed": true
+      }
+    }
+  },
+  {
+    "scenario": 6,
+    "n": 1000,
+    "fixture_proof": true,
+    "markers": [
+      "reply",
+      "confirm",
+      "caret"
+    ],
+    "row": {
+      "module": "UI",
+      "route": "first-open",
+      "offset_ns": {
+        "title": 5479000,
+        "menu": 5479000,
+        "visible": 5479000,
+        "eligible": 5479000,
+        "reply": 13689100,
+        "confirm": 484123400,
+        "control": 486824100,
+        "content": 486824100,
+        "action": 486833500,
+        "verified": 490284600
+      },
+      "flags": {
+        "active": false,
+        "foreground": false,
+        "empty": false
+      },
+      "confirmed": true,
+      "verified": true,
+      "read_only": false,
+      "useful_ns": 490284600,
+      "passes": 22,
+      "probes": 4,
+      "blocked": 0,
+      "revisions": 0,
+      "error": null,
+      "proof": {
+        "guard_ns": 502200,
+        "max_guard_ns": 146100,
+        "max_reply_gap_ns": 5129200,
+        "max_reply_probe_ns": 8174600,
+        "reply_failures": 0,
+        "foreground_at_confirm": false,
+        "active_at_confirm": false,
+        "children": [
+          {
+            "kind": "label",
+            "number": null,
+            "visible": true,
+            "enabled": false,
+            "count": 1
+          },
+          {
+            "kind": "label",
+            "number": null,
+            "visible": true,
+            "enabled": true,
+            "count": 1
+          },
+          {
+            "kind": "tree",
+            "number": 18,
+            "visible": true,
+            "enabled": true,
+            "count": 1
+          }
+        ],
+        "inventory_ns": 484292900,
+        "probe": "select-first-root",
+        "queries": [
+          {
+            "op": 4362,
+            "ns": 82300
+          },
+          {
+            "op": 4362,
+            "ns": 47300
+          },
+          {
+            "op": 4362,
+            "ns": 38800
+          },
+          {
+            "op": 4362,
+            "ns": 236300
+          },
+          {
+            "op": 4363,
+            "ns": 1780900
+          },
+          {
+            "op": 4362,
+            "ns": 31900
+          },
+          {
+            "op": 4362,
+            "ns": 31500
+          }
+        ],
+        "root_present": true,
+        "selected_before": false,
+        "root_already_selected": false,
+        "root_seen_ns": 484746200,
+        "selection_start_ns": 486835200,
+        "selection_return_ns": 489604400,
+        "accepted": true,
+        "caret_verified": true,
+        "caret_check_ns": 490263100,
+        "inventory_changed": true
+      }
+    }
+  },
+  {
+    "scenario": 0,
+    "n": 0,
+    "fixture_proof": false,
+    "markers": [
+      "reply",
+      "confirm"
+    ],
+    "row": {
+      "module": "UI",
+      "route": "first-open",
+      "offset_ns": {
+        "title": 3986800,
+        "menu": 3986800,
+        "visible": 3986800,
+        "eligible": 3986800,
+        "reply": 4290800,
+        "confirm": 474109100
+      },
+      "flags": {
+        "active": false,
+        "foreground": false
+      },
+      "confirmed": true,
+      "verified": false,
+      "read_only": true,
+      "useful_ns": null,
+      "passes": 20,
+      "probes": 2,
+      "blocked": 0,
+      "revisions": 0,
+      "error": null,
+      "proof": {
+        "guard_ns": 630900,
+        "max_guard_ns": 243900,
+        "max_reply_gap_ns": 3655500,
+        "max_reply_probe_ns": 270400,
+        "reply_failures": 0,
+        "foreground_at_confirm": false,
+        "active_at_confirm": false,
+        "children": [
+          {
+            "kind": "label",
+            "number": null,
+            "visible": true,
+            "enabled": false,
+            "count": 1
+          },
+          {
+            "kind": "label",
+            "number": null,
+            "visible": true,
+            "enabled": true,
+            "count": 1
+          },
+          {
+            "kind": "tree",
+            "number": 18,
+            "visible": true,
+            "enabled": true,
+            "count": 1
+          }
+        ],
+        "inventory_ns": 474272500,
+        "probe": "root-only",
+        "queries": [
+          {
+            "op": 4362,
+            "ns": 80900
+          }
+        ],
+        "root_present": false
+      }
+    }
+  }
+]

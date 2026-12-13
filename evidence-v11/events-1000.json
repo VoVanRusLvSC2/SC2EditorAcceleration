@@ -1,0 +1,935 @@
+{
+  "observer": {
+    "observer": {
+      "collect_calls": 319,
+      "collect_ns": 1527788900,
+      "probe_calls": 61,
+      "probe_ns": 1385079900,
+      "children_calls": 61,
+      "children_ns": 34587400
+    },
+    "longest_ns": {
+      "collect": 22336400,
+      "probe": 434679700,
+      "children": 2700300
+    },
+    "events": {
+      "create": 205,
+      "show": 144,
+      "name": 15,
+      "hide": 142,
+      "expired": 275,
+      "destroy": 154
+    },
+    "lost": 0,
+    "capacity": 16384,
+    "retained": 385,
+    "callback_error": null
+  },
+  "samples": [
+    {
+      "module": "UI",
+      "route": "first-open",
+      "offset_ns": {
+        "title": 4270200,
+        "menu": 4270200,
+        "visible": 91150500,
+        "eligible": 91150500,
+        "reply": 94544300,
+        "control": 96085400,
+        "content": 96085400,
+        "action": 96851900,
+        "confirm": 106977000,
+        "verified": 108160900
+      },
+      "flags": {
+        "active": false,
+        "foreground": false,
+        "empty": false
+      },
+      "confirmed": true,
+      "verified": true,
+      "read_only": false,
+      "useful_ns": 108160900,
+      "passes": 19,
+      "probes": 2,
+      "blocked": 0,
+      "revisions": 0,
+      "error": null,
+      "frame_events": {
+        "create": {
+          "ns": 14174300,
+          "delivery_ms": 0
+        },
+        "show": {
+          "ns": 89577800,
+          "delivery_ms": 0
+        }
+      },
+      "tree_events": {
+        "create": {
+          "ns": 17738200,
+          "delivery_ms": 0
+        }
+      },
+      "n": 1000,
+      "cycle": 0,
+      "scenario": 0,
+      "inside_ns": {
+        "command": 57600,
+        "create-start": 57800,
+        "wm-create": 11845300,
+        "created": 11945200,
+        "children": 17298400,
+        "fill-start": 17304200,
+        "insert-first": 19464700,
+        "fill-end": 86686000,
+        "wm-show": 86774100,
+        "show-return": 93206200,
+        "return": 93241600,
+        "null": 93252000,
+        "count-external": 96001600,
+        "wm-paint": 96586800,
+        "select-external": 98747600,
+        "selection": 98796400,
+        "dependent-ready": 102344400,
+        "total-queries": 108452700,
+        "close": 108452900,
+        "destroy": 154706400
+      },
+      "observed_reply_cost_ns": 1292300,
+      "content_lag_ns": 9399400,
+      "tree_counts": 2
+    },
+    {
+      "module": "UI",
+      "route": "first-open",
+      "offset_ns": {
+        "title": 104377200,
+        "menu": 104377200,
+        "visible": 104377200,
+        "eligible": 104377200,
+        "reply": 105420200,
+        "control": 107461700,
+        "content": 107461700,
+        "action": 109691600,
+        "confirm": 115823900,
+        "verified": 116535300
+      },
+      "flags": {
+        "active": false,
+        "foreground": false,
+        "empty": false
+      },
+      "confirmed": true,
+      "verified": true,
+      "read_only": false,
+      "useful_ns": 116535300,
+      "passes": 16,
+      "probes": 2,
+      "blocked": 0,
+      "revisions": 0,
+      "error": null,
+      "frame_events": {
+        "create": {
+          "ns": 3512300,
+          "delivery_ms": 0
+        },
+        "name": {
+          "ns": 103592400,
+          "delivery_ms": 0
+        },
+        "show": {
+          "ns": 103789000,
+          "delivery_ms": 0
+        }
+      },
+      "tree_events": {
+        "create": {
+          "ns": 9432500,
+          "delivery_ms": 0
+        }
+      },
+      "n": 1000,
+      "cycle": 0,
+      "scenario": 1,
+      "inside_ns": {
+        "command": 85300,
+        "create-start": 85500,
+        "wm-create": 2243600,
+        "created": 2618600,
+        "children": 9329900,
+        "fill-start": 9330400,
+        "insert-first": 10825100,
+        "fill-end": 100088000,
+        "wm-title": 100103800,
+        "title-final": 100126600,
+        "wm-show": 100131700,
+        "show-return": 103198000,
+        "return": 103292600,
+        "null": 105249200,
+        "wm-paint": 105670000,
+        "count-external": 107235200,
+        "select-external": 109943100,
+        "selection": 109975900,
+        "dependent-ready": 112111300,
+        "total-queries": 116703500,
+        "close": 116703600,
+        "destroy": 165014400
+      },
+      "observed_reply_cost_ns": 171000,
+      "content_lag_ns": 7373700,
+      "tree_counts": 2
+    },
+    {
+      "module": "UI",
+      "route": "first-open",
+      "offset_ns": {
+        "title": 4641300,
+        "menu": 4641300,
+        "visible": 9162200,
+        "eligible": 9162200,
+        "reply": 231848900,
+        "control": 232431100,
+        "content": 232431100,
+        "action": 232634800,
+        "confirm": 238350700,
+        "verified": 238908400
+      },
+      "flags": {
+        "active": false,
+        "foreground": false,
+        "empty": false
+      },
+      "confirmed": true,
+      "verified": true,
+      "read_only": false,
+      "useful_ns": 238908400,
+      "passes": 4,
+      "probes": 2,
+      "blocked": 0,
+      "revisions": 0,
+      "error": null,
+      "frame_events": {
+        "create": {
+          "ns": 3485800,
+          "delivery_ms": 0
+        },
+        "show": {
+          "ns": 8222600,
+          "delivery_ms": 0
+        }
+      },
+      "tree_events": {
+        "create": {
+          "ns": 7907500,
+          "delivery_ms": 0
+        }
+      },
+      "n": 1000,
+      "cycle": 0,
+      "scenario": 2,
+      "inside_ns": {
+        "command": 78900,
+        "create-start": 79000,
+        "wm-create": 1300500,
+        "created": 1373000,
+        "children": 6897100,
+        "wm-show": 6926300,
+        "visible-early": 10784100,
+        "fill-start": 10784500,
+        "insert-first": 12941400,
+        "fill-end": 222602600,
+        "show-return": 222956900,
+        "return": 222977400,
+        "null": 222983700,
+        "wm-paint": 226111000,
+        "count-external": 232380400,
+        "select-external": 232703200,
+        "selection": 232735000,
+        "dependent-ready": 234437000,
+        "total-queries": 239063400,
+        "close": 239063700,
+        "destroy": 258354200
+      },
+      "observed_reply_cost_ns": 8865200,
+      "content_lag_ns": 9828500,
+      "tree_counts": 2
+    },
+    {
+      "module": "UI",
+      "route": "first-open",
+      "offset_ns": {
+        "title": 5850600,
+        "menu": 5850600,
+        "visible": 288405200,
+        "eligible": 288405200,
+        "reply": 288784500,
+        "control": 289783200,
+        "content": 289783200,
+        "action": 290508300,
+        "confirm": 296672400,
+        "verified": 297256600
+      },
+      "flags": {
+        "active": false,
+        "foreground": false,
+        "empty": false
+      },
+      "confirmed": true,
+      "verified": true,
+      "read_only": false,
+      "useful_ns": 297256600,
+      "passes": 44,
+      "probes": 2,
+      "blocked": 0,
+      "revisions": 0,
+      "error": null,
+      "frame_events": {
+        "create": {
+          "ns": 2907100,
+          "delivery_ms": 0
+        },
+        "show": {
+          "ns": 287681000,
+          "delivery_ms": 0
+        }
+      },
+      "tree_events": {
+        "create": {
+          "ns": 3547500,
+          "delivery_ms": 0
+        }
+      },
+      "n": 1000,
+      "cycle": 0,
+      "scenario": 3,
+      "inside_ns": {
+        "command": 72800,
+        "create-start": 72900,
+        "wm-create": 834700,
+        "created": 906200,
+        "children": 4249000,
+        "fill-start": 204322400,
+        "insert-first": 204461500,
+        "fill-end": 285238600,
+        "wm-show": 285438100,
+        "show-return": 288294800,
+        "return": 288348500,
+        "null": 288690800,
+        "count-external": 289727100,
+        "wm-paint": 290175300,
+        "select-external": 291642700,
+        "selection": 291662900,
+        "dependent-ready": 293739700,
+        "total-queries": 297407500,
+        "close": 297407600,
+        "destroy": 315744700
+      },
+      "observed_reply_cost_ns": 93700,
+      "content_lag_ns": 4544600,
+      "tree_counts": 2
+    },
+    {
+      "module": "UI",
+      "route": "first-open",
+      "offset_ns": {
+        "title": 8471600,
+        "menu": 8471600,
+        "visible": 8471600,
+        "eligible": 8471600,
+        "reply": 10173000,
+        "control": 11978900,
+        "confirm": 14970500,
+        "content": 520267000,
+        "action": 522482000,
+        "verified": 544256800
+      },
+      "flags": {
+        "active": false,
+        "foreground": false,
+        "empty": false
+      },
+      "confirmed": true,
+      "verified": true,
+      "read_only": false,
+      "useful_ns": 544256800,
+      "passes": 24,
+      "probes": 23,
+      "blocked": 0,
+      "revisions": 0,
+      "error": null,
+      "frame_events": {
+        "create": {
+          "ns": 4328600,
+          "delivery_ms": 0
+        },
+        "show": {
+          "ns": 9869800,
+          "delivery_ms": 0
+        }
+      },
+      "tree_events": {
+        "create": {
+          "ns": 4745100,
+          "delivery_ms": 0
+        }
+      },
+      "n": 1000,
+      "cycle": 0,
+      "scenario": 4,
+      "inside_ns": {
+        "command": 78400,
+        "create-start": 78500,
+        "wm-create": 1922100,
+        "created": 2008200,
+        "children": 6288900,
+        "wm-show": 6317200,
+        "visible-early": 9528100,
+        "show-return": 9556400,
+        "return": 9576100,
+        "null": 9582100,
+        "wm-paint": 9645500,
+        "count-external": 11724900,
+        "fill-start": 82999000,
+        "insert-first": 87350400,
+        "fill-end": 481709500,
+        "select-external": 523070600,
+        "selection": 523341200,
+        "dependent-ready": 527601800,
+        "total-queries": 545067600,
+        "close": 545067900,
+        "destroy": 622166300
+      },
+      "observed_reply_cost_ns": 590900,
+      "content_lag_ns": 38557500,
+      "tree_counts": 23
+    },
+    {
+      "module": "UI",
+      "route": "first-open",
+      "offset_ns": {
+        "title": 7110200,
+        "menu": 7110200,
+        "visible": 108945800,
+        "eligible": 108945800,
+        "reply": 109607100,
+        "control": 110953200,
+        "content": 110953200,
+        "action": 112244000,
+        "confirm": 121728000,
+        "verified": 123406800
+      },
+      "flags": {
+        "active": false,
+        "foreground": false,
+        "empty": false
+      },
+      "confirmed": true,
+      "verified": true,
+      "read_only": false,
+      "useful_ns": 123406800,
+      "passes": 15,
+      "probes": 2,
+      "blocked": 0,
+      "revisions": 0,
+      "error": null,
+      "frame_events": {
+        "create": {
+          "ns": 4031300,
+          "delivery_ms": 15
+        },
+        "show": {
+          "ns": 108179300,
+          "delivery_ms": 0
+        }
+      },
+      "tree_events": {
+        "create": {
+          "ns": 9458400,
+          "delivery_ms": 0
+        }
+      },
+      "n": 1000,
+      "cycle": 0,
+      "scenario": 5,
+      "inside_ns": {
+        "command": 47100,
+        "create-start": 47300,
+        "wm-create": 1253700,
+        "created": 1458900,
+        "children": 7028800,
+        "fill-start": 7029300,
+        "insert-first": 7752800,
+        "fill-end": 102346100,
+        "wm-show": 104701700,
+        "show-return": 108470500,
+        "return": 108638000,
+        "null": 109151200,
+        "count-external": 110701300,
+        "wm-paint": 111629000,
+        "select-external": 114028800,
+        "selection": 114102900,
+        "dependent-ready": 116679900,
+        "total-queries": 123568600,
+        "close": 123568800,
+        "destroy": 186663500
+      },
+      "observed_reply_cost_ns": 455900,
+      "content_lag_ns": 8607100,
+      "tree_counts": 2
+    },
+    {
+      "module": "UI",
+      "route": "first-open",
+      "offset_ns": {
+        "title": 15697500,
+        "menu": 15697500,
+        "visible": 374376100,
+        "eligible": 374376100,
+        "reply": 376702500,
+        "control": 383573100,
+        "content": 383573100,
+        "action": 387368500,
+        "confirm": 397981700,
+        "verified": 400274100
+      },
+      "flags": {
+        "active": false,
+        "foreground": false,
+        "empty": false
+      },
+      "confirmed": true,
+      "verified": true,
+      "read_only": false,
+      "useful_ns": 400274100,
+      "passes": 38,
+      "probes": 2,
+      "blocked": 0,
+      "revisions": 0,
+      "error": null,
+      "frame_events": {
+        "create": {
+          "ns": 4980800,
+          "delivery_ms": 0
+        },
+        "show": {
+          "ns": 370542900,
+          "delivery_ms": 0
+        }
+      },
+      "tree_events": {
+        "create": {
+          "ns": 18420800,
+          "delivery_ms": 16
+        }
+      },
+      "n": 1000,
+      "cycle": 1,
+      "scenario": 0,
+      "inside_ns": {
+        "command": 98600,
+        "create-start": 98800,
+        "wm-create": 2507000,
+        "created": 2806000,
+        "children": 23993300,
+        "fill-start": 23993600,
+        "insert-first": 27460400,
+        "fill-end": 364511500,
+        "wm-show": 365040600,
+        "show-return": 372487000,
+        "return": 372764600,
+        "null": 375865400,
+        "wm-paint": 378045000,
+        "count-external": 383008700,
+        "select-external": 387979500,
+        "selection": 388211000,
+        "dependent-ready": 390850800,
+        "total-queries": 400818200,
+        "close": 400818400,
+        "destroy": 476515900
+      },
+      "observed_reply_cost_ns": 837100,
+      "content_lag_ns": 19061600,
+      "tree_counts": 2
+    },
+    {
+      "module": "UI",
+      "route": "first-open",
+      "offset_ns": {
+        "title": 233102400,
+        "menu": 233102400,
+        "visible": 233102400,
+        "eligible": 233102400,
+        "reply": 235194500,
+        "control": 239491700,
+        "content": 239491700,
+        "action": 242924900,
+        "confirm": 252103100,
+        "verified": 253021000
+      },
+      "flags": {
+        "active": false,
+        "foreground": false,
+        "empty": false
+      },
+      "confirmed": true,
+      "verified": true,
+      "read_only": false,
+      "useful_ns": 253021000,
+      "passes": 31,
+      "probes": 2,
+      "blocked": 0,
+      "revisions": 0,
+      "error": null,
+      "frame_events": {
+        "create": {
+          "ns": 5774300,
+          "delivery_ms": 0
+        },
+        "name": {
+          "ns": 230781300,
+          "delivery_ms": 0
+        },
+        "show": {
+          "ns": 230975700,
+          "delivery_ms": 0
+        }
+      },
+      "tree_events": {
+        "create": {
+          "ns": 12189400,
+          "delivery_ms": 0
+        }
+      },
+      "n": 1000,
+      "cycle": 1,
+      "scenario": 1,
+      "inside_ns": {
+        "command": 104200,
+        "create-start": 104500,
+        "wm-create": 2316600,
+        "created": 2488700,
+        "children": 13155400,
+        "fill-start": 13155800,
+        "insert-first": 16249500,
+        "fill-end": 227361500,
+        "wm-title": 227424000,
+        "title-final": 227462200,
+        "wm-show": 227498800,
+        "show-return": 231822700,
+        "return": 232106600,
+        "null": 234623200,
+        "wm-paint": 236437200,
+        "count-external": 239046200,
+        "select-external": 243878900,
+        "selection": 244099100,
+        "dependent-ready": 246681700,
+        "total-queries": 253215600,
+        "close": 253215800,
+        "destroy": 331954800
+      },
+      "observed_reply_cost_ns": 571300,
+      "content_lag_ns": 12130200,
+      "tree_counts": 2
+    },
+    {
+      "module": "UI",
+      "route": "first-open",
+      "offset_ns": {
+        "title": 9212700,
+        "menu": 9212700,
+        "visible": 14332200,
+        "eligible": 14332200,
+        "reply": 396828900,
+        "control": 397310800,
+        "content": 397310800,
+        "action": 397567500,
+        "confirm": 403997100,
+        "verified": 405580200
+      },
+      "flags": {
+        "active": false,
+        "foreground": false,
+        "empty": false
+      },
+      "confirmed": true,
+      "verified": true,
+      "read_only": false,
+      "useful_ns": 405580200,
+      "passes": 4,
+      "probes": 2,
+      "blocked": 0,
+      "revisions": 0,
+      "error": null,
+      "frame_events": {
+        "create": {
+          "ns": 5499800,
+          "delivery_ms": 16
+        },
+        "show": {
+          "ns": 12786700,
+          "delivery_ms": 0
+        }
+      },
+      "tree_events": {
+        "create": {
+          "ns": 12180200,
+          "delivery_ms": 0
+        }
+      },
+      "n": 1000,
+      "cycle": 1,
+      "scenario": 2,
+      "inside_ns": {
+        "command": 121300,
+        "create-start": 121500,
+        "wm-create": 2127700,
+        "created": 2316200,
+        "children": 10770200,
+        "wm-show": 10939000,
+        "visible-early": 14931500,
+        "fill-start": 14931800,
+        "insert-first": 17725500,
+        "fill-end": 303873800,
+        "show-return": 304735200,
+        "return": 304929100,
+        "null": 304966900,
+        "wm-paint": 310766500,
+        "count-external": 397269300,
+        "select-external": 397707300,
+        "selection": 397741400,
+        "dependent-ready": 399974100,
+        "total-queries": 406174400,
+        "close": 406174700,
+        "destroy": 471122000
+      },
+      "observed_reply_cost_ns": 91862000,
+      "content_lag_ns": 93437000,
+      "tree_counts": 2
+    },
+    {
+      "module": "UI",
+      "route": "first-open",
+      "offset_ns": {
+        "title": 9515500,
+        "menu": 9515500,
+        "visible": 674555400,
+        "eligible": 674555400,
+        "reply": 675727300,
+        "control": 677788700,
+        "content": 677788700,
+        "action": 678761400,
+        "confirm": 690635800,
+        "verified": 693438200
+      },
+      "flags": {
+        "active": false,
+        "foreground": false,
+        "empty": false
+      },
+      "confirmed": true,
+      "verified": true,
+      "read_only": false,
+      "useful_ns": 693438200,
+      "passes": 82,
+      "probes": 2,
+      "blocked": 0,
+      "revisions": 0,
+      "error": null,
+      "frame_events": {
+        "create": {
+          "ns": 5340000,
+          "delivery_ms": 16
+        },
+        "show": {
+          "ns": 671316000,
+          "delivery_ms": 0
+        }
+      },
+      "tree_events": {
+        "create": {
+          "ns": 12502400,
+          "delivery_ms": 0
+        }
+      },
+      "n": 1000,
+      "cycle": 1,
+      "scenario": 3,
+      "inside_ns": {
+        "command": 120400,
+        "create-start": 120600,
+        "wm-create": 2770500,
+        "created": 2955100,
+        "children": 14200500,
+        "fill-start": 378162100,
+        "insert-first": 378571100,
+        "fill-end": 667009700,
+        "wm-show": 667605400,
+        "show-return": 673724700,
+        "return": 673944400,
+        "null": 675247600,
+        "count-external": 677578500,
+        "wm-paint": 677739100,
+        "select-external": 681316900,
+        "selection": 681423700,
+        "dependent-ready": 683962600,
+        "total-queries": 693765100,
+        "close": 693765900,
+        "destroy": 762322300
+      },
+      "observed_reply_cost_ns": 479700,
+      "content_lag_ns": 10779000,
+      "tree_counts": 2
+    },
+    {
+      "module": "UI",
+      "route": "first-open",
+      "offset_ns": {
+        "title": 6786200,
+        "menu": 6786200,
+        "visible": 20248400,
+        "eligible": 20248400,
+        "reply": 21183900,
+        "control": 23616900,
+        "confirm": 27087500,
+        "content": 407199800,
+        "action": 407404900,
+        "verified": 412711000
+      },
+      "flags": {
+        "active": false,
+        "foreground": false,
+        "empty": false
+      },
+      "confirmed": true,
+      "verified": true,
+      "read_only": false,
+      "useful_ns": 412711000,
+      "passes": 21,
+      "probes": 18,
+      "blocked": 0,
+      "revisions": 0,
+      "error": null,
+      "frame_events": {
+        "create": {
+          "ns": 4428300,
+          "delivery_ms": 16
+        },
+        "show": {
+          "ns": 19462200,
+          "delivery_ms": 16
+        }
+      },
+      "tree_events": {
+        "create": {
+          "ns": 11765000,
+          "delivery_ms": 0
+        }
+      },
+      "n": 1000,
+      "cycle": 1,
+      "scenario": 4,
+      "inside_ns": {
+        "command": 138300,
+        "create-start": 138400,
+        "wm-create": 1747400,
+        "created": 2066000,
+        "children": 15130100,
+        "wm-show": 15170800,
+        "visible-early": 18307900,
+        "show-return": 18403600,
+        "return": 18469600,
+        "wm-paint": 18492900,
+        "null": 20662500,
+        "count-external": 23353600,
+        "fill-start": 86748100,
+        "insert-first": 94193200,
+        "fill-end": 398457200,
+        "select-external": 407457300,
+        "selection": 407510800,
+        "dependent-ready": 409374200,
+        "total-queries": 412837800,
+        "close": 412837900,
+        "destroy": 430381800
+      },
+      "observed_reply_cost_ns": 521400,
+      "content_lag_ns": 8742600,
+      "tree_counts": 18
+    },
+    {
+      "module": "UI",
+      "route": "first-open",
+      "offset_ns": {
+        "title": 5290200,
+        "menu": 5290200,
+        "visible": 156619200,
+        "eligible": 156619200,
+        "reply": 157780700,
+        "control": 160130400,
+        "content": 160130400,
+        "action": 161518400,
+        "confirm": 173052500,
+        "verified": 175548200
+      },
+      "flags": {
+        "active": false,
+        "foreground": false,
+        "empty": false
+      },
+      "confirmed": true,
+      "verified": true,
+      "read_only": false,
+      "useful_ns": 175548200,
+      "passes": 21,
+      "probes": 2,
+      "blocked": 0,
+      "revisions": 0,
+      "error": null,
+      "frame_events": {
+        "create": {
+          "ns": 3435600,
+          "delivery_ms": 0
+        },
+        "show": {
+          "ns": 154853300,
+          "delivery_ms": 0
+        }
+      },
+      "tree_events": {
+        "create": {
+          "ns": 3953000,
+          "delivery_ms": 0
+        }
+      },
+      "n": 1000,
+      "cycle": 1,
+      "scenario": 5,
+      "inside_ns": {
+        "command": 64000,
+        "create-start": 64300,
+        "wm-create": 1094800,
+        "created": 1182900,
+        "children": 4822700,
+        "fill-start": 4823000,
+        "insert-first": 5198500,
+        "fill-end": 146941000,
+        "wm-show": 152994600,
+        "show-return": 157356800,
+        "return": 157457700,
+        "null": 157466400,
+        "count-external": 159784700,
+        "select-external": 162151400,
+        "selection": 162209300,
+        "dependent-ready": 164544700,
+        "wm-paint": 168534700,
+        "total-queries": 176097300,
+        "close": 176097500,
+        "destroy": 242267000
+      },
+      "observed_reply_cost_ns": 314300,
+      "content_lag_ns": 13189400,
+      "tree_counts": 2
+    }
+  ]
+}

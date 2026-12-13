@@ -1,0 +1,3623 @@
+[
+  {
+    "fault": 0,
+    "steps": [
+      {
+        "module": "Text",
+        "route": "launch",
+        "offset_ns": {
+          "title": 155155800,
+          "menu": 155155800,
+          "visible": 155155800,
+          "eligible": 155155800,
+          "reply": 155690000,
+          "confirm": 1164530900
+        },
+        "flags": {
+          "active": false,
+          "foreground": false
+        },
+        "confirmed": true,
+        "verified": false,
+        "read_only": true,
+        "useful_ns": null,
+        "passes": 45,
+        "probes": 2,
+        "blocked": 0,
+        "revisions": 0,
+        "error": null,
+        "proof": {
+          "guard_ns": 4994900,
+          "max_guard_ns": 1090500,
+          "max_reply_gap_ns": 85760500,
+          "max_reply_probe_ns": 308600,
+          "reply_failures": 0,
+          "foreground_at_confirm": false,
+          "active_at_confirm": false,
+          "children": [
+            {
+              "kind": "header",
+              "number": null,
+              "visible": true,
+              "enabled": true,
+              "count": 1
+            },
+            {
+              "kind": "label",
+              "number": null,
+              "visible": true,
+              "enabled": false,
+              "count": 1
+            },
+            {
+              "kind": "list",
+              "number": 105,
+              "visible": true,
+              "enabled": true,
+              "count": 1
+            }
+          ],
+          "inventory_ns": 1164945300,
+          "probe": "passive",
+          "list_checks": [
+            {
+              "id": 105,
+              "selected": true,
+              "queries": [
+                {
+                  "op": 4108,
+                  "ns": 114200
+                }
+              ]
+            }
+          ]
+        },
+        "command_ns": 0,
+        "firstSample": 0,
+        "samples": {
+          "reply": 2,
+          "confirm": 11
+        },
+        "toReply": {
+          "system_busy_pct": 12.5,
+          "editor": {
+            "elapsed_ns": 70449900,
+            "kernel_ns": 0,
+            "user_ns": 0,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_cycles": 76606482,
+            "read_operations": 1,
+            "read_bytes": 60,
+            "write_operations": 0,
+            "write_bytes": 0,
+            "page_faults": 1641,
+            "private": 1208320,
+            "rss": 6393856,
+            "handles": 88
+          }
+        }
+      },
+      {
+        "module": "UI",
+        "route": "first-open",
+        "offset_ns": {
+          "title": 5690400,
+          "menu": 5690400,
+          "visible": 5690400,
+          "eligible": 5690400,
+          "reply": 30878500,
+          "confirm": 501062800
+        },
+        "flags": {
+          "active": false,
+          "foreground": false
+        },
+        "confirmed": true,
+        "verified": false,
+        "read_only": false,
+        "useful_ns": null,
+        "passes": 22,
+        "probes": 4,
+        "blocked": 0,
+        "revisions": 0,
+        "error": null,
+        "proof": {
+          "guard_ns": 2158600,
+          "max_guard_ns": 418800,
+          "max_reply_gap_ns": 4615300,
+          "max_reply_probe_ns": 25123000,
+          "reply_failures": 0,
+          "foreground_at_confirm": false,
+          "active_at_confirm": false,
+          "children": [
+            {
+              "kind": "label",
+              "number": null,
+              "visible": true,
+              "enabled": false,
+              "count": 1
+            },
+            {
+              "kind": "tree",
+              "number": 18,
+              "visible": true,
+              "enabled": true,
+              "count": 1
+            }
+          ],
+          "inventory_ns": 501443000,
+          "probe": "select-first-root",
+          "queries": [
+            {
+              "op": 4362,
+              "ns": 42400
+            },
+            {
+              "op": 4362,
+              "ns": 32400
+            },
+            {
+              "op": 4362,
+              "ns": 32900
+            },
+            {
+              "op": 4362,
+              "ns": 29100
+            },
+            {
+              "op": 4363,
+              "ns": 364000
+            },
+            {
+              "op": 4362,
+              "ns": 32800
+            },
+            {
+              "op": 4362,
+              "ns": 28700
+            }
+          ],
+          "root_present": true,
+          "selected_before": false,
+          "root_already_selected": false,
+          "root_seen_ns": 501698000,
+          "selection_start_ns": 502274500,
+          "selection_return_ns": 502827200,
+          "accepted": true,
+          "caret_verified": true,
+          "caret_check_ns": 503492200,
+          "inventory_changed": true
+        },
+        "command_ns": 1168919400,
+        "firstSample": 12,
+        "samples": {
+          "reply": 13,
+          "confirm": 18,
+          "caret": 19
+        },
+        "toReply": {
+          "system_busy_pct": 12.5,
+          "editor": {
+            "elapsed_ns": 31065700,
+            "kernel_ns": 0,
+            "user_ns": 0,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_cycles": 57458526,
+            "read_operations": 0,
+            "read_bytes": 0,
+            "write_operations": 0,
+            "write_bytes": 0,
+            "page_faults": 574,
+            "private": 430080,
+            "rss": 2310144,
+            "handles": 54,
+            "user": 21,
+            "gdi": 9
+          }
+        }
+      },
+      {
+        "module": "Triggers",
+        "route": "first-show",
+        "offset_ns": {
+          "title": 1704400,
+          "menu": 1704400,
+          "visible": 1704400,
+          "eligible": 5392100,
+          "reply": 5991900,
+          "confirm": 479859800
+        },
+        "flags": {
+          "active": false,
+          "foreground": false
+        },
+        "confirmed": true,
+        "verified": false,
+        "read_only": false,
+        "useful_ns": null,
+        "passes": 22,
+        "probes": 4,
+        "blocked": 0,
+        "revisions": 0,
+        "error": null,
+        "proof": {
+          "guard_ns": 1732800,
+          "max_guard_ns": 290400,
+          "max_reply_gap_ns": 4981300,
+          "max_reply_probe_ns": 542500,
+          "reply_failures": 0,
+          "foreground_at_confirm": false,
+          "active_at_confirm": false,
+          "children": [
+            {
+              "kind": "label",
+              "number": null,
+              "visible": true,
+              "enabled": false,
+              "count": 1
+            },
+            {
+              "kind": "tree",
+              "number": 28,
+              "visible": true,
+              "enabled": true,
+              "count": 1
+            }
+          ],
+          "inventory_ns": 480749700,
+          "probe": "select-first-root",
+          "queries": [
+            {
+              "op": 4362,
+              "ns": 114800
+            },
+            {
+              "op": 4362,
+              "ns": 110800
+            },
+            {
+              "op": 4362,
+              "ns": 106600
+            },
+            {
+              "op": 4362,
+              "ns": 121600
+            },
+            {
+              "op": 4363,
+              "ns": 460300
+            },
+            {
+              "op": 4362,
+              "ns": 109000
+            },
+            {
+              "op": 4362,
+              "ns": 106100
+            }
+          ],
+          "root_present": true,
+          "selected_before": false,
+          "root_already_selected": false,
+          "root_seen_ns": 481194100,
+          "selection_start_ns": 481968500,
+          "selection_return_ns": 482753900,
+          "accepted": true,
+          "caret_verified": true,
+          "caret_check_ns": 483729400,
+          "inventory_changed": true
+        },
+        "command_ns": 1676507100,
+        "firstSample": 20,
+        "samples": {
+          "reply": 21,
+          "confirm": 25,
+          "caret": 26
+        },
+        "toReply": {
+          "system_busy_pct": 7.6923076923076925,
+          "editor": {
+            "elapsed_ns": 6387300,
+            "kernel_ns": 0,
+            "user_ns": 0,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_cycles": 7285856,
+            "read_operations": 0,
+            "read_bytes": 0,
+            "write_operations": 0,
+            "write_bytes": 0,
+            "page_faults": 0,
+            "private": 0,
+            "rss": 0,
+            "handles": 0,
+            "user": 0,
+            "gdi": 0
+          }
+        }
+      },
+      {
+        "module": "Data",
+        "route": "first-open",
+        "offset_ns": {
+          "title": 5821000,
+          "menu": 5821000,
+          "visible": 5821000,
+          "eligible": 5821000,
+          "reply": 7544100,
+          "confirm": 481239500
+        },
+        "flags": {
+          "active": false,
+          "foreground": false
+        },
+        "confirmed": true,
+        "verified": false,
+        "read_only": true,
+        "useful_ns": null,
+        "passes": 20,
+        "probes": 2,
+        "blocked": 0,
+        "revisions": 0,
+        "error": null,
+        "proof": {
+          "guard_ns": 2855400,
+          "max_guard_ns": 468500,
+          "max_reply_gap_ns": 4741400,
+          "max_reply_probe_ns": 1224300,
+          "reply_failures": 0,
+          "foreground_at_confirm": false,
+          "active_at_confirm": false,
+          "children": [
+            {
+              "kind": "header",
+              "number": null,
+              "visible": true,
+              "enabled": true,
+              "count": 1
+            },
+            {
+              "kind": "label",
+              "number": null,
+              "visible": true,
+              "enabled": false,
+              "count": 1
+            },
+            {
+              "kind": "list",
+              "number": 1025,
+              "visible": true,
+              "enabled": true,
+              "count": 1
+            }
+          ],
+          "inventory_ns": 481619400,
+          "probe": "passive",
+          "list_checks": [
+            {
+              "id": 1025,
+              "selected": true,
+              "queries": [
+                {
+                  "op": 4108,
+                  "ns": 80100
+                }
+              ]
+            }
+          ]
+        },
+        "command_ns": 2167339000,
+        "firstSample": 27,
+        "samples": {
+          "reply": 29,
+          "confirm": 33
+        },
+        "toReply": {
+          "system_busy_pct": 100.0,
+          "editor": {
+            "elapsed_ns": 7820900,
+            "kernel_ns": 0,
+            "user_ns": 0,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_cycles": 11552358,
+            "read_operations": 0,
+            "read_bytes": 0,
+            "write_operations": 0,
+            "write_bytes": 0,
+            "page_faults": 2,
+            "private": 0,
+            "rss": 8192,
+            "handles": 0,
+            "user": 9,
+            "gdi": 5
+          }
+        }
+      },
+      {
+        "module": "Text",
+        "route": "return",
+        "offset_ns": {
+          "title": 875000,
+          "menu": 875000,
+          "visible": 875000,
+          "eligible": 4796700,
+          "reply": 5183200,
+          "confirm": 272048300
+        },
+        "flags": {
+          "active": false,
+          "foreground": false
+        },
+        "confirmed": true,
+        "verified": false,
+        "read_only": true,
+        "useful_ns": null,
+        "passes": 12,
+        "probes": 2,
+        "blocked": 0,
+        "revisions": 0,
+        "error": null,
+        "proof": {
+          "guard_ns": 1310600,
+          "max_guard_ns": 307200,
+          "max_reply_gap_ns": 4265100,
+          "max_reply_probe_ns": 274600,
+          "reply_failures": 0,
+          "foreground_at_confirm": false,
+          "active_at_confirm": false,
+          "children": [
+            {
+              "kind": "header",
+              "number": null,
+              "visible": true,
+              "enabled": true,
+              "count": 1
+            },
+            {
+              "kind": "label",
+              "number": null,
+              "visible": true,
+              "enabled": false,
+              "count": 1
+            },
+            {
+              "kind": "list",
+              "number": 105,
+              "visible": true,
+              "enabled": true,
+              "count": 1
+            }
+          ],
+          "inventory_ns": 272485800,
+          "probe": "passive",
+          "list_checks": [
+            {
+              "id": 105,
+              "selected": true,
+              "queries": [
+                {
+                  "op": 4108,
+                  "ns": 86400
+                }
+              ]
+            }
+          ]
+        },
+        "command_ns": 2653718200,
+        "firstSample": 34,
+        "samples": {
+          "reply": 35,
+          "confirm": 38
+        },
+        "toReply": {
+          "system_busy_pct": null,
+          "editor": {
+            "elapsed_ns": 5627000,
+            "kernel_ns": 0,
+            "user_ns": 0,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_cycles": 886742,
+            "read_operations": 0,
+            "read_bytes": 0,
+            "write_operations": 0,
+            "write_bytes": 0,
+            "page_faults": 0,
+            "private": 0,
+            "rss": 0,
+            "handles": 0,
+            "user": 0,
+            "gdi": 0
+          }
+        }
+      },
+      {
+        "module": "UI",
+        "route": "return",
+        "offset_ns": {
+          "title": 845900,
+          "menu": 845900,
+          "visible": 845900,
+          "eligible": 5138700,
+          "reply": 5397700,
+          "confirm": 265721700
+        },
+        "flags": {
+          "active": false,
+          "foreground": false
+        },
+        "confirmed": true,
+        "verified": false,
+        "read_only": true,
+        "useful_ns": null,
+        "passes": 12,
+        "probes": 2,
+        "blocked": 0,
+        "revisions": 0,
+        "error": null,
+        "proof": {
+          "guard_ns": 1366800,
+          "max_guard_ns": 689900,
+          "max_reply_gap_ns": 4382100,
+          "max_reply_probe_ns": 168700,
+          "reply_failures": 0,
+          "foreground_at_confirm": false,
+          "active_at_confirm": false,
+          "children": [
+            {
+              "kind": "label",
+              "number": null,
+              "visible": true,
+              "enabled": true,
+              "count": 1
+            },
+            {
+              "kind": "tree",
+              "number": 18,
+              "visible": true,
+              "enabled": true,
+              "count": 1
+            }
+          ],
+          "inventory_ns": 266278800,
+          "probe": "root-only",
+          "queries": [
+            {
+              "op": 4362,
+              "ns": 114400
+            },
+            {
+              "op": 4362,
+              "ns": 180600
+            }
+          ],
+          "root_present": true,
+          "selected_before": true,
+          "root_already_selected": true,
+          "root_seen_ns": 266868000
+        },
+        "command_ns": 2930383300,
+        "firstSample": 39,
+        "samples": {
+          "reply": 40,
+          "confirm": 43
+        },
+        "toReply": {
+          "system_busy_pct": null,
+          "editor": {
+            "elapsed_ns": 5632300,
+            "kernel_ns": 0,
+            "user_ns": 0,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_cycles": 1165470,
+            "read_operations": 0,
+            "read_bytes": 0,
+            "write_operations": 0,
+            "write_bytes": 0,
+            "page_faults": 0,
+            "private": 0,
+            "rss": 0,
+            "handles": 0,
+            "user": 0,
+            "gdi": 0
+          }
+        }
+      },
+      {
+        "module": "Triggers",
+        "route": "return",
+        "offset_ns": {
+          "title": 943800,
+          "menu": 943800,
+          "visible": 943800,
+          "eligible": 4745800,
+          "reply": 5008200,
+          "confirm": 265781600
+        },
+        "flags": {
+          "active": false,
+          "foreground": false
+        },
+        "confirmed": true,
+        "verified": false,
+        "read_only": true,
+        "useful_ns": null,
+        "passes": 12,
+        "probes": 2,
+        "blocked": 0,
+        "revisions": 0,
+        "error": null,
+        "proof": {
+          "guard_ns": 932400,
+          "max_guard_ns": 226500,
+          "max_reply_gap_ns": 4323400,
+          "max_reply_probe_ns": 208100,
+          "reply_failures": 0,
+          "foreground_at_confirm": false,
+          "active_at_confirm": false,
+          "children": [
+            {
+              "kind": "label",
+              "number": null,
+              "visible": true,
+              "enabled": true,
+              "count": 1
+            },
+            {
+              "kind": "tree",
+              "number": 28,
+              "visible": true,
+              "enabled": true,
+              "count": 1
+            }
+          ],
+          "inventory_ns": 266151700,
+          "probe": "root-only",
+          "queries": [
+            {
+              "op": 4362,
+              "ns": 76000
+            },
+            {
+              "op": 4362,
+              "ns": 72800
+            }
+          ],
+          "root_present": true,
+          "selected_before": true,
+          "root_already_selected": true,
+          "root_seen_ns": 266475000
+        },
+        "command_ns": 3202058500,
+        "firstSample": 44,
+        "samples": {
+          "reply": 45,
+          "confirm": 48
+        },
+        "toReply": {
+          "system_busy_pct": null,
+          "editor": {
+            "elapsed_ns": 5314700,
+            "kernel_ns": 0,
+            "user_ns": 0,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_cycles": 1276248,
+            "read_operations": 0,
+            "read_bytes": 0,
+            "write_operations": 0,
+            "write_bytes": 0,
+            "page_faults": 0,
+            "private": 0,
+            "rss": 0,
+            "handles": 0,
+            "user": 0,
+            "gdi": 0
+          }
+        }
+      },
+      {
+        "module": "Data",
+        "route": "return",
+        "offset_ns": {
+          "title": 954600,
+          "menu": 954600,
+          "visible": 954600,
+          "eligible": 954600,
+          "reply": 1242900,
+          "confirm": 262099400
+        },
+        "flags": {
+          "active": false,
+          "foreground": false
+        },
+        "confirmed": true,
+        "verified": false,
+        "read_only": true,
+        "useful_ns": null,
+        "passes": 11,
+        "probes": 2,
+        "blocked": 0,
+        "revisions": 0,
+        "error": null,
+        "proof": {
+          "guard_ns": 1429100,
+          "max_guard_ns": 620700,
+          "max_reply_gap_ns": 40200,
+          "max_reply_probe_ns": 243700,
+          "reply_failures": 0,
+          "foreground_at_confirm": false,
+          "active_at_confirm": false,
+          "children": [
+            {
+              "kind": "header",
+              "number": null,
+              "visible": true,
+              "enabled": true,
+              "count": 1
+            },
+            {
+              "kind": "label",
+              "number": null,
+              "visible": true,
+              "enabled": false,
+              "count": 1
+            },
+            {
+              "kind": "list",
+              "number": 1025,
+              "visible": true,
+              "enabled": true,
+              "count": 1
+            }
+          ],
+          "inventory_ns": 262503700,
+          "probe": "passive",
+          "list_checks": [
+            {
+              "id": 1025,
+              "selected": true,
+              "queries": [
+                {
+                  "op": 4108,
+                  "ns": 164300
+                }
+              ]
+            }
+          ]
+        },
+        "command_ns": 3475925600,
+        "firstSample": 49,
+        "samples": {
+          "reply": 50,
+          "confirm": 53
+        },
+        "toReply": {
+          "system_busy_pct": 0.0,
+          "editor": {
+            "elapsed_ns": 1613800,
+            "kernel_ns": 0,
+            "user_ns": 0,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_cycles": 1093094,
+            "read_operations": 0,
+            "read_bytes": 0,
+            "write_operations": 0,
+            "write_bytes": 0,
+            "page_faults": 0,
+            "private": 0,
+            "rss": 0,
+            "handles": 0,
+            "user": 0,
+            "gdi": 0
+          }
+        }
+      },
+      {
+        "module": "Text",
+        "route": "return",
+        "offset_ns": {
+          "title": 1509600,
+          "menu": 1509600,
+          "visible": 1509600,
+          "eligible": 5945300,
+          "reply": 6336700,
+          "confirm": 268171200
+        },
+        "flags": {
+          "active": false,
+          "foreground": false
+        },
+        "confirmed": true,
+        "verified": false,
+        "read_only": true,
+        "useful_ns": null,
+        "passes": 12,
+        "probes": 2,
+        "blocked": 0,
+        "revisions": 0,
+        "error": null,
+        "proof": {
+          "guard_ns": 1606800,
+          "max_guard_ns": 878400,
+          "max_reply_gap_ns": 4845600,
+          "max_reply_probe_ns": 272400,
+          "reply_failures": 0,
+          "foreground_at_confirm": false,
+          "active_at_confirm": false,
+          "children": [
+            {
+              "kind": "header",
+              "number": null,
+              "visible": true,
+              "enabled": true,
+              "count": 1
+            },
+            {
+              "kind": "label",
+              "number": null,
+              "visible": true,
+              "enabled": false,
+              "count": 1
+            },
+            {
+              "kind": "list",
+              "number": 105,
+              "visible": true,
+              "enabled": true,
+              "count": 1
+            }
+          ],
+          "inventory_ns": 268615800,
+          "probe": "passive",
+          "list_checks": [
+            {
+              "id": 105,
+              "selected": true,
+              "queries": [
+                {
+                  "op": 4108,
+                  "ns": 114700
+                }
+              ]
+            }
+          ]
+        },
+        "command_ns": 3744650000,
+        "firstSample": 54,
+        "samples": {
+          "reply": 55,
+          "confirm": 58
+        },
+        "toReply": {
+          "system_busy_pct": 33.333333333333336,
+          "editor": {
+            "elapsed_ns": 6603800,
+            "kernel_ns": 0,
+            "user_ns": 0,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_cycles": 1242522,
+            "read_operations": 0,
+            "read_bytes": 0,
+            "write_operations": 0,
+            "write_bytes": 0,
+            "page_faults": 0,
+            "private": 0,
+            "rss": 0,
+            "handles": 0,
+            "user": 0,
+            "gdi": 0
+          }
+        }
+      }
+    ],
+    "counters": {
+      "samples": [
+        {
+          "marker": "observed",
+          "at_ns": 85273400,
+          "editor": {
+            "at": 85277400,
+            "kernel_ns": 0,
+            "user_ns": 0,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 2900170,
+            "private": 360448,
+            "rss": 1830912,
+            "peak_rss": 1830912,
+            "page_faults": 479,
+            "read_operations": 0,
+            "read_bytes": 0,
+            "write_operations": 0,
+            "write_bytes": 0,
+            "handles": 20,
+            "gdi": null,
+            "user": null,
+            "sample_ns": 79300
+          },
+          "machine": {
+            "idle": 6300608593750,
+            "kernel_including_idle": 6462785468750,
+            "user": 872726562500
+          },
+          "job": {
+            "active": 1,
+            "total": 1,
+            "read": 0,
+            "write": 0
+          },
+          "anchor": {
+            "relative_ns": 85618900,
+            "tick_ms": 45847578,
+            "bracket_ns": 1400
+          },
+          "power": {
+            "ac": 1,
+            "saver": 0
+          },
+          "overhead_ns": 395700
+        },
+        {
+          "marker": "periodic",
+          "at_ns": 86695500,
+          "editor": {
+            "at": 86697400,
+            "kernel_ns": 0,
+            "user_ns": 0,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 5746036,
+            "private": 471040,
+            "rss": 2256896,
+            "peak_rss": 2256896,
+            "page_faults": 589,
+            "read_operations": 0,
+            "read_bytes": 0,
+            "write_operations": 0,
+            "write_bytes": 0,
+            "handles": 22,
+            "gdi": null,
+            "user": null,
+            "sample_ns": 67300
+          },
+          "machine": {
+            "idle": 6300609843750,
+            "kernel_including_idle": 6462786718750,
+            "user": 872726562500
+          },
+          "job": {
+            "active": 1,
+            "total": 1,
+            "read": 0,
+            "write": 0
+          },
+          "overhead_ns": 217300
+        },
+        {
+          "marker": "Text-reply",
+          "at_ns": 155720500,
+          "editor": {
+            "at": 155727300,
+            "kernel_ns": 0,
+            "user_ns": 0,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 79506652,
+            "private": 1568768,
+            "rss": 8224768,
+            "peak_rss": 8224768,
+            "page_faults": 2120,
+            "read_operations": 1,
+            "read_bytes": 60,
+            "write_operations": 0,
+            "write_bytes": 0,
+            "handles": 108,
+            "gdi": 17,
+            "user": 18,
+            "sample_ns": 167900
+          },
+          "machine": {
+            "idle": 6300618437500,
+            "kernel_including_idle": 6462795468750,
+            "user": 872727812500
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 60,
+            "write": 0
+          },
+          "anchor": {
+            "relative_ns": 156350550,
+            "tick_ms": 45847640,
+            "bracket_ns": 1900
+          },
+          "power": {
+            "ac": 1,
+            "saver": 0
+          },
+          "overhead_ns": 687100
+        },
+        {
+          "marker": "periodic",
+          "at_ns": 207542200,
+          "editor": {
+            "at": 207542900,
+            "kernel_ns": 0,
+            "user_ns": 0,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 79561980,
+            "private": 1568768,
+            "rss": 8224768,
+            "peak_rss": 8224768,
+            "page_faults": 2120,
+            "read_operations": 1,
+            "read_bytes": 60,
+            "write_operations": 0,
+            "write_bytes": 0,
+            "handles": 108,
+            "gdi": 17,
+            "user": 18,
+            "sample_ns": 43900
+          },
+          "machine": {
+            "idle": 6300625468750,
+            "kernel_including_idle": 6462802500000,
+            "user": 872728906250
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 60,
+            "write": 0
+          },
+          "overhead_ns": 190800
+        },
+        {
+          "marker": "periodic",
+          "at_ns": 337104200,
+          "editor": {
+            "at": 337104900,
+            "kernel_ns": 0,
+            "user_ns": 0,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 79561980,
+            "private": 1568768,
+            "rss": 8224768,
+            "peak_rss": 8224768,
+            "page_faults": 2120,
+            "read_operations": 1,
+            "read_bytes": 60,
+            "write_operations": 0,
+            "write_bytes": 0,
+            "handles": 108,
+            "gdi": 17,
+            "user": 18,
+            "sample_ns": 46300
+          },
+          "machine": {
+            "idle": 6300643281250,
+            "kernel_including_idle": 6462820312500,
+            "user": 872731718750
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 60,
+            "write": 0
+          },
+          "overhead_ns": 210200
+        },
+        {
+          "marker": "periodic",
+          "at_ns": 465994200,
+          "editor": {
+            "at": 465994900,
+            "kernel_ns": 0,
+            "user_ns": 0,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 79561980,
+            "private": 1568768,
+            "rss": 8224768,
+            "peak_rss": 8224768,
+            "page_faults": 2120,
+            "read_operations": 1,
+            "read_bytes": 60,
+            "write_operations": 0,
+            "write_bytes": 0,
+            "handles": 108,
+            "gdi": 17,
+            "user": 18,
+            "sample_ns": 40600
+          },
+          "machine": {
+            "idle": 6300661406250,
+            "kernel_including_idle": 6462838437500,
+            "user": 872733593750
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 60,
+            "write": 0
+          },
+          "overhead_ns": 96800
+        },
+        {
+          "marker": "periodic",
+          "at_ns": 594715700,
+          "editor": {
+            "at": 594716400,
+            "kernel_ns": 0,
+            "user_ns": 0,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 79561980,
+            "private": 1568768,
+            "rss": 8224768,
+            "peak_rss": 8224768,
+            "page_faults": 2120,
+            "read_operations": 1,
+            "read_bytes": 60,
+            "write_operations": 0,
+            "write_bytes": 0,
+            "handles": 108,
+            "gdi": 17,
+            "user": 18,
+            "sample_ns": 68900
+          },
+          "machine": {
+            "idle": 6300681406250,
+            "kernel_including_idle": 6462858593750,
+            "user": 872734843750
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 60,
+            "write": 0
+          },
+          "overhead_ns": 187600
+        },
+        {
+          "marker": "periodic",
+          "at_ns": 725131500,
+          "editor": {
+            "at": 725132200,
+            "kernel_ns": 0,
+            "user_ns": 0,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 79977112,
+            "private": 1568768,
+            "rss": 8224768,
+            "peak_rss": 8224768,
+            "page_faults": 2120,
+            "read_operations": 1,
+            "read_bytes": 60,
+            "write_operations": 0,
+            "write_bytes": 0,
+            "handles": 108,
+            "gdi": 17,
+            "user": 17,
+            "sample_ns": 41800
+          },
+          "machine": {
+            "idle": 6300699531250,
+            "kernel_including_idle": 6462877031250,
+            "user": 872736718750
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 60,
+            "write": 0
+          },
+          "overhead_ns": 182900
+        },
+        {
+          "marker": "periodic",
+          "at_ns": 855534600,
+          "editor": {
+            "at": 855535400,
+            "kernel_ns": 0,
+            "user_ns": 0,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 79977112,
+            "private": 1568768,
+            "rss": 8224768,
+            "peak_rss": 8224768,
+            "page_faults": 2120,
+            "read_operations": 1,
+            "read_bytes": 60,
+            "write_operations": 0,
+            "write_bytes": 0,
+            "handles": 108,
+            "gdi": 17,
+            "user": 17,
+            "sample_ns": 44800
+          },
+          "machine": {
+            "idle": 6300718125000,
+            "kernel_including_idle": 6462895937500,
+            "user": 872739687500
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 60,
+            "write": 0
+          },
+          "overhead_ns": 181000
+        },
+        {
+          "marker": "periodic",
+          "at_ns": 984202400,
+          "editor": {
+            "at": 984203000,
+            "kernel_ns": 0,
+            "user_ns": 0,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 79977112,
+            "private": 1568768,
+            "rss": 8224768,
+            "peak_rss": 8224768,
+            "page_faults": 2120,
+            "read_operations": 1,
+            "read_bytes": 60,
+            "write_operations": 0,
+            "write_bytes": 0,
+            "handles": 108,
+            "gdi": 17,
+            "user": 17,
+            "sample_ns": 44200
+          },
+          "machine": {
+            "idle": 6300736718750,
+            "kernel_including_idle": 6462914531250,
+            "user": 872741250000
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 60,
+            "write": 0
+          },
+          "overhead_ns": 177800
+        },
+        {
+          "marker": "periodic",
+          "at_ns": 1113215000,
+          "editor": {
+            "at": 1113215700,
+            "kernel_ns": 0,
+            "user_ns": 0,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 79977112,
+            "private": 1568768,
+            "rss": 8224768,
+            "peak_rss": 8224768,
+            "page_faults": 2120,
+            "read_operations": 1,
+            "read_bytes": 60,
+            "write_operations": 0,
+            "write_bytes": 0,
+            "handles": 108,
+            "gdi": 17,
+            "user": 17,
+            "sample_ns": 41300
+          },
+          "machine": {
+            "idle": 6300755312500,
+            "kernel_including_idle": 6462933281250,
+            "user": 872742812500
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 60,
+            "write": 0
+          },
+          "overhead_ns": 157100
+        },
+        {
+          "marker": "Text-confirm",
+          "at_ns": 1164547000,
+          "editor": {
+            "at": 1164549100,
+            "kernel_ns": 0,
+            "user_ns": 0,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 80021834,
+            "private": 1568768,
+            "rss": 8224768,
+            "peak_rss": 8224768,
+            "page_faults": 2120,
+            "read_operations": 1,
+            "read_bytes": 60,
+            "write_operations": 0,
+            "write_bytes": 0,
+            "handles": 108,
+            "gdi": 17,
+            "user": 17,
+            "sample_ns": 46200
+          },
+          "machine": {
+            "idle": 6300763593750,
+            "kernel_including_idle": 6462941562500,
+            "user": 872743281250
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 60,
+            "write": 0
+          },
+          "anchor": {
+            "relative_ns": 1164708900,
+            "tick_ms": 45848656,
+            "bracket_ns": 1400
+          },
+          "power": {
+            "ac": 1,
+            "saver": 0
+          },
+          "overhead_ns": 187100
+        },
+        {
+          "marker": "before-UI",
+          "at_ns": 1168750500,
+          "editor": {
+            "at": 1168751500,
+            "kernel_ns": 0,
+            "user_ns": 0,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 80069478,
+            "private": 1568768,
+            "rss": 8224768,
+            "peak_rss": 8224768,
+            "page_faults": 2120,
+            "read_operations": 1,
+            "read_bytes": 60,
+            "write_operations": 0,
+            "write_bytes": 0,
+            "handles": 108,
+            "gdi": 17,
+            "user": 17,
+            "sample_ns": 37400
+          },
+          "machine": {
+            "idle": 6300764375000,
+            "kernel_including_idle": 6462942343750,
+            "user": 872743281250
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 60,
+            "write": 0
+          },
+          "anchor": {
+            "relative_ns": 1168896900,
+            "tick_ms": 45848656,
+            "bracket_ns": 1000
+          },
+          "power": {
+            "ac": 1,
+            "saver": 0
+          },
+          "overhead_ns": 167900
+        },
+        {
+          "marker": "UI-reply",
+          "at_ns": 1199815800,
+          "editor": {
+            "at": 1199817200,
+            "kernel_ns": 0,
+            "user_ns": 0,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 137528004,
+            "private": 1998848,
+            "rss": 10534912,
+            "peak_rss": 10534912,
+            "page_faults": 2694,
+            "read_operations": 1,
+            "read_bytes": 60,
+            "write_operations": 0,
+            "write_bytes": 0,
+            "handles": 162,
+            "gdi": 26,
+            "user": 38,
+            "sample_ns": 61000
+          },
+          "machine": {
+            "idle": 6300768750000,
+            "kernel_including_idle": 6462946718750,
+            "user": 872743906250
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 60,
+            "write": 0
+          },
+          "anchor": {
+            "relative_ns": 1200073300,
+            "tick_ms": 45848687,
+            "bracket_ns": 1200
+          },
+          "power": {
+            "ac": 1,
+            "saver": 0
+          },
+          "overhead_ns": 285300
+        },
+        {
+          "marker": "periodic",
+          "at_ns": 1253692900,
+          "editor": {
+            "at": 1253694200,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 140461722,
+            "private": 2707456,
+            "rss": 13037568,
+            "peak_rss": 13037568,
+            "page_faults": 3349,
+            "read_operations": 1,
+            "read_bytes": 60,
+            "write_operations": 0,
+            "write_bytes": 0,
+            "handles": 210,
+            "gdi": 44,
+            "user": 54,
+            "sample_ns": 58500
+          },
+          "machine": {
+            "idle": 6300775625000,
+            "kernel_including_idle": 6462953593750,
+            "user": 872745000000
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 60,
+            "write": 0
+          },
+          "overhead_ns": 349500
+        },
+        {
+          "marker": "periodic",
+          "at_ns": 1383138900,
+          "editor": {
+            "at": 1383140700,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 140461722,
+            "private": 4923392,
+            "rss": 22589440,
+            "peak_rss": 22593536,
+            "page_faults": 5911,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 51,
+            "user": 67,
+            "sample_ns": 71800
+          },
+          "machine": {
+            "idle": 6300794843750,
+            "kernel_including_idle": 6462973281250,
+            "user": 872747343750
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "overhead_ns": 236400
+        },
+        {
+          "marker": "periodic",
+          "at_ns": 1512550100,
+          "editor": {
+            "at": 1512550800,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 140461722,
+            "private": 4923392,
+            "rss": 22589440,
+            "peak_rss": 22593536,
+            "page_faults": 5911,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 51,
+            "user": 67,
+            "sample_ns": 55600
+          },
+          "machine": {
+            "idle": 6300812500000,
+            "kernel_including_idle": 6462991406250,
+            "user": 872750000000
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "overhead_ns": 203100
+        },
+        {
+          "marker": "periodic",
+          "at_ns": 1643819800,
+          "editor": {
+            "at": 1643820600,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 141038036,
+            "private": 5013504,
+            "rss": 22814720,
+            "peak_rss": 22888448,
+            "page_faults": 5996,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 57,
+            "user": 68,
+            "sample_ns": 48700
+          },
+          "machine": {
+            "idle": 6300829843750,
+            "kernel_including_idle": 6463008750000,
+            "user": 872752343750
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "overhead_ns": 238500
+        },
+        {
+          "marker": "UI-confirm",
+          "at_ns": 1669993700,
+          "editor": {
+            "at": 1669995200,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 141086662,
+            "private": 5013504,
+            "rss": 22814720,
+            "peak_rss": 22888448,
+            "page_faults": 5996,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 57,
+            "user": 68,
+            "sample_ns": 46500
+          },
+          "machine": {
+            "idle": 6300833750000,
+            "kernel_including_idle": 6463012656250,
+            "user": 872752812500
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "anchor": {
+            "relative_ns": 1670186450,
+            "tick_ms": 45849156,
+            "bracket_ns": 1100
+          },
+          "power": {
+            "ac": 1,
+            "saver": 0
+          },
+          "overhead_ns": 221400
+        },
+        {
+          "marker": "UI-caret",
+          "at_ns": 1672426200,
+          "editor": {
+            "at": 1672427000,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 142095054,
+            "private": 5013504,
+            "rss": 22814720,
+            "peak_rss": 22888448,
+            "page_faults": 5996,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 57,
+            "user": 68,
+            "sample_ns": 38700
+          },
+          "machine": {
+            "idle": 6300834062500,
+            "kernel_including_idle": 6463012968750,
+            "user": 872752968750
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "anchor": {
+            "relative_ns": 1672575950,
+            "tick_ms": 45849156,
+            "bracket_ns": 1100
+          },
+          "power": {
+            "ac": 1,
+            "saver": 0
+          },
+          "overhead_ns": 169800
+        },
+        {
+          "marker": "before-Triggers",
+          "at_ns": 1676122500,
+          "editor": {
+            "at": 1676123900,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 142095054,
+            "private": 5013504,
+            "rss": 22814720,
+            "peak_rss": 22888448,
+            "page_faults": 5996,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 57,
+            "user": 68,
+            "sample_ns": 154600
+          },
+          "machine": {
+            "idle": 6300834531250,
+            "kernel_including_idle": 6463013437500,
+            "user": 872752968750
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "anchor": {
+            "relative_ns": 1676482250,
+            "tick_ms": 45849156,
+            "bracket_ns": 1100
+          },
+          "power": {
+            "ac": 1,
+            "saver": 0
+          },
+          "overhead_ns": 383400
+        },
+        {
+          "marker": "Triggers-reply",
+          "at_ns": 1682509900,
+          "editor": {
+            "at": 1682511200,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 149380910,
+            "private": 5013504,
+            "rss": 22814720,
+            "peak_rss": 22888448,
+            "page_faults": 5996,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 57,
+            "user": 68,
+            "sample_ns": 53100
+          },
+          "machine": {
+            "idle": 6300836406250,
+            "kernel_including_idle": 6463015312500,
+            "user": 872753125000
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "anchor": {
+            "relative_ns": 1682738650,
+            "tick_ms": 45849171,
+            "bracket_ns": 1300
+          },
+          "power": {
+            "ac": 1,
+            "saver": 0
+          },
+          "overhead_ns": 258200
+        },
+        {
+          "marker": "periodic",
+          "at_ns": 1787609000,
+          "editor": {
+            "at": 1787609800,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 149380910,
+            "private": 5013504,
+            "rss": 22814720,
+            "peak_rss": 22888448,
+            "page_faults": 5996,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 57,
+            "user": 67,
+            "sample_ns": 47400
+          },
+          "machine": {
+            "idle": 6300849687500,
+            "kernel_including_idle": 6463028750000,
+            "user": 872755156250
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "overhead_ns": 125800
+        },
+        {
+          "marker": "periodic",
+          "at_ns": 1922521200,
+          "editor": {
+            "at": 1922521900,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 149380910,
+            "private": 5013504,
+            "rss": 22814720,
+            "peak_rss": 22888448,
+            "page_faults": 5996,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 57,
+            "user": 67,
+            "sample_ns": 55600
+          },
+          "machine": {
+            "idle": 6300869062500,
+            "kernel_including_idle": 6463048281250,
+            "user": 872757187500
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "overhead_ns": 192100
+        },
+        {
+          "marker": "periodic",
+          "at_ns": 2052356600,
+          "editor": {
+            "at": 2052357600,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 149380910,
+            "private": 5013504,
+            "rss": 22814720,
+            "peak_rss": 22888448,
+            "page_faults": 5996,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 57,
+            "user": 67,
+            "sample_ns": 55200
+          },
+          "machine": {
+            "idle": 6300887343750,
+            "kernel_including_idle": 6463066562500,
+            "user": 872759687500
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "overhead_ns": 241700
+        },
+        {
+          "marker": "Triggers-confirm",
+          "at_ns": 2156375500,
+          "editor": {
+            "at": 2156377400,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 149431200,
+            "private": 5013504,
+            "rss": 22814720,
+            "peak_rss": 22888448,
+            "page_faults": 5996,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 57,
+            "user": 67,
+            "sample_ns": 51400
+          },
+          "machine": {
+            "idle": 6300903437500,
+            "kernel_including_idle": 6463082656250,
+            "user": 872761093750
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "anchor": {
+            "relative_ns": 2156684400,
+            "tick_ms": 45849640,
+            "bracket_ns": 1200
+          },
+          "power": {
+            "ac": 1,
+            "saver": 0
+          },
+          "overhead_ns": 345100
+        },
+        {
+          "marker": "Triggers-caret",
+          "at_ns": 2160252200,
+          "editor": {
+            "at": 2160253200,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 150579448,
+            "private": 5013504,
+            "rss": 22814720,
+            "peak_rss": 22888448,
+            "page_faults": 5996,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 57,
+            "user": 67,
+            "sample_ns": 42700
+          },
+          "machine": {
+            "idle": 6300903437500,
+            "kernel_including_idle": 6463082656250,
+            "user": 872761093750
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "anchor": {
+            "relative_ns": 2160410550,
+            "tick_ms": 45849640,
+            "bracket_ns": 1100
+          },
+          "power": {
+            "ac": 1,
+            "saver": 0
+          },
+          "overhead_ns": 180300
+        },
+        {
+          "marker": "before-Data",
+          "at_ns": 2167073900,
+          "editor": {
+            "at": 2167075500,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 150579448,
+            "private": 5013504,
+            "rss": 22814720,
+            "peak_rss": 22888448,
+            "page_faults": 5996,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 57,
+            "user": 67,
+            "sample_ns": 49400
+          },
+          "machine": {
+            "idle": 6300905625000,
+            "kernel_including_idle": 6463084843750,
+            "user": 872761093750
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "anchor": {
+            "relative_ns": 2167309850,
+            "tick_ms": 45849656,
+            "bracket_ns": 1300
+          },
+          "power": {
+            "ac": 1,
+            "saver": 0
+          },
+          "overhead_ns": 264000
+        },
+        {
+          "marker": "periodic",
+          "at_ns": 2173209300,
+          "editor": {
+            "at": 2173210200,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 161707512,
+            "private": 5013504,
+            "rss": 22822912,
+            "peak_rss": 22888448,
+            "page_faults": 5998,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 63,
+            "user": 76,
+            "sample_ns": 56500
+          },
+          "machine": {
+            "idle": 6300905625000,
+            "kernel_including_idle": 6463084843750,
+            "user": 872761406250
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "overhead_ns": 423200
+        },
+        {
+          "marker": "Data-reply",
+          "at_ns": 2174895200,
+          "editor": {
+            "at": 2174896400,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 162131806,
+            "private": 5013504,
+            "rss": 22822912,
+            "peak_rss": 22888448,
+            "page_faults": 5998,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 62,
+            "user": 76,
+            "sample_ns": 73200
+          },
+          "machine": {
+            "idle": 6300905625000,
+            "kernel_including_idle": 6463084843750,
+            "user": 872761406250
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "anchor": {
+            "relative_ns": 2175206200,
+            "tick_ms": 45849656,
+            "bracket_ns": 1200
+          },
+          "power": {
+            "ac": 1,
+            "saver": 0
+          },
+          "overhead_ns": 343300
+        },
+        {
+          "marker": "periodic",
+          "at_ns": 2304557800,
+          "editor": {
+            "at": 2304558500,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 162131806,
+            "private": 5013504,
+            "rss": 22921216,
+            "peak_rss": 22921216,
+            "page_faults": 6022,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 62,
+            "user": 76,
+            "sample_ns": 51500
+          },
+          "machine": {
+            "idle": 6300923437500,
+            "kernel_including_idle": 6463103125000,
+            "user": 872763750000
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "overhead_ns": 153400
+        },
+        {
+          "marker": "periodic",
+          "at_ns": 2437005700,
+          "editor": {
+            "at": 2437006600,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 162131806,
+            "private": 5013504,
+            "rss": 22921216,
+            "peak_rss": 22921216,
+            "page_faults": 6022,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 62,
+            "user": 76,
+            "sample_ns": 52500
+          },
+          "machine": {
+            "idle": 6300942187500,
+            "kernel_including_idle": 6463122343750,
+            "user": 872765937500
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "overhead_ns": 379900
+        },
+        {
+          "marker": "periodic",
+          "at_ns": 2570095000,
+          "editor": {
+            "at": 2570096200,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 162131806,
+            "private": 5013504,
+            "rss": 22921216,
+            "peak_rss": 22921216,
+            "page_faults": 6022,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 62,
+            "user": 76,
+            "sample_ns": 57600
+          },
+          "machine": {
+            "idle": 6300960000000,
+            "kernel_including_idle": 6463140781250,
+            "user": 872768593750
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "overhead_ns": 344800
+        },
+        {
+          "marker": "Data-confirm",
+          "at_ns": 2648586900,
+          "editor": {
+            "at": 2648588100,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 162189002,
+            "private": 5013504,
+            "rss": 22921216,
+            "peak_rss": 22921216,
+            "page_faults": 6022,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 62,
+            "user": 76,
+            "sample_ns": 45500
+          },
+          "machine": {
+            "idle": 6300970781250,
+            "kernel_including_idle": 6463151562500,
+            "user": 872770156250
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "anchor": {
+            "relative_ns": 2648780450,
+            "tick_ms": 45850140,
+            "bracket_ns": 1300
+          },
+          "power": {
+            "ac": 1,
+            "saver": 0
+          },
+          "overhead_ns": 218900
+        },
+        {
+          "marker": "before-Text",
+          "at_ns": 2653287700,
+          "editor": {
+            "at": 2653288900,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 162243646,
+            "private": 5013504,
+            "rss": 22921216,
+            "peak_rss": 22921216,
+            "page_faults": 6022,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 62,
+            "user": 76,
+            "sample_ns": 50700
+          },
+          "machine": {
+            "idle": 6300972812500,
+            "kernel_including_idle": 6463153593750,
+            "user": 872770312500
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "anchor": {
+            "relative_ns": 2653688850,
+            "tick_ms": 45850140,
+            "bracket_ns": 1100
+          },
+          "power": {
+            "ac": 1,
+            "saver": 0
+          },
+          "overhead_ns": 429400
+        },
+        {
+          "marker": "Text-reply",
+          "at_ns": 2658914300,
+          "editor": {
+            "at": 2658915900,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 163130388,
+            "private": 5013504,
+            "rss": 22921216,
+            "peak_rss": 22921216,
+            "page_faults": 6022,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 62,
+            "user": 76,
+            "sample_ns": 108300
+          },
+          "machine": {
+            "idle": 6300972812500,
+            "kernel_including_idle": 6463153593750,
+            "user": 872770312500
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "anchor": {
+            "relative_ns": 2659330350,
+            "tick_ms": 45850140,
+            "bracket_ns": 1300
+          },
+          "power": {
+            "ac": 1,
+            "saver": 0
+          },
+          "overhead_ns": 441600
+        },
+        {
+          "marker": "periodic",
+          "at_ns": 2714860300,
+          "editor": {
+            "at": 2714861800,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 163523506,
+            "private": 5013504,
+            "rss": 22921216,
+            "peak_rss": 22921216,
+            "page_faults": 6022,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 62,
+            "user": 75,
+            "sample_ns": 46400
+          },
+          "machine": {
+            "idle": 6300981562500,
+            "kernel_including_idle": 6463162656250,
+            "user": 872770937500
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "overhead_ns": 138000
+        },
+        {
+          "marker": "periodic",
+          "at_ns": 2845784000,
+          "editor": {
+            "at": 2845784800,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 163523506,
+            "private": 5013504,
+            "rss": 22921216,
+            "peak_rss": 22921216,
+            "page_faults": 6022,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 62,
+            "user": 75,
+            "sample_ns": 66000
+          },
+          "machine": {
+            "idle": 6301000000000,
+            "kernel_including_idle": 6463181406250,
+            "user": 872772343750
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "overhead_ns": 263300
+        },
+        {
+          "marker": "Text-confirm",
+          "at_ns": 2925775100,
+          "editor": {
+            "at": 2925776300,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 163570382,
+            "private": 5013504,
+            "rss": 22921216,
+            "peak_rss": 22921216,
+            "page_faults": 6022,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 62,
+            "user": 75,
+            "sample_ns": 49000
+          },
+          "machine": {
+            "idle": 6301011562500,
+            "kernel_including_idle": 6463193281250,
+            "user": 872773125000
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "anchor": {
+            "relative_ns": 2926013350,
+            "tick_ms": 45850406,
+            "bracket_ns": 1300
+          },
+          "power": {
+            "ac": 1,
+            "saver": 0
+          },
+          "overhead_ns": 265800
+        },
+        {
+          "marker": "before-UI",
+          "at_ns": 2930164200,
+          "editor": {
+            "at": 2930165700,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 163616084,
+            "private": 5013504,
+            "rss": 22921216,
+            "peak_rss": 22921216,
+            "page_faults": 6022,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 62,
+            "user": 75,
+            "sample_ns": 46400
+          },
+          "machine": {
+            "idle": 6301013906250,
+            "kernel_including_idle": 6463195625000,
+            "user": 872773125000
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "anchor": {
+            "relative_ns": 2930354850,
+            "tick_ms": 45850421,
+            "bracket_ns": 1300
+          },
+          "power": {
+            "ac": 1,
+            "saver": 0
+          },
+          "overhead_ns": 218100
+        },
+        {
+          "marker": "UI-reply",
+          "at_ns": 2935795600,
+          "editor": {
+            "at": 2935798000,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 164781554,
+            "private": 5013504,
+            "rss": 22921216,
+            "peak_rss": 22921216,
+            "page_faults": 6022,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 62,
+            "user": 75,
+            "sample_ns": 68800
+          },
+          "machine": {
+            "idle": 6301013906250,
+            "kernel_including_idle": 6463195625000,
+            "user": 872773125000
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "anchor": {
+            "relative_ns": 2936061450,
+            "tick_ms": 45850421,
+            "bracket_ns": 1100
+          },
+          "power": {
+            "ac": 1,
+            "saver": 0
+          },
+          "overhead_ns": 297300
+        },
+        {
+          "marker": "periodic",
+          "at_ns": 2987350000,
+          "editor": {
+            "at": 2987350700,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 164781554,
+            "private": 5013504,
+            "rss": 22921216,
+            "peak_rss": 22921216,
+            "page_faults": 6022,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 62,
+            "user": 75,
+            "sample_ns": 68500
+          },
+          "machine": {
+            "idle": 6301020468750,
+            "kernel_including_idle": 6463202343750,
+            "user": 872773750000
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "overhead_ns": 197600
+        },
+        {
+          "marker": "periodic",
+          "at_ns": 3117139000,
+          "editor": {
+            "at": 3117141200,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 164781554,
+            "private": 5013504,
+            "rss": 22921216,
+            "peak_rss": 22921216,
+            "page_faults": 6022,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 62,
+            "user": 75,
+            "sample_ns": 101700
+          },
+          "machine": {
+            "idle": 6301039843750,
+            "kernel_including_idle": 6463221875000,
+            "user": 872775781250
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "overhead_ns": 432200
+        },
+        {
+          "marker": "UI-confirm",
+          "at_ns": 3196120800,
+          "editor": {
+            "at": 3196123400,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 164904516,
+            "private": 5013504,
+            "rss": 22921216,
+            "peak_rss": 22921216,
+            "page_faults": 6022,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 62,
+            "user": 75,
+            "sample_ns": 68500
+          },
+          "machine": {
+            "idle": 6301050937500,
+            "kernel_including_idle": 6463233125000,
+            "user": 872777500000
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "anchor": {
+            "relative_ns": 3196483200,
+            "tick_ms": 45850687,
+            "bracket_ns": 1400
+          },
+          "power": {
+            "ac": 1,
+            "saver": 0
+          },
+          "overhead_ns": 394600
+        },
+        {
+          "marker": "before-Triggers",
+          "at_ns": 3201761500,
+          "editor": {
+            "at": 3201763300,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 165012268,
+            "private": 5013504,
+            "rss": 22921216,
+            "peak_rss": 22921216,
+            "page_faults": 6022,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 62,
+            "user": 75,
+            "sample_ns": 45400
+          },
+          "machine": {
+            "idle": 6301051250000,
+            "kernel_including_idle": 6463233437500,
+            "user": 872777656250
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "anchor": {
+            "relative_ns": 3202027100,
+            "tick_ms": 45850687,
+            "bracket_ns": 1200
+          },
+          "power": {
+            "ac": 1,
+            "saver": 0
+          },
+          "overhead_ns": 296100
+        },
+        {
+          "marker": "Triggers-reply",
+          "at_ns": 3207076800,
+          "editor": {
+            "at": 3207078000,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 166288516,
+            "private": 5013504,
+            "rss": 22921216,
+            "peak_rss": 22921216,
+            "page_faults": 6022,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 62,
+            "user": 75,
+            "sample_ns": 48200
+          },
+          "machine": {
+            "idle": 6301051250000,
+            "kernel_including_idle": 6463233437500,
+            "user": 872777656250
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "anchor": {
+            "relative_ns": 3207314450,
+            "tick_ms": 45850687,
+            "bracket_ns": 1300
+          },
+          "power": {
+            "ac": 1,
+            "saver": 0
+          },
+          "overhead_ns": 265200
+        },
+        {
+          "marker": "periodic",
+          "at_ns": 3258465600,
+          "editor": {
+            "at": 3258466400,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 166288516,
+            "private": 5013504,
+            "rss": 22921216,
+            "peak_rss": 22921216,
+            "page_faults": 6022,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 62,
+            "user": 75,
+            "sample_ns": 46100
+          },
+          "machine": {
+            "idle": 6301058437500,
+            "kernel_including_idle": 6463240625000,
+            "user": 872778593750
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "overhead_ns": 179000
+        },
+        {
+          "marker": "periodic",
+          "at_ns": 3389967800,
+          "editor": {
+            "at": 3389968600,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 166288516,
+            "private": 5013504,
+            "rss": 22921216,
+            "peak_rss": 22921216,
+            "page_faults": 6022,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 60,
+            "user": 74,
+            "sample_ns": 44400
+          },
+          "machine": {
+            "idle": 6301077187500,
+            "kernel_including_idle": 6463259687500,
+            "user": 872781250000
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "overhead_ns": 188400
+        },
+        {
+          "marker": "Triggers-confirm",
+          "at_ns": 3467850100,
+          "editor": {
+            "at": 3467851200,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 166335800,
+            "private": 5013504,
+            "rss": 22921216,
+            "peak_rss": 22921216,
+            "page_faults": 6022,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 60,
+            "user": 74,
+            "sample_ns": 49000
+          },
+          "machine": {
+            "idle": 6301088281250,
+            "kernel_including_idle": 6463270781250,
+            "user": 872782968750
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "anchor": {
+            "relative_ns": 3468041950,
+            "tick_ms": 45850953,
+            "bracket_ns": 1300
+          },
+          "power": {
+            "ac": 1,
+            "saver": 0
+          },
+          "overhead_ns": 221500
+        },
+        {
+          "marker": "before-Data",
+          "at_ns": 3475564800,
+          "editor": {
+            "at": 3475566800,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 166423466,
+            "private": 5013504,
+            "rss": 22921216,
+            "peak_rss": 22921216,
+            "page_faults": 6022,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 60,
+            "user": 74,
+            "sample_ns": 96900
+          },
+          "machine": {
+            "idle": 6301088281250,
+            "kernel_including_idle": 6463270781250,
+            "user": 872783125000
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "anchor": {
+            "relative_ns": 3475896850,
+            "tick_ms": 45850953,
+            "bracket_ns": 1100
+          },
+          "power": {
+            "ac": 1,
+            "saver": 0
+          },
+          "overhead_ns": 359900
+        },
+        {
+          "marker": "Data-reply",
+          "at_ns": 3477179400,
+          "editor": {
+            "at": 3477180600,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 167516560,
+            "private": 5013504,
+            "rss": 22921216,
+            "peak_rss": 22921216,
+            "page_faults": 6022,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 60,
+            "user": 74,
+            "sample_ns": 44100
+          },
+          "machine": {
+            "idle": 6301089687500,
+            "kernel_including_idle": 6463272187500,
+            "user": 872783125000
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "anchor": {
+            "relative_ns": 3477511750,
+            "tick_ms": 45850968,
+            "bracket_ns": 1700
+          },
+          "power": {
+            "ac": 1,
+            "saver": 0
+          },
+          "overhead_ns": 356000
+        },
+        {
+          "marker": "periodic",
+          "at_ns": 3529835400,
+          "editor": {
+            "at": 3529836600,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 167516560,
+            "private": 5013504,
+            "rss": 22921216,
+            "peak_rss": 22921216,
+            "page_faults": 6022,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 60,
+            "user": 74,
+            "sample_ns": 68900
+          },
+          "machine": {
+            "idle": 6301096406250,
+            "kernel_including_idle": 6463278906250,
+            "user": 872784218750
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "overhead_ns": 546200
+        },
+        {
+          "marker": "periodic",
+          "at_ns": 3660008300,
+          "editor": {
+            "at": 3660009100,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 167516560,
+            "private": 5013504,
+            "rss": 22921216,
+            "peak_rss": 22921216,
+            "page_faults": 6022,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 60,
+            "user": 74,
+            "sample_ns": 47400
+          },
+          "machine": {
+            "idle": 6301114375000,
+            "kernel_including_idle": 6463296875000,
+            "user": 872786875000
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "overhead_ns": 171200
+        },
+        {
+          "marker": "Data-confirm",
+          "at_ns": 3738034900,
+          "editor": {
+            "at": 3738036300,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 167832192,
+            "private": 5013504,
+            "rss": 22921216,
+            "peak_rss": 22921216,
+            "page_faults": 6022,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 60,
+            "user": 74,
+            "sample_ns": 49000
+          },
+          "machine": {
+            "idle": 6301125156250,
+            "kernel_including_idle": 6463307656250,
+            "user": 872788593750
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "anchor": {
+            "relative_ns": 3738248600,
+            "tick_ms": 45851218,
+            "bracket_ns": 1200
+          },
+          "power": {
+            "ac": 1,
+            "saver": 0
+          },
+          "overhead_ns": 241000
+        },
+        {
+          "marker": "before-Text",
+          "at_ns": 3744402100,
+          "editor": {
+            "at": 3744403200,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 167891240,
+            "private": 5013504,
+            "rss": 22921216,
+            "peak_rss": 22921216,
+            "page_faults": 6022,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 60,
+            "user": 74,
+            "sample_ns": 42500
+          },
+          "machine": {
+            "idle": 6301126718750,
+            "kernel_including_idle": 6463309218750,
+            "user": 872788906250
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "anchor": {
+            "relative_ns": 3744622200,
+            "tick_ms": 45851234,
+            "bracket_ns": 1200
+          },
+          "power": {
+            "ac": 1,
+            "saver": 0
+          },
+          "overhead_ns": 246900
+        },
+        {
+          "marker": "Text-reply",
+          "at_ns": 3751004600,
+          "editor": {
+            "at": 3751007000,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 169133762,
+            "private": 5013504,
+            "rss": 22921216,
+            "peak_rss": 22921216,
+            "page_faults": 6022,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 60,
+            "user": 74,
+            "sample_ns": 152300
+          },
+          "machine": {
+            "idle": 6301127031250,
+            "kernel_including_idle": 6463309531250,
+            "user": 872789062500
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "anchor": {
+            "relative_ns": 3751724250,
+            "tick_ms": 45851234,
+            "bracket_ns": 1300
+          },
+          "power": {
+            "ac": 1,
+            "saver": 0
+          },
+          "overhead_ns": 752600
+        },
+        {
+          "marker": "periodic",
+          "at_ns": 3804931200,
+          "editor": {
+            "at": 3804932500,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 169133762,
+            "private": 5013504,
+            "rss": 22921216,
+            "peak_rss": 22921216,
+            "page_faults": 6022,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 60,
+            "user": 74,
+            "sample_ns": 124900
+          },
+          "machine": {
+            "idle": 6301135312500,
+            "kernel_including_idle": 6463317968750,
+            "user": 872790156250
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "overhead_ns": 731400
+        },
+        {
+          "marker": "periodic",
+          "at_ns": 3935911200,
+          "editor": {
+            "at": 3935911900,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 169133762,
+            "private": 5013504,
+            "rss": 22921216,
+            "peak_rss": 22921216,
+            "page_faults": 6022,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 60,
+            "user": 74,
+            "sample_ns": 45700
+          },
+          "machine": {
+            "idle": 6301152187500,
+            "kernel_including_idle": 6463335156250,
+            "user": 872791875000
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "overhead_ns": 101800
+        },
+        {
+          "marker": "Text-confirm",
+          "at_ns": 4012830900,
+          "editor": {
+            "at": 4012832100,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 169182354,
+            "private": 5013504,
+            "rss": 22921216,
+            "peak_rss": 22921216,
+            "page_faults": 6022,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 60,
+            "user": 74,
+            "sample_ns": 48700
+          },
+          "machine": {
+            "idle": 6301164687500,
+            "kernel_including_idle": 6463347968750,
+            "user": 872792343750
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "anchor": {
+            "relative_ns": 4013080700,
+            "tick_ms": 45851500,
+            "bracket_ns": 1200
+          },
+          "power": {
+            "ac": 1,
+            "saver": 0
+          },
+          "overhead_ns": 278000
+        },
+        {
+          "marker": "end",
+          "at_ns": 4019997700,
+          "editor": {
+            "at": 4019998500,
+            "kernel_ns": 0,
+            "user_ns": 15625000,
+            "priority": 32,
+            "ui_kernel_ns": 0,
+            "ui_user_ns": 0,
+            "ui_priority": 0,
+            "ui_cycles": 169232806,
+            "private": 5013504,
+            "rss": 22921216,
+            "peak_rss": 22921216,
+            "page_faults": 6022,
+            "read_operations": 1848,
+            "read_bytes": 115462,
+            "write_operations": 1,
+            "write_bytes": 8,
+            "handles": 378,
+            "gdi": 60,
+            "user": 74,
+            "sample_ns": 57500
+          },
+          "machine": {
+            "idle": 6301165468750,
+            "kernel_including_idle": 6463348750000,
+            "user": 872792343750
+          },
+          "job": {
+            "active": 2,
+            "total": 2,
+            "read": 115462,
+            "write": 8
+          },
+          "anchor": {
+            "relative_ns": 4020173800,
+            "tick_ms": 45851500,
+            "bracket_ns": 1000
+          },
+          "power": {
+            "ac": 1,
+            "saver": 0
+          },
+          "overhead_ns": 198800
+        }
+      ],
+      "summary": {}
+    },
+    "observer": {
+      "observer": {
+        "collect_calls": 180,
+        "collect_ns": 114340800,
+        "precheck_calls": 22,
+        "precheck_ns": 1118300,
+        "wm_null_calls": 22,
+        "wm_null_ns": 27943100,
+        "pump_after_calls": 22,
+        "pump_after_ns": 166900,
+        "postcheck_calls": 22,
+        "postcheck_ns": 1092000,
+        "probe_calls": 22,
+        "probe_ns": 30610700,
+        "children_calls": 13,
+        "children_ns": 1908000
+      },
+      "longest_ns": {
+        "collect": 4483900,
+        "precheck": 325700,
+        "wm_null": 24559400,
+        "pump_after": 33300,
+        "postcheck": 163100,
+        "probe": 25122500,
+        "children": 509400
+      },
+      "mode": "poll",
+      "events": {},
+      "lost": 0,
+      "capacity": 16384,
+      "retained": 0,
+      "callback_error": null
+    }
+  },
+  {
+    "fault": 1,
+    "observed": "Different document in owned editor",
+    "partial": {
+      "module": "UI",
+      "route": "first-open",
+      "offset_ns": {
+        "title": 5416300,
+        "menu": 5416300,
+        "visible": 5416300,
+        "eligible": 5416300
+      },
+      "flags": {},
+      "confirmed": false,
+      "verified": false,
+      "read_only": true,
+      "useful_ns": null,
+      "passes": 2,
+      "probes": 1,
+      "blocked": 0,
+      "revisions": 0,
+      "error": "incomplete",
+      "proof": {
+        "guard_ns": 94700,
+        "max_guard_ns": 48900,
+        "max_reply_gap_ns": 36956100,
+        "max_reply_probe_ns": 32780400,
+        "reply_failures": 1
+      },
+      "command_ns": 1164875200,
+      "firstSample": 12,
+      "samples": {}
+    }
+  },
+  {
+    "fault": 2,
+    "observed": "Ambiguous document frames",
+    "partial": {
+      "module": "UI",
+      "route": "first-open",
+      "offset_ns": {
+        "title": 5841000,
+        "menu": 5841000,
+        "visible": 5841000,
+        "eligible": 5841000,
+        "reply": 31607600
+      },
+      "flags": {
+        "active": false,
+        "foreground": false
+      },
+      "confirmed": false,
+      "verified": false,
+      "read_only": true,
+      "useful_ns": null,
+      "passes": 3,
+      "probes": 1,
+      "blocked": 0,
+      "revisions": 0,
+      "error": "incomplete",
+      "proof": {
+        "guard_ns": 200800,
+        "max_guard_ns": 131100,
+        "max_reply_gap_ns": 4575700,
+        "max_reply_probe_ns": 25706100,
+        "reply_failures": 0
+      },
+      "command_ns": 1180524300,
+      "firstSample": 12,
+      "samples": {
+        "reply": 13
+      }
+    }
+  },
+  {
+    "fault": 3,
+    "observed": "Document frame disappeared after response",
+    "partial": {
+      "module": "UI",
+      "route": "first-open",
+      "offset_ns": {
+        "title": 5739400,
+        "menu": 5739400,
+        "visible": 5739400,
+        "eligible": 5739400,
+        "reply": 38232200
+      },
+      "flags": {
+        "active": false,
+        "foreground": false
+      },
+      "confirmed": false,
+      "verified": false,
+      "read_only": true,
+      "useful_ns": null,
+      "passes": 11,
+      "probes": 1,
+      "blocked": 0,
+      "revisions": 0,
+      "error": "incomplete",
+      "proof": {
+        "guard_ns": 1470500,
+        "max_guard_ns": 577500,
+        "max_reply_gap_ns": 4252500,
+        "max_reply_probe_ns": 32432800,
+        "reply_failures": 0
+      },
+      "command_ns": 1157037300,
+      "firstSample": 12,
+      "samples": {
+        "reply": 13
+      }
+    }
+  }
+]

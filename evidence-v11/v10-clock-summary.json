@@ -1,0 +1,13 @@
+{
+  "scope": "single interrupted V10 attempt, approximate tick alignment",
+  "retained_bracket": false,
+  "assumption": "endClock used GetTickCount64 and no long preemption at exit",
+  "command_to_label_ms": 512,
+  "label_to_eligible_ms": 4722,
+  "label_to_reply_ms": 4722,
+  "anchor": {
+    "relative_ns": 26323975500,
+    "tick_ms": 42014453,
+    "bracket_ns": -1
+  }
+}

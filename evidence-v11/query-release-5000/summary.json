@@ -1,0 +1,565 @@
+{
+  "busy": 0,
+  "stats": {
+    "base": {
+      "found": {
+        "n": 22,
+        "median": 101.0,
+        "p95": 101,
+        "maximum": 101
+      },
+      "setupUs": {
+        "n": 22,
+        "median": 1339.85,
+        "p95": 2173.4,
+        "maximum": 2558.4
+      },
+      "fillUs": {
+        "n": 22,
+        "median": 12601.5,
+        "p95": 38358.8,
+        "maximum": 41329.8
+      },
+      "firstUs": {
+        "n": 22,
+        "median": 2048.7,
+        "p95": 2656.0,
+        "maximum": 2728.3
+      },
+      "indexSlots": {
+        "n": 22,
+        "median": 0.0,
+        "p95": 0,
+        "maximum": 0
+      },
+      "privateAdded": {
+        "n": 22,
+        "median": -49152.0,
+        "p95": -49152,
+        "maximum": -49152
+      },
+      "privateAfter": {
+        "n": 22,
+        "median": 2027520.0,
+        "p95": 2035712,
+        "maximum": 2043904
+      },
+      "privateDuring": {
+        "n": 22,
+        "median": 2435072.0,
+        "p95": 2441216,
+        "maximum": 2449408
+      },
+      "opCycles": {
+        "n": 22,
+        "median": 24553616.0,
+        "p95": 28612481.0,
+        "maximum": 30845993.0
+      },
+      "choiceOneUs": {
+        "n": 22,
+        "median": 1288.7,
+        "p95": 2026.9,
+        "maximum": 2333.2
+      },
+      "verifyOneUs": {
+        "n": 22,
+        "median": 5.05,
+        "p95": 29.3,
+        "maximum": 54.1
+      },
+      "throughFirstUs": {
+        "n": 22,
+        "median": 4807.55,
+        "p95": 6397.9,
+        "maximum": 6404.9
+      },
+      "lookupMedianUs": {
+        "n": 22,
+        "median": 1973.8,
+        "p95": 2192.4,
+        "maximum": 2329.95
+      },
+      "lookupP95Us": {
+        "n": 22,
+        "median": 2407.25,
+        "p95": 3241.7,
+        "maximum": 3955.0
+      },
+      "lookupMaximumUs": {
+        "n": 22,
+        "median": 3130.65,
+        "p95": 4585.3,
+        "maximum": 5009.6
+      },
+      "lookupSumUs": {
+        "n": 22,
+        "median": 201526.5,
+        "p95": 231488.2,
+        "maximum": 247769.6
+      },
+      "choiceMedianUs": {
+        "n": 22,
+        "median": 10176.25,
+        "p95": 14005.3,
+        "maximum": 14285.3
+      },
+      "choiceP95Us": {
+        "n": 22,
+        "median": 16821.4,
+        "p95": 20435.2,
+        "maximum": 26620.8
+      },
+      "choiceMaximumUs": {
+        "n": 22,
+        "median": 22805.65,
+        "p95": 51510.5,
+        "maximum": 54023.4
+      },
+      "choiceSumUs": {
+        "n": 22,
+        "median": 1129618.9,
+        "p95": 1371064.0,
+        "maximum": 1531894.4
+      },
+      "verifyMedianUs": {
+        "n": 22,
+        "median": 7.15,
+        "p95": 9.8,
+        "maximum": 13.9
+      },
+      "verifyP95Us": {
+        "n": 22,
+        "median": 26.9,
+        "p95": 56.8,
+        "maximum": 65.3
+      },
+      "verifyMaximumUs": {
+        "n": 22,
+        "median": 83.05000000000001,
+        "p95": 161.0,
+        "maximum": 191.4
+      },
+      "verifySumUs": {
+        "n": 22,
+        "median": 1009.85,
+        "p95": 1507.2,
+        "maximum": 2123.8
+      },
+      "totalMedianUs": {
+        "n": 22,
+        "median": 12184.575,
+        "p95": 15836.849999999999,
+        "maximum": 16317.5
+      },
+      "totalP95Us": {
+        "n": 22,
+        "median": 18925.4,
+        "p95": 22780.1,
+        "maximum": 29177.3
+      },
+      "totalMaximumUs": {
+        "n": 22,
+        "median": 25021.15,
+        "p95": 56125.4,
+        "maximum": 56294.1
+      },
+      "totalSumUs": {
+        "n": 22,
+        "median": 1346056.05,
+        "p95": 1572048.1,
+        "maximum": 1781787.8
+      }
+    },
+    "wide": {
+      "found": {
+        "n": 22,
+        "median": 101.0,
+        "p95": 101,
+        "maximum": 101
+      },
+      "setupUs": {
+        "n": 22,
+        "median": 1248.55,
+        "p95": 2890.5,
+        "maximum": 3283.2
+      },
+      "fillUs": {
+        "n": 22,
+        "median": 12513.7,
+        "p95": 24822.9,
+        "maximum": 54727.6
+      },
+      "firstUs": {
+        "n": 22,
+        "median": 1856.25,
+        "p95": 2690.3,
+        "maximum": 3184.6
+      },
+      "indexSlots": {
+        "n": 22,
+        "median": 5395.0,
+        "p95": 5395,
+        "maximum": 5395
+      },
+      "privateAdded": {
+        "n": 22,
+        "median": 172032.0,
+        "p95": 172032,
+        "maximum": 200704
+      },
+      "privateAfter": {
+        "n": 22,
+        "median": 1982464.0,
+        "p95": 1990656,
+        "maximum": 1998848
+      },
+      "privateDuring": {
+        "n": 22,
+        "median": 2654208.0,
+        "p95": 2662400,
+        "maximum": 2670592
+      },
+      "opCycles": {
+        "n": 22,
+        "median": 20178071.5,
+        "p95": 24220883.0,
+        "maximum": 24628689.0
+      },
+      "choiceOneUs": {
+        "n": 22,
+        "median": 1234.35,
+        "p95": 1923.3,
+        "maximum": 1947.8
+      },
+      "verifyOneUs": {
+        "n": 22,
+        "median": 4.5,
+        "p95": 17.8,
+        "maximum": 25.3
+      },
+      "throughFirstUs": {
+        "n": 22,
+        "median": 4405.5,
+        "p95": 6373.5,
+        "maximum": 8440.9
+      },
+      "lookupMedianUs": {
+        "n": 22,
+        "median": 17.875,
+        "p95": 25.6,
+        "maximum": 30.2
+      },
+      "lookupP95Us": {
+        "n": 22,
+        "median": 101.65,
+        "p95": 123.3,
+        "maximum": 146.6
+      },
+      "lookupMaximumUs": {
+        "n": 22,
+        "median": 239.7,
+        "p95": 351.2,
+        "maximum": 784.4
+      },
+      "lookupSumUs": {
+        "n": 22,
+        "median": 3293.0,
+        "p95": 4085.9,
+        "maximum": 4300.6
+      },
+      "choiceMedianUs": {
+        "n": 22,
+        "median": 10482.5,
+        "p95": 14233.8,
+        "maximum": 14715.400000000001
+      },
+      "choiceP95Us": {
+        "n": 22,
+        "median": 17979.55,
+        "p95": 25607.1,
+        "maximum": 27377.4
+      },
+      "choiceMaximumUs": {
+        "n": 22,
+        "median": 22832.7,
+        "p95": 55583.1,
+        "maximum": 63984.4
+      },
+      "choiceSumUs": {
+        "n": 22,
+        "median": 1186103.0,
+        "p95": 1390943.0,
+        "maximum": 1577916.0
+      },
+      "verifyMedianUs": {
+        "n": 22,
+        "median": 7.825,
+        "p95": 10.0,
+        "maximum": 10.0
+      },
+      "verifyP95Us": {
+        "n": 22,
+        "median": 28.1,
+        "p95": 50.9,
+        "maximum": 68.6
+      },
+      "verifyMaximumUs": {
+        "n": 22,
+        "median": 84.75,
+        "p95": 118.8,
+        "maximum": 160.9
+      },
+      "verifySumUs": {
+        "n": 22,
+        "median": 1164.8,
+        "p95": 1555.9,
+        "maximum": 1908.1
+      },
+      "totalMedianUs": {
+        "n": 22,
+        "median": 10522.925,
+        "p95": 14267.7,
+        "maximum": 14806.5
+      },
+      "totalP95Us": {
+        "n": 22,
+        "median": 18065.95,
+        "p95": 25643.8,
+        "maximum": 27492.5
+      },
+      "totalMaximumUs": {
+        "n": 22,
+        "median": 22860.6,
+        "p95": 55625.7,
+        "maximum": 64097.2
+      },
+      "totalSumUs": {
+        "n": 22,
+        "median": 1191264.9500000002,
+        "p95": 1396353.0,
+        "maximum": 1584124.7
+      }
+    }
+  },
+  "pairs": {
+    "base-wide": {
+      "setupUs": {
+        "n": 22,
+        "median": 91.35,
+        "p95": 1691.1,
+        "maximum": 1802.1,
+        "lower": 10,
+        "higher": 12
+      },
+      "fillUs": {
+        "n": 22,
+        "median": -410.5,
+        "p95": 12815.8,
+        "maximum": 43847.4,
+        "lower": 12,
+        "higher": 10
+      },
+      "firstUs": {
+        "n": 22,
+        "median": -185.85000000000002,
+        "p95": 438.2,
+        "maximum": 1358.1,
+        "lower": 13,
+        "higher": 9
+      },
+      "indexSlots": {
+        "n": 22,
+        "median": 5395.0,
+        "p95": 5395,
+        "maximum": 5395,
+        "lower": 0,
+        "higher": 22
+      },
+      "privateAdded": {
+        "n": 22,
+        "median": 221184.0,
+        "p95": 221184,
+        "maximum": 249856,
+        "lower": 0,
+        "higher": 22
+      },
+      "privateAfter": {
+        "n": 22,
+        "median": -45056.0,
+        "p95": -32768,
+        "maximum": 4096,
+        "lower": 21,
+        "higher": 1
+      },
+      "privateDuring": {
+        "n": 22,
+        "median": 217088.0,
+        "p95": 233472,
+        "maximum": 233472,
+        "lower": 0,
+        "higher": 22
+      },
+      "opCycles": {
+        "n": 22,
+        "median": -4377969.5,
+        "p95": -1206415.0,
+        "maximum": 754625.0,
+        "lower": 21,
+        "higher": 1
+      },
+      "choiceOneUs": {
+        "n": 22,
+        "median": -69.85,
+        "p95": 765.9,
+        "maximum": 872.4,
+        "lower": 15,
+        "higher": 7
+      },
+      "verifyOneUs": {
+        "n": 22,
+        "median": -0.4,
+        "p95": 8.1,
+        "maximum": 20.9,
+        "lower": 15,
+        "higher": 7
+      },
+      "throughFirstUs": {
+        "n": 22,
+        "median": -306.0,
+        "p95": 1491.4,
+        "maximum": 3947.0,
+        "lower": 13,
+        "higher": 9
+      },
+      "lookupMedianUs": {
+        "n": 22,
+        "median": -1956.45,
+        "p95": -1889.55,
+        "maximum": -1866.4,
+        "lower": 22,
+        "higher": 0
+      },
+      "lookupP95Us": {
+        "n": 22,
+        "median": -2307.1,
+        "p95": -2134.3,
+        "maximum": -2116.0,
+        "lower": 22,
+        "higher": 0
+      },
+      "lookupMaximumUs": {
+        "n": 22,
+        "median": -2903.55,
+        "p95": -2389.8,
+        "maximum": -2039.7,
+        "lower": 22,
+        "higher": 0
+      },
+      "lookupSumUs": {
+        "n": 22,
+        "median": -197854.85,
+        "p95": -189555.1,
+        "maximum": -188680.0,
+        "lower": 22,
+        "higher": 0
+      },
+      "choiceMedianUs": {
+        "n": 22,
+        "median": 258.425,
+        "p95": 3070.25,
+        "maximum": 5614.55,
+        "lower": 9,
+        "higher": 13
+      },
+      "choiceP95Us": {
+        "n": 22,
+        "median": 637.35,
+        "p95": 9320.9,
+        "maximum": 13712.1,
+        "lower": 8,
+        "higher": 14
+      },
+      "choiceMaximumUs": {
+        "n": 22,
+        "median": 16.0,
+        "p95": 32149.4,
+        "maximum": 33938.4,
+        "lower": 11,
+        "higher": 11
+      },
+      "choiceSumUs": {
+        "n": 22,
+        "median": 30066.3,
+        "p95": 273898.2,
+        "maximum": 603342.2,
+        "lower": 8,
+        "higher": 14
+      },
+      "verifyMedianUs": {
+        "n": 22,
+        "median": 0.675,
+        "p95": 2.6,
+        "maximum": 3.0,
+        "lower": 8,
+        "higher": 14
+      },
+      "verifyP95Us": {
+        "n": 22,
+        "median": 0.0,
+        "p95": 31.4,
+        "maximum": 50.9,
+        "lower": 11,
+        "higher": 11
+      },
+      "verifyMaximumUs": {
+        "n": 22,
+        "median": -2.3500000000000005,
+        "p95": 41.9,
+        "maximum": 115.5,
+        "lower": 11,
+        "higher": 11
+      },
+      "verifySumUs": {
+        "n": 22,
+        "median": 114.75,
+        "p95": 496.0,
+        "maximum": 1063.3,
+        "lower": 9,
+        "higher": 13
+      },
+      "totalMedianUs": {
+        "n": 22,
+        "median": -1870.825,
+        "p95": 1126.35,
+        "maximum": 3666.3,
+        "lower": 19,
+        "higher": 3
+      },
+      "totalP95Us": {
+        "n": 22,
+        "median": -1220.0,
+        "p95": 7471.1,
+        "maximum": 11801.7,
+        "lower": 12,
+        "higher": 10
+      },
+      "totalMaximumUs": {
+        "n": 22,
+        "median": -2456.25,
+        "p95": 30399.8,
+        "maximum": 31905.5,
+        "lower": 14,
+        "higher": 8
+      },
+      "totalSumUs": {
+        "n": 22,
+        "median": -172737.0,
+        "p95": 83156.5,
+        "maximum": 407545.3,
+        "lower": 17,
+        "higher": 5
+      }
+    }
+  }
+}
