@@ -136,6 +136,20 @@ def command_id(hwnd, groups, names):
                 return win.command(menu, j)
 
 
+def verified_window_class(hwnd, pid):
+    """The editor can destroy a tooltip between enumeration and GetClassName."""
+    current = w.DWORD()
+    try:
+        cls = gui.GetClassName(hwnd)
+    except gui.error as exc:
+        if exc.winerror == 1400 and not gui.IsWindow(hwnd):
+            return None
+        raise
+    if not win.get_pid(hwnd, c.byref(current)) or current.value != pid:
+        return None
+    return cls
+
+
 def previous(index, name):
     if index == 1:
         return
@@ -272,11 +286,15 @@ def run(index, fixtures, build, name):
             if others:
                 r["overlap"].append(dict(at=elapsed(), work=others))
             nextcheck = elapsed() + 0.8
-        visible = win.frames(desk, pid, False)
+        visible = []
         pending = set()
-        for h, title in visible:
+        for h, title in win.frames(desk, pid, False):
+            cls = verified_window_class(h, pid)
+            if cls is None:
+                continue
+            visible.append((h, title))
             check(not title.startswith(("Terrain - ", "Cutscenes - ")), "Unexpected module")
-            if gui.GetClassName(h) == "#32770" and title.casefold() in (
+            if cls == "#32770" and title.casefold() in (
                 "error",
                 "ошибка",
                 "starcraft ii error",
@@ -285,7 +303,7 @@ def run(index, fixtures, build, name):
                 details = []
 
                 def read_text(child, _):
-                    if gui.GetClassName(child) == "Static":
+                    if verified_window_class(child, pid) == "Static":
                         details.append(gui.GetWindowText(child).casefold())
                     return True
 
