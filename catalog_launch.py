@@ -74,7 +74,7 @@ def control_defaults(env):
 
 
 @contextmanager
-def start_editor(command, pending=None):
+def start_editor(command, pending=None, on_hook=None):
     import win32process
 
     exe = Path(command[0])
@@ -84,12 +84,12 @@ def start_editor(command, pending=None):
     record("compatibility", reason=reason)
     if reason == "compatible":
         try:
-            preview = localized and os.getenv("SC2_ASSET_PREVIEW") == "1"
-            library = LIBRARY.with_name("SC2AssetPreview.dll") if preview else LIBRARY
+            preview = localized and os.getenv("SC2_V14_ASSETS", "1") != "0"
+            library = LIBRARY
             dll = c.WinDLL(str(library))
             if preview:
                 callback = dll.EditorLayoutTest
-                record("asset-preview")
+                record("asset-index14")
             else:
                 callback = dll.EditorCatalogCreated if localized else dll.EditorCatalogMessage
             extension = dll
@@ -107,9 +107,17 @@ def start_editor(command, pending=None):
     user.SetWindowsHookExW.restype = w.HANDLE
     user.UnhookWindowsHookEx.argtypes = [w.HANDLE]
     env = dict(os.environ, SC2_ACCEL_CATALOG_HOST=str(exe))
+    env.pop("SC2_ASSET_INDEX", None)
     if localized:
         # Child-only defaults. Leave control groups and redraw policy independently reversible.
         control_defaults(env)
+        if preview and os.getenv("SC2_V14_DISK", "1") != "0" and env.get("LOCALAPPDATA"):
+            folder = Path(env["LOCALAPPDATA"]) / "SC2EditorAcceleration"
+            try:
+                folder.mkdir(parents=True, exist_ok=True)
+                env["SC2_ASSET_INDEX"] = str(folder / "assets-98745-v14.dat")
+            except OSError:
+                record("asset-disk-unavailable")
         record("catalog-policy", mode="created", batch=env["SC2_V11_TREE_BATCH"])
     else:
         record("catalog-policy", mode="legacy")
@@ -149,6 +157,8 @@ def start_editor(command, pending=None):
                     break
         else:
             record("missing-editor-thread")
+        if hook and on_hook is not None:
+            on_hook("hook-registered", pid=pid, tid=tid)
         yield pid
     finally:
         if hook:

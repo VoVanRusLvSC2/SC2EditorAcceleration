@@ -244,6 +244,13 @@ static LRESULT CALLBACK tableProc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
         current=reinterpret_cast<Table*>(GetPropW(h,L"SC2AccelCatalogTable"));
         if(enabled9(TableLookup)) {cached=h;value=current;}
     }
+#ifdef SC2_TRAFFIC
+    if(msg>=LVM_FIRST && msg<LVM_FIRST+256){
+        static thread_local unsigned totals[256]{};
+        auto n=++totals[msg-LVM_FIRST];
+        if(n==1 || n%10000==0) sessionMark("list-message",int(msg-LVM_FIRST),n);
+    }
+#endif
     auto& table=*current;
     WNDPROC original=table.original;
     auto& rows=table.rows;
@@ -401,7 +408,13 @@ static bool feature(const wchar_t* name) {
 
 static constexpr wchar_t navigationProperty[] = L"SC2AccelModulePathV5";
 static constexpr ULONG_PTR navigationTag = 0x53433550;
+#ifdef SC2_INDEX14
+#include "catalog_index14.h"
+#endif
 struct Tree {
+#ifdef SC2_INDEX14
+    std::shared_ptr<assets14::Live> assets;
+#endif
     std::shared_ptr<PathIndex> paths;
     unsigned observedRows=0;
     std::shared_ptr<unsigned long long> readEpoch;
@@ -706,7 +719,8 @@ static bool catalogLabel(HWND h, HTREEITEM node, std::wstring& label) {
     return true;
 }
 
-static HTREEITEM catalogLookup(HWND h, const COPYDATASTRUCT& request) {
+static HTREEITEM catalogLookup(HWND h, const COPYDATASTRUCT& request,Tree* source=nullptr) {
+    (void)source;
     if (!request.lpData || request.cbData<4*sizeof(wchar_t) ||
         request.cbData>4096 || request.cbData%sizeof(wchar_t)) return nullptr;
     auto first=static_cast<const wchar_t*>(request.lpData);
@@ -722,6 +736,22 @@ static HTREEITEM catalogLookup(HWND h, const COPYDATASTRUCT& request) {
     }
     if (fields.empty() || (!path && fields.size()>2)) return nullptr;
     auto count=TreeView_GetCount(h);
+#ifdef SC2_INDEX14
+    if(path && count>600 && source && source->assets) {
+        auto cache=source->assets;
+        try {
+            auto node=cache->find(fields,count);
+            if(!node || TreeView_GetChild(h,node))return nullptr;
+            auto current=node;
+            std::wstring name;
+            for(auto it=fields.rbegin();it!=fields.rend();++it) {
+                if(!current || !catalogLabel(h,current,name) || name!=*it)return nullptr;
+                current=TreeView_GetParent(h,current);
+            }
+            return current?nullptr:node;
+        } catch(...) {return nullptr;}
+    }
+#endif
     if (!count || count>600) return nullptr;
     unsigned visited=0;
     std::wstring label;
@@ -851,7 +881,8 @@ static HTREEITEM modulePath(Tree& tree, const COPYDATASTRUCT& request) {
 #include "catalog_observation.h"
 
 #include "catalog_active.h"
-static LRESULT CALLBACK treeProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id,DWORD_PTR data) {
+static LRESULT CALLBACK treeProc(HWND,UINT,WPARAM,LPARAM,UINT_PTR,DWORD_PTR);
+static LRESULT treeBody(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id,DWORD_PTR data) {
     auto& tree=*reinterpret_cast<Tree*>(data);
 #ifndef SC2_V12_BASELINE
     // Keep only inert metadata updates between siblings. Any expansion,
@@ -890,7 +921,7 @@ static LRESULT CALLBACK treeProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id
     if (msg==WM_COPYDATA && lp && GetPropW(h,lookupProperty)) {
         tree.finishRelease();
         auto& request=*reinterpret_cast<const COPYDATASTRUCT*>(lp);
-        if(request.dwData==lookupTag) return reinterpret_cast<LRESULT>(catalogLookup(h,request));
+        if(request.dwData==lookupTag) return reinterpret_cast<LRESULT>(catalogLookup(h,request,&tree));
     }
 
     bool structural=msg==TVM_INSERTITEMW || msg==TVM_INSERTITEMA || msg==TVM_DELETEITEM ||
@@ -1036,6 +1067,12 @@ static LRESULT CALLBACK treeProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id
             TVINSERTSTRUCTW insert{};
             insert.hParent=parent;
             insert.hInsertAfter=TVI_LAST;
+#ifdef SC2_INDEX14
+            if(tree.assets && tree.assets->valid) {
+                auto group=tree.assets->link(parent);
+                if(group && group->last)insert.hInsertAfter=group->last;
+            }
+#endif
             auto cursor=paletteAppend?tree.tail:nullptr;
             const auto epoch=cursor?cursor->epoch:0;
             if(cursor && cursor->item && cursor->parent==parent) insert.hInsertAfter=cursor->item;
@@ -1129,6 +1166,85 @@ static LRESULT CALLBACK treeProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id
         }
     }
     return pass(h,msg,wp,lp);
+}
+
+static LRESULT CALLBACK treeProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id,DWORD_PTR data) {
+#ifdef SC2_INDEX14
+    auto& owner=*reinterpret_cast<Tree*>(data);
+    if(owner.assets && owner.assets->valid && lp) {
+        auto& liveIndex=*owner.assets;
+        if(msg==TVM_GETNEXTITEM && (wp==TVGN_CHILD || wp==TVGN_NEXT) && HTREEITEM(lp)!=TVI_ROOT) {
+            auto link=liveIndex.link(HTREEITEM(lp));
+            if(link)return LRESULT(wp==TVGN_CHILD?link->first:link->next);
+        }
+        if(msg==TVM_GETITEMW || msg==TVM_SETITEMW) {
+            auto& item=*reinterpret_cast<TVITEMW*>(lp);
+            if(item.hItem && item.hItem!=TVI_ROOT && (item.mask&TVIF_PARAM)) {
+                if(auto link=liveIndex.link(item.hItem)){
+                    if(msg==TVM_GETITEMW && item.mask==TVIF_PARAM && link->known) {
+                        item.lParam=link->param;
+                        return TRUE;
+                    }
+                    if(msg==TVM_SETITEMW) {
+                        link->known=false;
+                        if(item.mask==TVIF_PARAM) {
+                            auto keep=owner.assets;
+                            auto result=treeBody(h,msg,wp,lp,id,data);
+                            if(result && keep->valid)if(auto current=keep->link(item.hItem)){
+                                current->known=true;
+                                current->param=item.lParam;
+                            }
+                            return result;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if(owner.assets && (msg==TVM_INSERTITEMW || msg==TVM_DELETEITEM || msg==TVM_EXPAND ||
+       msg==TVM_SETITEMW || msg==TVM_INSERTITEMA || msg==TVM_SETITEMA ||
+       msg==TVM_SORTCHILDREN || msg==TVM_SORTCHILDRENCB || msg==TVM_EDITLABELW ||
+       msg==TVM_EDITLABELA || msg==TVM_GETCOUNT || msg==WM_PAINT)) {
+        auto cache=owner.assets;
+        if(msg==TVM_INSERTITEMW && lp && cache->valid) {
+            auto& src=*reinterpret_cast<TVINSERTSTRUCTW*>(lp);
+            if(src.hInsertAfter==TVI_LAST && src.item.mask==TVIF_TEXT) {
+                auto result=treeBody(h,msg,wp,lp,id,data);
+                try {cache->add(reinterpret_cast<HTREEITEM>(result),src.hParent,src.item.pszText);}
+                catch(...) {cache->valid=false;}
+                return result;
+            }
+        }
+        if(msg==TVM_DELETEITEM) {
+            auto whole=!lp || HTREEITEM(lp)==TVI_ROOT;
+            const bool prior=cache->valid;
+            if(whole)try {cache->reset();} catch(...) {cache->valid=false;}
+            cache->valid=false;
+            auto size=cache->handles.size();
+            auto result=treeBody(h,msg,wp,lp,id,data);
+            if(result && size==cache->handles.size()) {
+                cache->valid=whole || prior;
+                if(!whole)try {cache->remove(HTREEITEM(lp));} catch(...) {cache->valid=false;}
+            }
+            return result;
+        }
+        try {
+            if(msg==TVM_GETCOUNT || msg==WM_PAINT || (msg==TVM_EXPAND && !(wp&TVE_COLLAPSERESET)))
+                cache->submit();
+            else if(msg==TVM_SETITEMW && lp) {
+                auto& item=*reinterpret_cast<TVITEMW*>(lp);
+                if(item.mask&TVIF_TEXT) {
+                    auto result=treeBody(h,msg,wp,lp,id,data);
+                    if(result) {
+                        try {cache->rename(item.hItem,item.pszText);}catch(...) {cache->valid=false;}
+                    }
+                    return result;
+                }
+            } else cache->valid=false;
+        } catch(...) {cache->valid=false;}
+    }
+#endif
+    return treeBody(h,msg,wp,lp,id,data);
 }
 
 // Cache only measurements. Item values, state and control notifications
@@ -1477,6 +1593,11 @@ static void observe(const CWPSTRUCT& m,bool scoped=false) {
         }
         auto tree=std::make_unique<Tree>();
         tree->h=h;
+#ifdef SC2_INDEX14
+        if(scene && id==25 && !TreeView_GetCount(h)) {
+            try {tree->assets=std::make_shared<assets14::Live>();} catch(...) {}
+        }
+#endif
         tree->hidden=terrain && id!=25 && !(style&WS_VISIBLE);
         if(tree->hidden && experiment(EagerPalette)) tree->defer=false;
         if(tree->hidden && experiment(PaletteTail)) {

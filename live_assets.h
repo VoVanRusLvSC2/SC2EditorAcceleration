@@ -16,10 +16,17 @@ static LRESULT CALLBACK onRow(int code,WPARAM wp,LPARAM lp) {
                 if(GetWindowThreadProcessId(frame,nullptr)!=GetCurrentThreadId() ||
                    GetDlgItem(frame,25)!=m->hwnd || !catalog::feature(L"SC2_ACCEL_CATALOG") ||
                    !catalog::feature(L"SC2_V11_ASSETS")) return CallNextHookEx(nullptr,code,wp,lp);
-                if(list && GetWindowThreadProcessId(list,nullptr)==GetCurrentThreadId()) {
+                if(list && GetDlgItem(frame,38) && GetDlgItem(frame,40) && GetWindowThreadProcessId(list,nullptr)==GetCurrentThreadId()) {
                     catalog::sessionMark("asset-list-style",26,DWORD(GetWindowLongW(list,GWL_STYLE)));
+#ifdef SC2_TRAFFIC
+                    traffic::attach(frame,m->hwnd,list);
+#endif
                     try {catalog::observe({0,0,LVM_SETITEMCOUNT,list});}
                     catch(const std::bad_alloc&) {}
+#if defined(SC2_TEST_TREE) || defined(SC2_INDEX14)
+                    try {catalog::observe(*m);}
+                    catch(const std::bad_alloc&) {}
+#endif
                 }
             }
         }
@@ -28,12 +35,16 @@ static LRESULT CALLBACK onRow(int code,WPARAM wp,LPARAM lp) {
 }
 }
 extern "C" __declspec(dllexport) LRESULT CALLBACK EditorLayoutTest(int code,WPARAM wp,LPARAM lp) {
-    if(code==HCBT_CREATEWND && wp && lp && ready() && !firstRow) {
+    if(code==HCBT_CREATEWND && wp && lp && ready()) {
         auto event=reinterpret_cast<const CBT_CREATEWNDW*>(lp);
         if(event->lpcs && (event->lpcs->style&WS_CHILD)) {
             auto id=reinterpret_cast<UINT_PTR>(event->lpcs->hMenu);
+#ifdef SC2_INDEX14
+            if(id!=25 && id!=26) catalog::dispatch::created(HWND(wp),*event->lpcs);
+            if(id!=25 || !catalog::feature(L"SC2_V14_ASSETS"))return CallNextHookEx(nullptr,code,wp,lp);
+#endif
             wchar_t cls[64]{};
-            if(id==25 && GetClassNameW(HWND(wp),cls,64) && !_wcsicmp(cls,WC_TREEVIEWW)) {
+            if(!firstRow && id==25 && GetClassNameW(HWND(wp),cls,64) && !_wcsicmp(cls,WC_TREEVIEWW)) {
                 candidate=HWND(wp);
                 since=GetTickCount();
                 firstRow=SetWindowsHookExW(WH_CALLWNDPROC,onRow,nullptr,GetCurrentThreadId());

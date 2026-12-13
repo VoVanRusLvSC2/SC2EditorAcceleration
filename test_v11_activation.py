@@ -18,10 +18,12 @@ class Setup(unittest.TestCase):
             patch.object(launch.c, "WinDLL", side_effect=[dll, user]),
             patch("win32process.CreateProcess", return_value=(proc, thread, 56, 64)) as start,
         ):
-            with launch.start_editor(["Dummy.exe"]) as pid:
+            observer=MagicMock()
+            with launch.start_editor(["Dummy.exe"],on_hook=observer) as pid:
                 self.assertEqual(pid, 56)
             start.assert_called_once()
-            hook = dll.EditorCatalogCreated if hook_type == 5 else dll.EditorCatalogMessage
+            observer.assert_called_once_with("hook-registered",pid=56,tid=64)
+            hook = dll.EditorLayoutTest if hook_type == 5 else dll.EditorCatalogMessage
             user.SetWindowsHookExW.assert_called_once_with(hook_type, hook, dll._handle, 64)
             user.UnhookWindowsHookEx.assert_called_once_with(48)
             thread.Close.assert_called_once()

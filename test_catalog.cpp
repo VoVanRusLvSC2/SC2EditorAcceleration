@@ -1,4 +1,5 @@
 #define CATALOG_TEST
+#define SC2_INDEX14
 #ifdef NDEBUG
 #error Assertions must be enabled
 #endif
@@ -9,6 +10,7 @@
 #include <cassert>
 #include <thread>
 
+#include "test_index14.h"
 static unsigned nextItemCalls=0;
 static LRESULT CALLBACK countTreeReads(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR,DWORD_PTR) {
     if(msg==TVM_GETNEXTITEM) ++nextItemCalls;
@@ -16,6 +18,7 @@ static LRESULT CALLBACK countTreeReads(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_
 }
 
 static void check() {
+    checkIndex14();
     wchar_t name[64]{};
     swprintf_s(name,L"SC2CatalogTest-%lu",GetCurrentProcessId());
     HDESK desktop=CreateDesktopW(name,nullptr,nullptr,0,GENERIC_ALL,nullptr);
@@ -192,7 +195,23 @@ static void check() {
             TreeView_DeleteItem(view,localized);
             std::vector<HTREEITEM> extra;
             while(TreeView_GetCount(view)<=600) extra.push_back(insert(TVI_ROOT));
-            assert(!query(path,sizeof(path)));
+            auto index=reinterpret_cast<catalog::Tree*>(data)->assets;
+            assert(index);
+            index->submit();
+            if(index->task.valid())index->task.wait();
+            index->submit();
+            if(index->task.valid())index->task.wait();
+            assert(!query(path,sizeof(path))); // ambiguous root
+            wchar_t unique[]=L"Unique";
+            update.hItem=top;
+            update.pszText=unique;
+            assert(TreeView_SetItem(view,&update));
+            index->submit();
+            if(index->task.valid())index->task.wait();
+            const wchar_t fixedPath[]=L"P\0Unique\0Marine\0Marine";
+            assert(query(fixedPath,sizeof(fixedPath))==leaf);
+            update.pszText=label;
+            assert(TreeView_SetItem(view,&update));
             for(auto item:extra) assert(TreeView_DeleteItem(view,item));
             assert(query(path,sizeof(path))==leaf);
         } else {
