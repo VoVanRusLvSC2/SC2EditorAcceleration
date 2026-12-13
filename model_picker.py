@@ -392,7 +392,7 @@ class Picker:
                 record("anchor-ready", pid=self.pid)
                 self.module_ready.set()
                 self.deferred_until=time.monotonic()+1
-            if self.signature is None and self.plan!="off":
+            if self.signature is None and self.plan not in ("off","on-demand"):
                 if self.plan=="idle" and time.monotonic()<self.deferred_until:
                     if not self.private and editor_activity(self.pid):
                         self.deferred_until=time.monotonic()+1
@@ -1120,7 +1120,7 @@ def run_picker(
         )
         picker.process = handle
         try:
-            if early_index and picker.plan not in ("ready","idle","off"):
+            if early_index and picker.plan not in ("ready","idle","off","on-demand"):
                 if picker.plan!="auto" or os.getenv("SC2_ACCEL_START_MODULE")!="Terrain":
                     picker.index()
             root.mainloop()

@@ -3,6 +3,8 @@ import ctypes as c
 from ctypes import wintypes as w
 from pathlib import PureWindowsPath
 import time
+import os
+from direct_open import FLAGS
 
 import modules as win
 
@@ -10,18 +12,18 @@ MODULES=("UI","Triggers","Data","Terrain")
 
 
 def warm_order(initial, names=None):
-    if initial not in MODULES:
-        raise ValueError("Для прогрева выберите Terrain, Data, UI или Triggers.")
-    values=MODULES if names is None else tuple(x.strip() for x in names.split(","))
-    if not values or any(x not in MODULES for x in values):
-        raise ValueError("SC2_ACCEL_WARM_MODULES принимает UI, Triggers, Data, Terrain через запятую.")
+    if initial not in FLAGS:
+        raise ValueError("Неизвестная начальная вкладка.")
+    values=(MODULES if initial in MODULES else (initial,)) if names is None else tuple(x.strip() for x in names.split(","))
+    if not values or any(x not in FLAGS for x in values):
+        raise ValueError("Неизвестное имя вкладки в SC2_ACCEL_WARM_MODULES.")
     pending=list(dict.fromkeys(x for x in values if x!=initial))
     return pending+[initial] if pending else []
 
 
 def menu_item(frame,name):
     """Match only enabled, unique leaf commands in the current window's Modules menu."""
-    if name not in MODULES:
+    if name not in FLAGS:
         return None
     bar=win.get_menu(frame)
     choices=[]
@@ -55,6 +57,7 @@ class WarmWindows:
         self.log=log
         self.reason=None if self.todo else "empty"
         self.handles={}
+        self.quick=os.getenv("SC2_V11_FAST_WARM")=="1"
 
     def stop(self,reason="cancelled"):
         if not self.reason:
@@ -93,6 +96,8 @@ class WarmWindows:
         frame,title=active[0]
         current=title.partition(" - [")[0]
         if current!=self.expected:
+            if self.quick:
+                self.settle=None
             if current!=self.previous:
                 self.stop("module-changed")
             return
@@ -102,14 +107,21 @@ class WarmWindows:
         if self.handles.get(current,frame)!=frame:
             self.stop("window-changed")
             return
-        # Wait for the active frame to settle, then require one confirmed response.
-        # A busy editor may answer only one of several 50 ms probes.
-        if self.settle is None or self.settle[0]!=frame:
-            # Keep the initial document grace period. A later module has a
-            # confirmed document and still must pass the response and focus checks.
-            self.settle=(frame,now+(.15 if self.completed else .35))
-            return
-        if now<self.settle[1] or not win.responsive_document(frame,title):
+        # Permit early dispatch only after two stable replies. Once the normal
+        # grace period has expired, use the standard single response check so
+        # busy windows never need an extra polling cycle.
+        if (self.settle is None or self.settle[0]!=frame
+                or (self.quick and self.settle[2]!=title)):
+            self.settle=(frame,now+(.15 if self.completed else .35),title,None)
+        _,deadline,_,confirm=self.settle
+        if now<deadline:
+            if not self.quick or (confirm is not None and now<confirm):
+                return
+            replied=win.responsive_document(frame,title)
+            if not replied or confirm is None:
+                self.settle=(frame,deadline,title,self.clock()+.065 if replied else None)
+                return
+        elif not win.responsive_document(frame,title):
             return
         self.handles[current]=frame
         if not self.completed or self.completed[-1]!=current:

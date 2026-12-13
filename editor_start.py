@@ -15,6 +15,10 @@ def main():
     parser.add_argument("--warm",action="store_true")
     parser.add_argument("map", type=Path, nargs="?")
     args = parser.parse_args()
+    if os.environ.pop('SC2_V11_FIRST_OPEN', None) == '1':
+        from first_open import choose
+        if not choose(args):
+            return
     if args.warm:
         from warm_windows import warm_order
         warm_order(args.module,os.getenv("SC2_ACCEL_WARM_MODULES"))
@@ -46,8 +50,11 @@ def main():
     # Overlap the local map read with Editor verification and process creation.
     # Do not wait for the index or skip the executable identity check.
     try:
-        from launch_cache import prime
-        prime(document,log=record)
+        if os.getenv("SC2_ACCEL_INDEX") != "on-demand":
+            from launch_cache import prime
+            prime(document,log=record)
+        else:
+            record("search-deferred")
     except (OSError,ImportError) as exc:
         record("archive-prime-skipped",reason=type(exc).__name__)
     with start_editor(editor) as pid:
