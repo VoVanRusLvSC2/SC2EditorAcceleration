@@ -1,3 +1,9 @@
+# SC2 Editor Acceleration V14
+
+[Windows preview](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/releases/tag/v14) · [Measurements](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/tree/v14/evidence-v14) · [Инструкция](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/blob/v14/V14_RU.md) · [Setup](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/blob/v14/INSTALL_V14_EN.md)
+
+First Cutscenes opening after Text took **16.45 s → 12.93 s** by median, saving 3.52 s (21.4%, 1.27×) across three matched pairs in the isolated Editor test. Use **Compare Cutscenes.cmd** to test on your own map. The lab test used an offscreen Toolkit worker and verified one selected path. Results for other modules and normal desktop rendering are unconfirmed.
+
 # SC2 Editor Acceleration V13.1
 
 [Windows x64 preview](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/releases/tag/v13.1) · [Инструкция](V13_RU.md) · [Setup](INSTALL_V13_EN.md) · [Measurements](evidence-v131/README.md)
