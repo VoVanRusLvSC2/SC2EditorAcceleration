@@ -87,6 +87,22 @@ class Windows(unittest.TestCase):
             self.assertIsNone(c.sample(5,"Data"))
             self.assertIsNone(c.sample(5,"Cutscenes"))
 
+    def test_wait_for_nonempty_primary(self):
+        for name,control,kind in (("Data",1025,"SysListView32"),("UI",18,"SysTreeView32"),("Triggers",18,"SysTreeView32")):
+            with patch.multiple(c.ui,children=lambda f:[control],control_id=lambda h:h,
+                                cls=lambda h:kind),patch.object(c.win,"send_timeout",return_value=1):
+                self.assertIsNone(c.sample(5,name))
+
+    def test_data_signature_excludes_wrong_rows(self):
+        with patch.object(c,"DATA_ACTIONS",("Actors",)):
+            a,b=c.Series("a",Mock()),c.Series("b",Mock())
+            for run in (a,b):
+                run.values["Actors"]=1500
+                run.counts["Actors"]=(6720,"rows")
+            self.assertIn("Actors | 1500",c.render([a,b]))
+            b.counts["Actors"]=(6720,"other")
+            self.assertIn("Actors | нет сопоставимой",c.render([a,b]))
+
     def test_only_cutscenes(self):
         with patch.object(c,"WINDOWS",("Text","Cutscenes")), patch.object(c,"FIRST",("Text",)*4):
             runs=[]

@@ -14,6 +14,7 @@ from compare13 import trial,command,ORDER
 
 WINDOWS=("Triggers","Data","UI","Cutscenes","Import","AI","Overview Manager","Terrain","Text")
 FIRST=("Text","Text","Triggers","Triggers")
+DATA_ACTIONS=()
 
 
 def sample(frame,module):
@@ -32,7 +33,8 @@ def sample(frame,module):
         counts.append((ui.control_id(child),v.value))
     if not required.issubset({k for k,n in counts}):
         return None
-    if module=="Cutscenes" and not any(k==25 and n>0 for k,n in counts):
+    primary={"Triggers":18,"UI":18,"Data":1025,"Cutscenes":25}.get(module)
+    if primary and not any(k==primary and n>0 for k,n in counts):
         return None
     return (len(controls),tuple(sorted(counts)))
 
@@ -80,7 +82,7 @@ class Series:
             actual=None
         self.scene_verified=actual is not None
         self.values["Каталог / строки Win32 при первой проверке"]=(
-            f"{expected[0]} / {actual}" if self.scene_verified else "V15 не подтверждена, замер исключён")
+            f"{expected[0]} / {actual}" if self.scene_verified else "V16 не подтверждена, замер исключён")
 
     def observe(self,pid,started,log,target,module):
         def event(kind,**e):
@@ -113,8 +115,21 @@ class Series:
             while win32event.WaitForSingleObject(handle,25)==win32event.WAIT_TIMEOUT:
                 route.tick(desk,guard)
                 if route.reason:
-                    self.values["status"]=route.reason
-                    self.notify(route.reason)
+                    status=route.reason
+                    if DATA_ACTIONS and status=="complete" and "Data" in route.handles:
+                        from data16 import data_actions
+                        def accept(h):
+                            return guard(h) and route.accepts(ui.caption(h)) and win.visible(h) and win.enabled(h)
+                        def note(action,seconds,*proof):
+                            self.values[action]=round(1000*seconds,1)
+                            self.context[action]=tuple(self.history)
+                            self.counts[action]=proof[:-2]
+                        try:
+                            data_actions(route.handles["Data"],pid,note,accept)
+                        except Exception as exc:
+                            status="Остановлено в Data ("+type(exc).__name__+")"
+                    self.values["status"]=status
+                    self.notify(status)
                     win32event.WaitForSingleObject(handle,win32event.INFINITE)
                     break
             self.values.setdefault("status","closed")
@@ -123,14 +138,17 @@ class Series:
 
 
 def render(runs):
-    lines=["SC2 Editor • Original / V15 • мс",
+    lines=["SC2 Editor • Original / V16 • мс",
            "Start включает запуск и карту. Остальные строки — от команды меню до первого",
            "ответа с повторным подтверждением числа контролов и строк через 150 мс.",
            "Опрос каждые 25 мс плюс время проверок. Загрузка всех панелей не гарантирована.",
            "Сравниваются только полные пары с одинаковой последовательностью окон.",
            "Коэффициент больше 1 означает ускорение. Время указано по медиане.","",
-           "Окно | Original | V15 | × | пар"]
+           "Окно | Original | V16 | × | пар"]
     keys=["Start Text","Cutscenes"] if len(WINDOWS)==2 else ["Start Text","Start Triggers",*WINDOWS]
+    if DATA_ACTIONS:
+        keys=["Start Text","Data",*DATA_ACTIONS]
+        lines.insert(4,"В Data учтено чтение подписей, после него идёт контроль через 120 мс.")
     for key in keys:
         pairs=[]
         for i in range(0,len(runs)-1,2):
@@ -154,9 +172,14 @@ def render(runs):
 
 
 def main():
-    global WINDOWS,FIRST
+    global WINDOWS,FIRST,DATA_ACTIONS
     import sys
-    if "--cutscenes" in sys.argv:
+    if "--data" in sys.argv:
+        from data16 import ACTIONS
+        WINDOWS=("Text","Data")
+        FIRST=("Text",)*4
+        DATA_ACTIONS=ACTIONS
+    elif "--cutscenes" in sys.argv:
         WINDOWS=("Text","Cutscenes")
         FIRST=("Text",)*4
     import tkinter as tk
@@ -170,7 +193,7 @@ def main():
                                         filetypes=[("StarCraft II","*.SC2Map *.SC2Mod")])
         if not path:
             return
-        folder=Path(__file__).parent/"V15 Reports"
+        folder=Path(__file__).parent/"V16 Reports"
         folder.mkdir(exist_ok=True)
         dest=folder/f"Windows-{time.time_ns()}.txt"
         def identity():
@@ -181,7 +204,10 @@ def main():
             args=command(path,first)
             if i==0:
                 initial=identity()
-            if not messagebox.askokcancel("Сравнение окон",f"{i+1}/4 · {arm} · старт с {first}\n"
+            details=("Будут открыты Text и Data, категории Actors, Effects, Abilities, Units. "
+                     "Затем поиск Marine и очистка, выбор первой строки, XML и возврат в таблицу. "
+                     "Используйте копию карты с исходной вкладкой Units без фильтра.\n" if DATA_ACTIONS else "")
+            if not messagebox.askokcancel("Сравнение окон",details+f"{i+1}/4 · {arm} · старт с {first}\n"
                     "Закройте остальные редакторы. Разрешить последовательное открытие модулей?\n"
                     "Не трогайте мышь и клавиатуру до уведомления. Ввод прервёт серию. "
                     "Затем закройте редактор без сохранения."):
