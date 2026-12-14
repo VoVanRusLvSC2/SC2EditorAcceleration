@@ -11,3 +11,7 @@ V16 temporarily raises the UI thread priority by one step while handling support
 **Compare Data.cmd** starts Text and Data and exercises Actors, Effects, Abilities, Units, Marine search, clearing, selection, XML View and Table View. Use an unfiltered Units tab, English menus and a map with nonempty categories and matching units. Some localized menus can interrupt the test. **Compare All Windows.cmd** measures the main module sequence. **Compare Cutscenes.cmd** measures Text to Cutscenes. **Compare Original vs V16.cmd** measures startup with one module and a map.
 
 Confirm each of the four runs in original, V16, V16, original order. Keep the Editor in front without input until notified. Close without saving before continuing. Reports stay in **V16 Reports**. The first stable reply and sampled list contents do not prove final viewport readiness. No claim is made for edited XML, saving, FPS or performance on another map. Some tree workloads can regress.
+
+### First opening experiment
+
+In the First build, SC2_V16_FIRST_GRID=1 requests a cache for the first hidden fill of the Data list. SC2_V16_LINKS=1 caches native parent, child and next-sibling lookups during initial tree construction. Both are off by default. Keep SC2_V16_TREE and SC2_V16_CELLS off when testing these. Windows control tests passed. Real opening performance is unverified. Comparison reports retain individual times and exclude pairs with unavailable background CPU readings or readings above 25% of total CPU capacity.
