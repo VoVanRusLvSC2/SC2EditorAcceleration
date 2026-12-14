@@ -7,7 +7,8 @@ set "TMP=%TEMP%"
 for /f "usebackq tokens=*" %%I in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSROOT=%%I"
 if not defined VSROOT exit /b 2
 call "%VSROOT%\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
-cl /nologo /utf-8 /std:c++17 /EHsc /O2 /MT /W4 /UNDEBUG /DUNICODE /D_UNICODE /I. test_grid16.cpp /Fo.work\test_grid16.obj /Fe.work\test_grid16.exe /link user32.lib comctl32.lib gdi32.lib || exit /b 1
+rc /nologo /d CATALOG_DLL /fo .work\jumptest.res versions.rc || exit /b 1
+cl /nologo /utf-8 /std:c++17 /EHsc /O2 /MT /W4 /UNDEBUG /DUNICODE /D_UNICODE /I. test_grid16.cpp .work\jumptest.res /Fo.work\test_grid16.obj /Fe.work\test_grid16.exe /link user32.lib comctl32.lib gdi32.lib || exit /b 1
 set "SC2_V16_CELLS=0"
 .work\test_grid16.exe || exit /b 1
 set "SC2_V16_CELLS=1"

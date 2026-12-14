@@ -1,5 +1,6 @@
 #pragma once
 #include "catalog_grid16.h"
+#include "catalog_jump16.h"
 #include "catalog_opening16.h"
 namespace first16 {
 static thread_local HHOOK hook=nullptr;
@@ -19,7 +20,7 @@ static bool is(HWND root,int id,LPCWSTR type){
     if(!h || GetPropW(h,grid16::prop) || GetWindowThreadProcessId(h,nullptr)!=GetCurrentThreadId() ||
        !is(root,1025,WC_LISTVIEWW) || !is(root,18,L"Edit") || !is(root,2020,L"Edit") ||
        !GetDlgItem(root,13) || !is(root,2025,WC_LISTVIEWW) || !is(root,2026,WC_LISTVIEWW))return;
-    if(grid16::attach(h))catalog::sessionMark("grid16-attached",1025);
+    if(grid16::attach(h)){jump16::attach(root);catalog::sessionMark("grid16-attached",1025);}
 }
 static LRESULT CALLBACK begin(int c,WPARAM wp,LPARAM lp){
     if(c==HC_ACTION && hook && lp){

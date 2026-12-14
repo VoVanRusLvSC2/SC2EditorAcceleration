@@ -73,7 +73,7 @@ extern "C" __declspec(dllexport) LRESULT CALLBACK EditorCommands16(int code,WPAR
     if(code==HC_ACTION && (wp&PM_REMOVE) && lp){
         const auto& msg=*reinterpret_cast<const MSG*>(lp);
         if(msg.hwnd && (msg.message==WM_COMMAND || msg.message==WM_NCLBUTTONDOWN ||
-           msg.message==WM_LBUTTONDOWN || msg.message==WM_KEYDOWN ||
+           msg.message==WM_LBUTTONDOWN || msg.message==WM_RBUTTONDOWN || msg.message==WM_KEYDOWN ||
            msg.message==WM_SYSKEYDOWN) && ready()){
             auto frame=GetAncestor(msg.hwnd,GA_ROOT);
             command16::attach(frame);

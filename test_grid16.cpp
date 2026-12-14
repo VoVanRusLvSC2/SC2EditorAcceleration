@@ -16,10 +16,7 @@ static LRESULT CALLBACK owner(HWND h,UINT m,WPARAM wp,LPARAM lp,UINT_PTR,DWORD_P
     return DefSubclassProc(h,m,wp,lp);
 }
 #include "replay16.h"
-static void check(){
-    auto name=L"Grid-test-"+std::to_wstring(GetCurrentProcessId());
-    auto d=CreateDesktopW(name.c_str(),nullptr,nullptr,0,GENERIC_ALL,nullptr);
-    auto previous=GetThreadDesktop(GetCurrentThreadId());
+static void check(HDESK d){
     assert(d && SetThreadDesktop(d));
     INITCOMMONCONTROLSEX init{sizeof(init),ICC_TREEVIEW_CLASSES|ICC_LISTVIEW_CLASSES};
     assert(InitCommonControlsEx(&init));
@@ -102,6 +99,35 @@ static void check(){
     assert(!wcscmp(result,initial));
     SendMessage(h,WM_SETREDRAW,TRUE,0);
     assert(!cache->blocked && !cache->pages[0]);
+    {
+        ListView_SetItemText(h,0,0,initial);
+        jump16::Search jump{h,{},false};
+        assert(jump.load() && jump.valid(0) && !jump.valid(-1) && !jump.valid(1));
+        assert(jump.rows[0].name==L"Marine" && jump.choose(0));
+        wchar_t other[]=L"Морпех";
+        ListView_SetItemText(h,0,0,other);
+        assert(!jump.valid(0) && !jump.choose(0));
+        LVITEMW newItem{};
+        newItem.mask=LVIF_PARAM|LVIF_TEXT;newItem.pszText=initial;newItem.iItem=1;newItem.lParam=45;
+        assert(ListView_InsertItem(h,&newItem)==1);
+        assert(jump.load() && jump.choose(1));
+        assert(ListView_GetSelectedCount(h)==1 && ListView_GetNextItem(h,-1,LVNI_SELECTED)==1);
+        auto box=CreateDialogParamW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(160),root,
+                                    jump16::dialog,LPARAM(&jump));
+        assert(box);
+        auto match=[&](LPCWSTR text,int expected,int index){
+            assert(SetDlgItemTextW(box,161,text));
+            assert(SendDlgItemMessageW(box,162,LB_GETCOUNT,0,0)==expected);
+            assert(bool(IsWindowEnabled(GetDlgItem(box,IDOK)))==bool(expected));
+            if(expected)assert(SendDlgItemMessageW(box,162,LB_GETITEMDATA,0,0)==index);
+        };
+        match(L"ari",1,1);match(L"МОРП",1,0);match(L"not found",0,-1);match(L"",0,-1);
+        assert(DestroyWindow(box));
+        newItem.mask=LVIF_PARAM;newItem.lParam=46;
+        assert(ListView_SetItem(h,&newItem) && !jump.choose(1));
+        ListView_SetItemState(h,0,LVIS_SELECTED,LVIS_SELECTED);
+        assert(!jump.load());
+    }
     DestroyWindow(GetDlgItem(root,18));
     auto tree=CreateWindowW(WC_TREEVIEW,L"",WS_CHILD|WS_VISIBLE|TVS_HASBUTTONS,
         0,0,320,320,root,HMENU(18),nullptr,nullptr);
@@ -163,6 +189,16 @@ static void check(){
         }
     }
     DestroyWindow(root);
-    assert(SetThreadDesktop(previous));CloseDesktop(d);
 }
-int main(){_set_error_mode(_OUT_TO_STDERR);std::thread t(check); t.join();}
+
+int main(){
+    _set_error_mode(_OUT_TO_STDERR);
+    auto name=L"Grid-test-"+std::to_wstring(GetCurrentProcessId());
+    auto d=CreateDesktopW(name.c_str(),nullptr,nullptr,0,GENERIC_ALL,nullptr);
+    assert(d);
+    // Windows may keep a per-thread IME window after the dialog is destroyed.
+    // End the private thread before closing its desktop from the parent.
+    std::thread t(check,d);
+    t.join();
+    assert(CloseDesktop(d));
+}
