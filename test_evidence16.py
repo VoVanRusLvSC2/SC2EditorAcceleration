@@ -32,7 +32,7 @@ class PairedWindows(unittest.TestCase):
                 rows.append(f"{name} 0.2 {count} {'a'*64}{suffix} cycles 200")
             rows.append("closed True")
             (directory/"trace.txt").write_text("\n".join(rows))
-        (self.fast/"events.csv").write_text("1,grid16-attached,1025,0\n")
+        (self.fast/"events.csv").write_text("1,grid16-attached,1025,0\n2,grid16-rect,100,0\n"+"3,command16,71,100\n"*9)
         self.pair=(self.plain,self.fast)
 
     def test_complete_run(self):
@@ -54,6 +54,28 @@ class PairedWindows(unittest.TestCase):
         (self.fast/"events.csv").write_text("")
         with self.assertRaises(ValueError):
             compare([self.pair], self.output)
+
+    def test_priority_mismatch_and_restore(self):
+        for folder in (self.plain,self.fast):
+            path=folder/"trace.txt"
+            path.write_text("schedule 16384 32\n"+path.read_text())
+            with self.assertRaises(ValueError):
+                compare([self.pair],self.output)
+            path.write_text(path.read_text().replace("closed True","restored True\nclosed True"))
+            if folder == self.plain:
+                with self.assertRaises(ValueError):
+                    compare([self.pair],self.output)
+        with redirect_stdout(io.StringIO()):
+            compare([self.pair], self.output)
+
+    def test_require_complete_native_proof(self):
+        path = self.fast/"events.csv"
+        original=path.read_text()
+        for bad in (original.replace("grid16-rect","missing"),original+"4,opening16-attached,1,0\n",
+                    original.replace("command16,","ignored,",1),original+"truncated"):
+            path.write_text(bad)
+            with self.assertRaises(ValueError):
+                compare([self.pair], self.output)
 
     def test_mismatch_and_partial_output(self):
         f = self.fast/"trace.txt"

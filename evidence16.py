@@ -43,11 +43,36 @@ def read_run(folder, accelerated):
             and rows["XML View"][3][:2] == rows["Units"][3] and int(rows["XML View"][3][2]) > 0
             and int(rows["search"][3][0]) < int(rows["clear"][3][0])):
         raise ValueError("Object, search or field mismatch")
-    return fingerprint, dll, rows
+    schedule=[line for line in lines if line.startswith("schedule ")]
+    if schedule and (schedule not in (["schedule 16384 32"],["schedule 32 32"])
+                     or (schedule==["schedule 16384 32"] and "restored True" not in lines)):
+        raise ValueError("Worker priority was not verified or restored")
+    return (fingerprint,tuple(schedule)), dll, rows
+
+def native_profile(lines):
+    marks = []
+    for line in lines:
+        tick, key, a, b = line.split(",")
+        if not tick.isdecimal() or not a.isdecimal() or not b.isdecimal():
+            raise ValueError("Malformed event")
+        marks.append((key, int(a), int(b)))
+    if not any(key == "grid16-attached" and a == 1025 for key,a,b in marks):
+        raise ValueError("No Data attachment")
+    if not any(key == "grid16-rect" and a > 0 for key,a,b in marks):
+        raise ValueError("No cached row geometry")
+    commands = [(a,b) for key,a,b in marks if key in ("command16", "command16-nochange")]
+    if len(commands) != 9:
+        raise ValueError("Incomplete module, category or XML commands")
+    trees = sorted(a for key,a,b in marks if key=="opening16-attached")
+    if trees not in ([],[1,2]):
+        raise ValueError("Only one tree confirmed")
+    cells = any(key=="grid16-repeat" and a>0 for key,a,b in marks)
+    return bool(trees),cells
+
 
 def compare(pairs, output):
     results = []
-    variant = fixture = None
+    variant = fixture = profile = None
     used = set()
     for i, (plain, fast) in enumerate(pairs, 1):
         for folder in (plain, fast):
@@ -60,8 +85,10 @@ def compare(pairs, output):
             raise ValueError("Mixed maps or builds")
         fixture, variant = a, dll[0]
         events = (fast/"events.csv").read_text().splitlines()
-        if not any(",grid16-attached,1025," in e for e in events):
-            raise ValueError("No Data attachment")
+        active = native_profile(events)
+        if profile is not None and profile != active:
+            raise ValueError("Mixed native profiles")
+        profile = active
         for name in WINDOWS + ACTIONS:
             left, right = before[name], after[name]
             if left[3] != right[3]:

@@ -1,8 +1,39 @@
 """V16 private module checks. Only the worker created by live132.run is used."""
 import os,sys,time,re
+from contextlib import contextmanager
 from data16 import cycles,digest,verify_list,data_actions
 import live132 as lab
 from live132 import m,ui,clock,note,menu_item,responsive,counts
+
+@contextmanager
+def scheduling(pid,frame):
+    """Match the normal desktop process class in both arms of the private test."""
+    if os.getenv("SC2_LAB_NORMAL")!="1":
+        yield
+        return
+    import win32api,win32con,win32process,win32event
+    rights=win32con.PROCESS_QUERY_INFORMATION|win32con.PROCESS_SET_INFORMATION|win32con.SYNCHRONIZE
+    handle=win32api.OpenProcess(rights,False,pid)
+    try:
+        if ui.pid_of(frame)!=pid or win32event.WaitForSingleObject(handle,0)!=win32event.WAIT_TIMEOUT:
+            raise RuntimeError("private worker exited")
+        before=win32process.GetPriorityClass(handle)
+        normal=win32process.NORMAL_PRIORITY_CLASS
+        if before not in (normal,win32process.BELOW_NORMAL_PRIORITY_CLASS):
+            raise RuntimeError("unexpected worker priority")
+        if before!=normal:
+            win32process.SetPriorityClass(handle,normal)
+        try:
+            if win32process.GetPriorityClass(handle)!=normal:raise RuntimeError("worker priority")
+            note("schedule",before,normal)
+            yield
+        finally:
+            if (before!=normal and win32event.WaitForSingleObject(handle,0)==win32event.WAIT_TIMEOUT
+                    and win32process.GetPriorityClass(handle)==normal):
+                win32process.SetPriorityClass(handle,before)
+                note("restored",win32process.GetPriorityClass(handle)==before)
+    finally:
+        handle.Close()
 
 def verify_tree(h):
     native=ui.NativeTree(h)
@@ -56,7 +87,7 @@ def measure(pid,desk,started):
         if not m.post(frame,0x111,item,0):raise RuntimeError("menu")
         return wait(name,start,begin)
     base=wait("Text",started)
-    with lab.extension(pid,base):
+    with scheduling(pid,base),lab.extension(pid,base):
         if os.getenv("SC2_WINDOWS")=="1":
             for name in ("Triggers","UI"):
                 base=first(base,name)
