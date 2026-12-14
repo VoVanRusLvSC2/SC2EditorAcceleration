@@ -55,7 +55,7 @@ def find_command(h,name):
     if len(found)!=1 or found[0]<1:raise RuntimeError((name,found))
     return found[0]
 
-def data_actions(h,pid,note,check):
+def data_actions(h,pid,note,check,respond=responsive):
     def unique(k,cls):
         result=[x for x in ui.children(h) if m.visible(x) and ui.control_id(x)==k and ui.cls(x)==cls]
         if len(result)!=1:raise RuntimeError((k,len(result)))
@@ -70,7 +70,7 @@ def data_actions(h,pid,note,check):
         deadline=clock()+60
         while clock()<deadline:
             guard()
-            if responsive(h,ui.caption(h)) and cond():
+            if respond(h,ui.caption(h)) and cond():
                 evidence=verify_list(unique(1025,"SysListView32"))
                 if label in ("fields","Table View"):
                     evidence.extend(verify_list(unique(2025,"SysListView32")))
@@ -79,7 +79,7 @@ def data_actions(h,pid,note,check):
                 result=clock()-t
                 spent=cycles(h)-begin
                 time.sleep(.12)
-                if cond() and responsive(h,ui.caption(h)) and evidence[:2]==verify_list(unique(1025,"SysListView32")):
+                if cond() and respond(h,ui.caption(h)) and evidence[:2]==verify_list(unique(1025,"SysListView32")):
                     note(label,round(result,4),*evidence,"cycles",spent)
                     return
             time.sleep(.02)
@@ -87,9 +87,9 @@ def data_actions(h,pid,note,check):
     def category(label):
         guard()
         cmd=find_command(h,label)
+        guard()
         begin=cycles(h)
         t=clock()
-        guard()
         if not m.post(h,0x111,cmd,0):raise RuntimeError(label)
         wait(label,t,begin,lambda:any(v.startswith(tuple(n+":" for n in LABELS[label])) for v in status()) and count(unique(1025,"SysListView32"))>0)
     def select():
@@ -97,33 +97,33 @@ def data_actions(h,pid,note,check):
         view=ui.NativeTree(ctrl).access
         text=view.accName[1]
         if not text:raise ValueError("missing first row")
+        guard()
         begin=cycles(h)
         t=clock()
-        guard()
         view.accSelect(2,1)
         wait("fields",t,begin,lambda:ui.tree_message(ctrl,0x1032)>0 and count(unique(2025,"SysListView32"))>0)
     guard()
-    if g.GetWindowText(unique(18,"Edit")) or not any(v.startswith(tuple(n+":" for n in LABELS["Units"])) for v in status()):
+    if ui.tree_message(unique(18,"Edit"),14) or not any(v.startswith(tuple(n+":" for n in LABELS["Units"])) for v in status()):
         raise ValueError("expected Units without a filter")
-    for label in ("Actors","Effects","Abilities","Units"):
+    for label in ACTIONS[:4]:
         category(label)
     ctrl=unique(1025,"SysListView32")
     full=count(ctrl)
-    for query in ("Marine",""):
+    for query in (("Marine" if ui.caption(h).startswith("Data - ") else "Морпех"),""):
         edit=unique(18,"Edit")
         buf=c.create_unicode_buffer(query)
+        guard()
         begin=cycles(h)
         t=clock()
-        guard()
         if not m.send_timeout(edit,12,0,c.addressof(buf),2,5000,c.byref(c.c_size_t())):raise RuntimeError("edit")
         wait("search" if query else "clear",t,begin,lambda:0<count(ctrl)<full if query else count(ctrl)==full)
     select()
     for label in ("XML View","Table View"):
         guard()
         cmd=find_command(h,label)
+        guard()
         begin=cycles(h)
         t=clock()
-        guard()
         if not m.post(h,0x111,cmd,0):raise RuntimeError(label)
         def ready():
             controls={ui.control_id(k):k for k in ui.children(h) if m.visible(k)}

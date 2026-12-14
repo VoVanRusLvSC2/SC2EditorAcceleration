@@ -205,7 +205,7 @@ def main():
             if i==0:
                 initial=identity()
             details=("Будут открыты Text и Data, категории Actors, Effects, Abilities, Units. "
-                     "Затем поиск Marine и очистка, выбор первой строки, XML и возврат в таблицу. "
+                     "Затем поиск Marine или Морпех и очистка, выбор первой строки, XML и возврат в таблицу. "
                      "Используйте копию карты с исходной вкладкой Units без фильтра.\n" if DATA_ACTIONS else "")
             if not messagebox.askokcancel("Сравнение окон",details+f"{i+1}/4 · {arm} · старт с {first}\n"
                     "Закройте остальные редакторы. Разрешить последовательное открытие модулей?\n"
