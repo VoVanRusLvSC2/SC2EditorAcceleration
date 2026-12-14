@@ -1,3 +1,9 @@
+# SC2 Editor Acceleration V16 · experimental branch
+
+[Инструкция](V16_RU.md) · [Setup](INSTALL_V16_EN.md) · [Сравнение с исходным редактором](evidence-v16/README.md)
+
+After Text, the first Triggers, UI and Data openings took 21.68 s combined without the extension and 21.79 s with V16 at normal process priority. Each variant won one of two pairs. Data took 12.5% longer by median. These isolated trials do not support upgrading from V15 for faster window opening. Keep this preview separate.
+
 # SC2 Editor Acceleration V15
 
 [Windows preview](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/releases/tag/v15) · [Measurements](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/tree/v15/evidence-v15) · [Инструкция](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/blob/v15/V15_RU.md) · [Setup](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/blob/v15/INSTALL_V15_EN.md)

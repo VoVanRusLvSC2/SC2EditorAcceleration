@@ -44,7 +44,16 @@ static void check(){
     assert(GetThreadPriority(GetCurrentThread())==previousPriority);
     auto h=CreateWindowW(WC_LISTVIEW,L"",WS_CHILD|WS_VISIBLE|LVS_REPORT|LVS_SHOWSELALWAYS|LVS_SHAREIMAGELISTS,
         0,0,320,320,root,HMENU(1025),nullptr,nullptr);
-    assert(h && grid16::attach(h) && !grid16::attach(h));
+    assert(h);
+    first16::readyGrid(root);
+    assert(!GetPropW(h,grid16::prop));
+    auto child=[&](int id,LPCWSTR type){
+        return CreateWindowW(type,L"",WS_CHILD,0,0,80,40,root,HMENU(INT_PTR(id)),nullptr,nullptr);
+    };
+    assert(child(18,L"Edit") && child(2020,L"Edit") && child(13,L"Static"));
+    assert(child(2025,WC_LISTVIEW) && child(2026,WC_LISTVIEW));
+    first16::readyGrid(root);
+    assert(GetPropW(h,grid16::prop) && !grid16::attach(h));
     auto* cache=static_cast<grid16::Grid*>(GetPropW(h,grid16::prop));assert(cache);
     LVCOLUMNW col{};col.mask=LVCF_WIDTH;col.cx=100;
     for(int j=0;j<3;++j)assert(ListView_InsertColumn(h,j,&col)==j);
@@ -61,7 +70,8 @@ static void check(){
             assert(changing==(j==0) && changed==(j==0));
         }
     }
-    assert(cache->skipped==2);
+    assert(cache->skipped==(cache->cells?2u:0u));
+    if(!cache->cells)assert(!cache->pages[0]);
     assert(!ListView_GetItemState(h,0,LVIS_SELECTED));
     ListView_SetItemState(h,0,LVIS_SELECTED,LVIS_SELECTED);
     assert(ListView_GetItemState(h,0,LVIS_SELECTED)==LVIS_SELECTED);
@@ -92,6 +102,7 @@ static void check(){
     assert(!wcscmp(result,initial));
     SendMessage(h,WM_SETREDRAW,TRUE,0);
     assert(!cache->blocked && !cache->pages[0]);
+    DestroyWindow(GetDlgItem(root,18));
     auto tree=CreateWindowW(WC_TREEVIEW,L"",WS_CHILD|WS_VISIBLE|TVS_HASBUTTONS,
         0,0,320,320,root,HMENU(18),nullptr,nullptr);
     assert(tree && opening16::attach(tree));
@@ -114,6 +125,7 @@ static void check(){
     auto c=add(a,TVI_LAST,3);
     auto middle=add(a,b,4);
     auto head=add(a,TVI_FIRST,5);
+    assert(!opening16::attach(tree));
     assert(state->params==5 && state->labels==5 && state->tails==1);
     auto verify=[&]{
         assert(TreeView_GetChild(tree,a)==head);
