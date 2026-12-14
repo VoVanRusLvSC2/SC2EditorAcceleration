@@ -16,6 +16,7 @@ static LRESULT CALLBACK owner(HWND h,UINT m,WPARAM wp,LPARAM lp,UINT_PTR,DWORD_P
     return DefSubclassProc(h,m,wp,lp);
 }
 #include "replay16.h"
+#include "test_creation16.h"
 static void check(){
     auto name=L"Grid-test-"+std::to_wstring(GetCurrentProcessId());
     auto d=CreateDesktopW(name.c_str(),nullptr,nullptr,0,GENERIC_ALL,nullptr);
@@ -37,6 +38,7 @@ static void check(){
     for(int id:{71,85,88,454,607})assert(AppendMenuW(sub,MF_STRING,id,L"Module"));
     assert(AppendMenuW(menu,MF_POPUP,UINT_PTR(sub),L"Modules"));
     assert(SetMenu(root,menu));
+    testFirstCreation(root);
     command16::attach(root);
     DWORD_PTR tag=0;
     assert(GetWindowSubclass(root,command16::route,160,&tag));
@@ -51,8 +53,20 @@ static void check(){
         return CreateWindowW(type,L"",WS_CHILD,0,0,80,40,root,HMENU(INT_PTR(id)),nullptr,nullptr);
     };
     assert(child(18,L"Edit") && child(2020,L"Edit") && child(13,L"Static"));
-    assert(child(2025,WC_LISTVIEW) && child(2026,WC_LISTVIEW));
-    first16::readyGrid(root);
+    assert(SetEnvironmentVariableW(L"SC2_V16_FIRST_GRID",L"1"));
+    assert(child(2025,WC_LISTVIEW));
+    first16::sibling(root,2023);
+    assert(!GetPropW(h,grid16::prop));
+    assert(child(2026,WC_LISTVIEW));
+    first16::sibling(root,18);
+    assert(!GetPropW(h,grid16::prop));
+    assert(SetEnvironmentVariableW(L"SC2_V16_FIRST_GRID",L"0"));
+    first16::sibling(root,2023);
+    assert(!GetPropW(h,grid16::prop));
+    // The creation test covers the new path. Exercise the original
+    // first-command fallback in both cell-cache settings as well.
+    assert(first16::readyGrid(root) && first16::readyGrid(root));
+    assert(GetWindowSubclass(GetDlgItem(root,18),jump16::edit,161,&tag));
     assert(GetPropW(h,grid16::prop) && !grid16::attach(h));
     auto* cache=static_cast<grid16::Grid*>(GetPropW(h,grid16::prop));assert(cache);
     LVCOLUMNW col{};col.mask=LVCF_WIDTH;col.cx=100;
@@ -70,7 +84,7 @@ static void check(){
             assert(changing==(j==0) && changed==(j==0));
         }
     }
-    assert(cache->skipped==(cache->cells?2u:0u));
+    assert(!cache->initial && cache->skipped==(cache->cells?2u:0u));
     if(!cache->cells)assert(!cache->pages[0]);
     assert(!ListView_GetItemState(h,0,LVIS_SELECTED));
     ListView_SetItemState(h,0,LVIS_SELECTED,LVIS_SELECTED);
@@ -190,6 +204,42 @@ static void check(){
     x=add(nullptr,nullptr,1);y=add(nullptr,nullptr,2);z=add(nullptr,nullptr,3);
     assert(TreeView_GetRoot(tree)==x && TreeView_GetNextSibling(tree,y)==z);
     assert(TreeView_DeleteAllItems(tree));
+    // A real TreeView determines the order. Re-read after insertion, sorting,
+    // a null child becoming non-empty and an item being removed.
+    assert(links16::attach(tree) && !links16::attach(tree));
+    auto linkState=[&]{
+        DWORD_PTR data=0;
+        GetWindowSubclass(tree,links16::observe,links16::token,&data);
+        return reinterpret_cast<links16::Pass*>(data);
+    };
+    auto links=linkState();assert(links);
+    auto outer=add(TVI_ROOT,TVI_LAST,7);
+    auto leaf=add(outer,TVI_FIRST,8);
+    for(int i=0;i<130;++i)assert(TreeView_GetChild(tree,outer)==leaf);
+    assert(links->slots && links->hits==2 && links->misses==1);
+    assert(!TreeView_GetChild(tree,leaf) && !TreeView_GetChild(tree,leaf));
+    assert(!TreeView_GetNextSibling(tree,leaf) && !TreeView_GetNextSibling(tree,leaf));
+    assert(TreeView_GetParent(tree,leaf)==outer && TreeView_GetParent(tree,leaf)==outer);
+    auto hits=links->hits;
+    auto childLeaf=add(leaf,TVI_LAST,9);
+    auto sibling=add(outer,leaf,10);
+    auto before=add(outer,TVI_FIRST,11);
+    assert(TreeView_GetChild(tree,outer)==before && TreeView_GetChild(tree,leaf)==childLeaf);
+    assert(TreeView_GetNextSibling(tree,leaf)==sibling && links->hits==hits);
+    assert(TreeView_GetNextSibling(tree,leaf)==sibling && links->hits==hits+1);
+    assert(TreeView_SelectItem(tree,outer) && TreeView_GetSelection(tree)==outer);
+    assert(TreeView_SelectItem(tree,leaf) && TreeView_GetSelection(tree)==leaf);
+    assert(TreeView_SortChildren(tree,outer,FALSE));
+    assert(!linkState() && TreeView_DeleteAllItems(tree));
+    assert(links16::attach(tree));
+    outer=add(TVI_ROOT,TVI_LAST,10);
+    leaf=add(outer,TVI_LAST,9);
+    for(int i=0;i<150;++i)assert(TreeView_GetChild(tree,outer)==leaf);
+    assert(TreeView_DeleteItem(tree,leaf));
+    assert(!linkState() && !TreeView_GetChild(tree,outer));
+    assert(TreeView_DeleteAllItems(tree) && links16::attach(tree));
+    SendMessageW(tree,WM_PAINT,0,0);
+    assert(!linkState());
     puts("Grid and opening tree checks passed");
     if(GetEnvironmentVariableW(L"SC2_REPLAY16",nullptr,0)>1){
         for(int i=0;i<4;++i){

@@ -45,13 +45,7 @@ extern "C" __declspec(dllexport) LRESULT CALLBACK EditorLayoutTest(int code,WPAR
             auto id=reinterpret_cast<UINT_PTR>(event->lpcs->hMenu);
 #ifdef SC2_INDEX14
 #ifdef SC2_GRID16
-            if(((id==1025 && catalog::feature(L"SC2_V16_GRID") && catalog::feature(L"SC2_ACCEL_DATA") &&
-                 catalog::feature(L"SC2_V11_DATA")) || (id==18 && catalog::feature(L"SC2_V16_TREE"))) &&
-               catalog::feature(L"SC2_ACCEL_CATALOG")){
-                if(id!=1025 || catalog::feature(L"SC2_V16_CELLS"))
-                    first16::created(HWND(wp),id);
-                return CallNextHookEx(nullptr,code,wp,lp);
-            }
+            if(first16::control(HWND(wp),*event->lpcs))return CallNextHookEx(nullptr,code,wp,lp);
 #endif
             if(id!=25 && id!=26) catalog::dispatch::created(HWND(wp),*event->lpcs);
             if(id!=25 || !catalog::feature(L"SC2_V14_ASSETS"))return CallNextHookEx(nullptr,code,wp,lp);

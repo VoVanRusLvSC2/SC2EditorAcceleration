@@ -2,6 +2,7 @@
 #include "catalog_grid16.h"
 #include "catalog_jump16.h"
 #include "catalog_opening16.h"
+#include "catalog_links16.h"
 namespace first16 {
 static thread_local HHOOK hook=nullptr;
 static thread_local HWND candidate=nullptr;
@@ -11,16 +12,35 @@ static bool is(HWND root,int id,LPCWSTR type){
     auto h=GetDlgItem(root,id);
     return h && GetClassNameW(h,cls,64) && !_wcsicmp(cls,type);
 }
-// The initial Data constructor has not yet finished assigning child IDs at
-// creation time. Use the complete signature when the first user command arrives.
-[[maybe_unused]] static void readyGrid(HWND root){
+static bool optedIn(LPCWSTR variable){
+    wchar_t text[2]{};
+    return GetEnvironmentVariableW(variable,text,2)==1 && text[0]==L'1';
+}
+static bool readyGrid(HWND root,bool early=false){
     if(!root || !catalog::feature(L"SC2_V16_GRID") || !catalog::feature(L"SC2_V11_DATA") ||
-       !catalog::feature(L"SC2_ACCEL_DATA") || !catalog::feature(L"SC2_ACCEL_CATALOG"))return;
+       !catalog::feature(L"SC2_ACCEL_DATA") || !catalog::feature(L"SC2_ACCEL_CATALOG"))return false;
     auto h=GetDlgItem(root,1025);
-    if(!h || GetPropW(h,grid16::prop) || GetWindowThreadProcessId(h,nullptr)!=GetCurrentThreadId() ||
-       !is(root,1025,WC_LISTVIEWW) || !is(root,18,L"Edit") || !is(root,2020,L"Edit") ||
-       !GetDlgItem(root,13) || !is(root,2025,WC_LISTVIEWW) || !is(root,2026,WC_LISTVIEWW))return;
-    if(grid16::attach(h)){jump16::attach(root);catalog::sessionMark("grid16-attached",1025);}
+    if(!h || GetPropW(h,grid16::prop))return h!=nullptr;
+    if(GetWindowThreadProcessId(h,nullptr)!=GetCurrentThreadId() ||
+       GetWindowThreadProcessId(root,nullptr)!=GetCurrentThreadId() ||
+       GetParent(h)!=root || !is(root,1025,WC_LISTVIEWW))return false;
+    if(!is(root,18,L"Edit") || !is(root,2020,L"Edit") || !GetDlgItem(root,13) ||
+       !is(root,2025,WC_LISTVIEWW) || !is(root,2026,WC_LISTVIEWW))return false;
+    if(early && (IsWindowVisible(h) || ListView_GetItemCount(h)!=0))return false;
+    bool first=early && optedIn(L"SC2_V16_FIRST_GRID");
+    if(!grid16::attach(h,first))return false;
+    jump16::attach(root);
+    catalog::sessionMark("grid16-attached",1025,first?1:0);
+    return true;
+}
+// During CBT creation the new child may not yet be a member of its parent.
+// The recorded Data order includes list 2026 followed by 2023 and 2022.
+// Check only previously created siblings. No callback on every sent message.
+[[maybe_unused]] static void sibling(HWND parent,UINT_PTR id){
+    if(!parent || (id!=2023 && id!=2022 && id!=2029 && id!=1030))return;
+    if(!optedIn(L"SC2_V16_FIRST_GRID") || GetWindowThreadProcessId(parent,nullptr)!=GetCurrentThreadId() ||
+       GetAncestor(parent,GA_ROOT)!=parent || !command16::modules(parent))return;
+    readyGrid(parent,true);
 }
 static LRESULT CALLBACK begin(int c,WPARAM wp,LPARAM lp){
     if(c==HC_ACTION && hook && lp){
@@ -39,13 +59,15 @@ static LRESULT CALLBACK begin(int c,WPARAM wp,LPARAM lp){
                     bool triggers=is(root,28,WC_TREEVIEWW) && is(root,38,WC_TREEVIEWW);
                     auto& x=*reinterpret_cast<const TVINSERTSTRUCTW*>(m.lParam);
                     catalog::sessionMark("opening16-profile",int(layout)+2*int(triggers),!x.hInsertAfter?0:x.hInsertAfter==TVI_LAST?1:2);
-                    if(((layout && catalog::feature(L"SC2_ACCEL_UI") && catalog::feature(L"SC2_V11_UI")) || (triggers && catalog::feature(L"SC2_ACCEL_TRIGGERS") && catalog::feature(L"SC2_V11_TRIGGERS"))) &&
-                       opening16::attach(m.hwnd))catalog::sessionMark("opening16-attached",layout?1:2);
+                    if(layout!=triggers && ((layout && catalog::feature(L"SC2_ACCEL_UI") && catalog::feature(L"SC2_V11_UI")) ||
+                       (triggers && catalog::feature(L"SC2_ACCEL_TRIGGERS") && catalog::feature(L"SC2_V11_TRIGGERS")))){
+                        if(optedIn(L"SC2_V16_LINKS")){
+                            if(links16::attach(m.hwnd))catalog::sessionMark("links16-attached",layout?1:2);
+                        }else if(catalog::feature(L"SC2_V16_TREE") && opening16::attach(m.hwnd))
+                            catalog::sessionMark("opening16-attached",layout?1:2);
+                    }
                 }
-                if(id==1025 && (disable || m.message==LVM_SETITEMCOUNT) && is(root,1025,WC_LISTVIEWW) &&
-                   is(root,18,L"Edit") && is(root,2020,L"Edit") && GetDlgItem(root,13) &&
-                   is(root,2025,WC_LISTVIEWW) && is(root,2026,WC_LISTVIEWW) && grid16::attach(m.hwnd))
-                    catalog::sessionMark("grid16-attached",1025);
+                if(id==1025 && (disable || m.message==LVM_SETITEMCOUNT))readyGrid(root,true);
             }
         }
     }
@@ -56,5 +78,20 @@ static LRESULT CALLBACK begin(int c,WPARAM wp,LPARAM lp){
     if(!hook && GetClassNameW(h,cls,64) && !_wcsicmp(cls,id==18?WC_TREEVIEWW:WC_LISTVIEWW)){
         candidate=h;tick=GetTickCount();hook=SetWindowsHookExW(WH_CALLWNDPROC,begin,nullptr,GetCurrentThreadId());
     }
+}
+static bool control(HWND h,const CREATESTRUCTW& create){
+    auto id=reinterpret_cast<UINT_PTR>(create.hMenu);
+    sibling(create.hwndParent,id);
+    if(id!=18 && id!=1025)return false;
+    if(!catalog::feature(L"SC2_ACCEL_CATALOG"))return false;
+    if(id==1025){
+        if(!catalog::feature(L"SC2_V16_GRID") || !catalog::feature(L"SC2_ACCEL_DATA") ||
+           !catalog::feature(L"SC2_V11_DATA"))return false;
+        if(catalog::feature(L"SC2_V16_CELLS"))created(h,id);
+    }else{
+        if(!catalog::feature(L"SC2_V16_TREE") && !optedIn(L"SC2_V16_LINKS"))return false;
+        created(h,id);
+    }
+    return true;
 }
 }

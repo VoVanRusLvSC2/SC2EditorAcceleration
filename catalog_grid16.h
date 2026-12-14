@@ -10,6 +10,7 @@ struct Grid {
     std::unique_ptr<Page> pages[128];
     unsigned long long generation=1,version=0;
     bool cells=catalog::feature(L"SC2_V16_CELLS");
+    bool initial=false;
     bool empty=false,rectValid=false,blocked=false;
     unsigned checked=0;
     unsigned skipped=0,states=0,rects=0;
@@ -22,10 +23,16 @@ struct Grid {
     }
     void report(){
         if(skipped || states || rects){
-            catalog::sessionMark("grid16-repeat",int(skipped),states);
-            catalog::sessionMark("grid16-rect",int(rects),checked);
+            catalog::sessionMark(initial?"grid16-first":"grid16-repeat",int(skipped),states);
+            catalog::sessionMark(initial?"grid16-first-rect":"grid16-rect",int(rects),checked);
             skipped=states=rects=checked=0;
         }
+    }
+    void endInitial(){
+        report();
+        initial=false;
+        invalidate();
+        for(auto& page:pages)page.reset();
     }
     Cell* slot(const LVITEMW& i){
         if(unsigned(i.iItem)>=16384 || i.iSubItem<=0 || i.iSubItem>6)return nullptr;
@@ -52,11 +59,16 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
         delete p;
         return pass();
     }
+    if(p->initial && (m==WM_PAINT || m==WM_SETFOCUS || (m==WM_SHOWWINDOW && wp) ||
+       (m>=WM_KEYFIRST && m<=WM_KEYLAST) || (m>=WM_MOUSEFIRST && m<=WM_MOUSELAST))){
+        p->endInitial();
+    }
     if(m==WM_SETREDRAW){
         p->report();
         p->blocked=!wp;
         p->invalidate();
-        if(wp && p->cells)for(auto& page:p->pages)page.reset();
+        if(wp && p->initial)p->endInitial();
+        else if(wp && p->cells)for(auto& page:p->pages)page.reset();
         return pass();
     }
     if(!p->blocked)return pass();
@@ -89,7 +101,7 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
         if(item.mask==LVIF_TEXT && catalog::validText(item.pszText)){
             p->empty=false;
             auto version=++p->version;
-            if(!p->cells || !item.iSubItem)return pass();
+            if((!p->cells && !p->initial) || !item.iSubItem)return pass();
             Grid::Cell* cell=nullptr;
             try{
                 cell=p->slot(item);
@@ -102,7 +114,9 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
                         }
                         // A structural message makes old positions advisory.
                         // Confirm the current native value before using a hint.
-                        if(n){
+                        // The first fill never pays for a second control read.
+                        // A hint from before a mutation simply misses.
+                        if(n && p->cells && !p->initial){
                             LVITEMW query{};
                             wchar_t current[130]{};
                             query.iSubItem=item.iSubItem;
@@ -136,13 +150,14 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
     }
     return pass();
 }
-static bool attach(HWND h){
+static bool attach(HWND h,bool initial=false){
     if(GetPropW(h,prop))return false;
     auto style=GetWindowLongW(h,GWL_STYLE);
     if((style&LVS_TYPEMASK)!=LVS_REPORT ||
        (style&(LVS_OWNERDATA|LVS_SORTASCENDING|LVS_SORTDESCENDING)))return false;
     auto* p=new(std::nothrow) Grid;
     if(!p)return false;
+    p->initial=initial;
     if(!SetPropW(h,prop,p)){delete p;return false;}
     p->original=WNDPROC(SetWindowLongPtrW(h,GWLP_WNDPROC,LONG_PTR(grid)));
     if(!p->original){RemovePropW(h,prop);delete p;return false;}
