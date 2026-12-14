@@ -2,16 +2,16 @@
 
 import os
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, patch, call
 
 import catalog_launch as launch
 
 
 class Setup(unittest.TestCase):
-    def assert_launch(self, flag, hook_type=None):
+    def assert_launch(self, flag, hook_type=None, commands="1", secondary=49):
         proc, thread, dll, user = [MagicMock() for _ in range(4)]
-        user.SetWindowsHookExW.return_value = 48
-        environment = {"SC2_V11_DISPATCH": flag}
+        user.SetWindowsHookExW.side_effect = [48, secondary]
+        environment = {"SC2_V11_DISPATCH": flag, "SC2_V16_COMMANDS":commands, "SC2_V14_ASSETS":"1"}
         with (
             patch.dict(os.environ, environment),
             patch.object(launch, "compatibility", return_value="compatible"),
@@ -24,13 +24,25 @@ class Setup(unittest.TestCase):
             start.assert_called_once()
             observer.assert_called_once_with("hook-registered",pid=56,tid=64)
             hook = dll.EditorLayoutTest if hook_type == 5 else dll.EditorCatalogMessage
-            user.SetWindowsHookExW.assert_called_once_with(hook_type, hook, dll._handle, 64)
-            user.UnhookWindowsHookEx.assert_called_once_with(48)
+            expected = [call(hook_type, hook, dll._handle, 64)]
+            cleanup = [call(48)]
+            if hook_type == 5 and commands != "0":
+                expected.append(call(3, dll.EditorCommands16, dll._handle, 64))
+                if secondary:
+                    cleanup.insert(0, call(secondary))
+            self.assertEqual(user.SetWindowsHookExW.call_args_list, expected)
+            self.assertEqual(user.UnhookWindowsHookEx.call_args_list, cleanup)
             thread.Close.assert_called_once()
             proc.Close.assert_called_once()
 
     def test_scoped(self):
         self.assert_launch("1", 5)
+
+    def test_command_opt_out(self):
+        self.assert_launch("1", 5, commands="0")
+
+    def test_missing_command_hook_still_closes_primary(self):
+        self.assert_launch("1", 5, secondary=0)
 
     def test_legacy(self):
         self.assert_launch("0", 4)

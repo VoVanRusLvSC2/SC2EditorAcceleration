@@ -127,6 +127,7 @@ def start_editor(command, pending=None, on_hook=None):
     )
     record("editor-created", pid=pid, tid=tid)
     hook = None
+    commands = None
     try:
         if tid:
             # A new GUI thread may still be starting. Only retry error 87
@@ -157,10 +158,18 @@ def start_editor(command, pending=None, on_hook=None):
                     break
         else:
             record("missing-editor-thread")
+        if hook and preview and os.getenv("SC2_V16_COMMANDS", "1") != "0":
+            try:
+                commands = user.SetWindowsHookExW(3, extension.EditorCommands16, extension._handle, tid)
+                record("command-hook", active=bool(commands))
+            except (OSError, AttributeError) as exc:
+                record("command-hook-unavailable", reason=type(exc).__name__)
         if hook and on_hook is not None:
             on_hook("hook-registered", pid=pid, tid=tid)
         yield pid
     finally:
+        if commands:
+            user.UnhookWindowsHookEx(commands)
         if hook:
             user.UnhookWindowsHookEx(hook)
         record("observer-ended", pid=pid)

@@ -6,6 +6,10 @@ call "%VSROOT%\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
 .venv\Scripts\python.exe -X utf8 -c "from pathlib import Path; d=Path('.work/live-native');d.mkdir(exist_ok=True);[(d/p.name).write_bytes(p.read_bytes().replace(b'SC2_ACCEL_CATALOG\x22',b'SC2_LAB_CATALOG\x22')) for p in [*Path('.').glob('catalog*.h'),Path('width_probe_v10.h'),Path('catalog_controls.cpp')]]" || exit /b 1
 set "FLAGS="
 set "HEADER=live_fill.h"
+if "%~1"=="grid" (
+    set "HEADER=live_assets.h"
+    set "FLAGS=/DSC2_INDEX14 /DSC2_SCENE15 /DSC2_GRID16"
+)
 if "%~1"=="lazy" (
     set "HEADER=live_assets.h"
     set "FLAGS=/DSC2_INDEX14 /DSC2_SCENE15"

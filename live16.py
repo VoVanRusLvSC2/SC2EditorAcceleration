@@ -177,5 +177,6 @@ if __name__=="__main__":
     # Both arms use the worker built by build-lab15.ps1 with its own catalog disabled.
     lab.toolkit.SDK=lab.ROOT/".work/sdk-lab15"
     lab.release=os.getenv("SC2_V16_TRIAL")!="1"
+    os.environ["SC2_LAB_COMMANDS"]="1"
     lab.measure=measure
     lab.run()

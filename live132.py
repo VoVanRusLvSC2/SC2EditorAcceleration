@@ -60,9 +60,15 @@ def extension(pid,h):
     else:
         token=hook(5,dll.EditorCatalogCreated,dll._handle,m.get_pid(h,None))
     if not token:raise c.WinError(c.get_last_error())
+    commands=None
     try:
+        if os.getenv("SC2_LAB_COMMANDS")=="1" and hasattr(dll,"EditorCommands16"):
+            commands=hook(3,dll.EditorCommands16,dll._handle,m.get_pid(h,None))
+            if not commands:raise c.WinError(c.get_last_error())
+            note("commands",True)
         yield
     finally:
+        if commands:remove(commands)
         remove(token)
 
 def responsive(h,t):

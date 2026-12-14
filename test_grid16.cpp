@@ -1,0 +1,156 @@
+#define CATALOG_TEST
+#include "catalog_controls.h"
+#include "catalog_command16.h"
+#include "catalog_first16.h"
+#include <cassert>
+#include <thread>
+static int changed=0,changing=0;
+static LRESULT CALLBACK owner(HWND h,UINT m,WPARAM wp,LPARAM lp,UINT_PTR,DWORD_PTR){
+    if(m==WM_COMMAND && !lp && wp==88)
+        assert(GetThreadPriority(GetCurrentThread())==THREAD_PRIORITY_ABOVE_NORMAL);
+    if(m==WM_NOTIFY && lp) {
+        auto n=reinterpret_cast<NMHDR*>(lp);
+        if(n->code==LVN_ITEMCHANGED)++changed;
+        if(n->code==LVN_ITEMCHANGING)++changing;
+    }
+    return DefSubclassProc(h,m,wp,lp);
+}
+#include "replay16.h"
+static void check(){
+    auto name=L"Grid-test-"+std::to_wstring(GetCurrentProcessId());
+    auto d=CreateDesktopW(name.c_str(),nullptr,nullptr,0,GENERIC_ALL,nullptr);
+    auto previous=GetThreadDesktop(GetCurrentThreadId());
+    assert(d && SetThreadDesktop(d));
+    INITCOMMONCONTROLSEX init{sizeof(init),ICC_TREEVIEW_CLASSES|ICC_LISTVIEW_CLASSES};
+    assert(InitCommonControlsEx(&init));
+    auto root=CreateWindowW(L"STATIC",L"",WS_POPUP,0,0,480,480,nullptr,nullptr,nullptr,nullptr);
+    assert(root && SetWindowSubclass(root,owner,1,0));
+    auto previousPriority=GetThreadPriority(GetCurrentThread());
+    {
+        command16::Scope first;
+        assert(first.changed && GetThreadPriority(GetCurrentThread())==THREAD_PRIORITY_ABOVE_NORMAL);
+        command16::Scope nested;
+        assert(!nested.changed);
+    }
+    assert(GetThreadPriority(GetCurrentThread())==previousPriority);
+    HMENU menu=CreateMenu(),sub=CreatePopupMenu();
+    for(int id:{71,85,88,454,607})assert(AppendMenuW(sub,MF_STRING,id,L"Module"));
+    assert(AppendMenuW(menu,MF_POPUP,UINT_PTR(sub),L"Modules"));
+    assert(SetMenu(root,menu));
+    command16::attach(root);
+    DWORD_PTR tag=0;
+    assert(GetWindowSubclass(root,command16::route,160,&tag));
+    SendMessage(root,WM_COMMAND,88,0);
+    assert(GetThreadPriority(GetCurrentThread())==previousPriority);
+    auto h=CreateWindowW(WC_LISTVIEW,L"",WS_CHILD|WS_VISIBLE|LVS_REPORT|LVS_SHOWSELALWAYS|LVS_SHAREIMAGELISTS,
+        0,0,320,320,root,HMENU(1025),nullptr,nullptr);
+    assert(h && grid16::attach(h) && !grid16::attach(h));
+    auto* cache=static_cast<grid16::Grid*>(GetPropW(h,grid16::prop));assert(cache);
+    LVCOLUMNW col{};col.mask=LVCF_WIDTH;col.cx=100;
+    for(int j=0;j<3;++j)assert(ListView_InsertColumn(h,j,&col)==j);
+    LVITEMW item{};item.mask=LVIF_PARAM;item.lParam=101;
+    assert(ListView_InsertItem(h,&item)==0);
+    SendMessage(h,WM_SETREDRAW,FALSE,0);
+    for(int j=0;j<3;++j){
+        item.mask=LVIF_TEXT;item.iSubItem=j;
+        wchar_t value[]=L"Marine";
+        item.pszText=value;
+        for(int pass=0;pass<2;++pass){
+            changed=changing=0;
+            assert(ListView_SetItem(h,&item));
+            assert(changing==(j==0) && changed==(j==0));
+        }
+    }
+    assert(cache->skipped==2);
+    assert(!ListView_GetItemState(h,0,LVIS_SELECTED));
+    ListView_SetItemState(h,0,LVIS_SELECTED,LVIS_SELECTED);
+    assert(ListView_GetItemState(h,0,LVIS_SELECTED)==LVIS_SELECTED);
+    RECT first{},second{};
+    assert(ListView_GetItemRect(h,0,&first,LVIR_BOUNDS));
+    assert(ListView_GetItemRect(h,0,&second,LVIR_BOUNDS));
+    assert(EqualRect(&first,&second) && cache->rects==1);
+    wchar_t replacement[]=L"Марин";
+    ListView_SetItemText(h,0,2,replacement);
+    wchar_t initial[]=L"Marine";
+    item.pszText=initial;
+    assert(ListView_SetItem(h,&item));
+    wchar_t result[300]{};
+    ListView_GetItemText(h,0,2,result,300);
+    assert(!wcscmp(result,initial));
+    assert(ListView_DeleteItem(h,0));
+    LVITEMW another{};another.mask=LVIF_PARAM;another.lParam=56;
+    assert(ListView_InsertItem(h,&another)==0);
+    assert(ListView_SetItem(h,&item));
+    ListView_GetItemText(h,0,2,result,300);
+    assert(!wcscmp(result,initial));
+    auto longText=std::wstring(270,L'a');
+    item.pszText=longText.data();
+    assert(ListView_SetItem(h,&item));
+    item.pszText=initial;
+    assert(ListView_SetItem(h,&item));
+    ListView_GetItemText(h,0,2,result,300);
+    assert(!wcscmp(result,initial));
+    SendMessage(h,WM_SETREDRAW,TRUE,0);
+    assert(!cache->blocked && !cache->pages[0]);
+    auto tree=CreateWindowW(WC_TREEVIEW,L"",WS_CHILD|WS_VISIBLE|TVS_HASBUTTONS,
+        0,0,320,320,root,HMENU(18),nullptr,nullptr);
+    assert(tree && opening16::attach(tree));
+    auto context=GetPropW(tree,opening16::prop);assert(context);
+    auto state=*reinterpret_cast<opening16::Owner*>(context);
+    auto add=[&](HTREEITEM parent,HTREEITEM after,int n){
+        auto name=L"Узел №"+std::to_wstring(n);
+        TVINSERTSTRUCTW x{};x.hParent=parent;x.hInsertAfter=after;
+        x.item.mask=TVIF_TEXT;x.item.pszText=name.data();
+        auto id=TreeView_InsertItem(tree,&x);assert(id);
+        TVITEMW it{};it.mask=TVIF_PARAM;it.hItem=id;it.lParam=n;
+        assert(TreeView_SetItem(tree,&it));
+        it.lParam=0;assert(TreeView_GetItem(tree,&it) && it.lParam==n);
+        it.mask=TVIF_TEXT;it.pszText=result;it.cchTextMax=300;
+        assert(TreeView_GetItem(tree,&it) && result==name);
+        return id;
+    };
+    auto a=add(TVI_ROOT,TVI_LAST,1);
+    auto b=add(a,TVI_LAST,2);
+    auto c=add(a,TVI_LAST,3);
+    auto middle=add(a,b,4);
+    auto head=add(a,TVI_FIRST,5);
+    assert(state->params==5 && state->labels==5 && state->tails==1);
+    auto verify=[&]{
+        assert(TreeView_GetChild(tree,a)==head);
+        assert(TreeView_GetNextSibling(tree,head)==b);
+        assert(TreeView_GetNextSibling(tree,b)==middle);
+        assert(TreeView_GetNextSibling(tree,middle)==c);
+        assert(TreeView_GetParent(tree,c)==a);
+    };
+    verify();
+    assert(state->edges==5);
+    TVITEMW change{};change.hItem=b;change.mask=TVIF_TEXT;change.pszText=replacement;
+    assert(TreeView_SetItem(tree,&change));
+    change.pszText=result;change.cchTextMax=300;
+    assert(TreeView_GetItem(tree,&change) && !wcscmp(result,replacement));
+    SendMessageW(tree,WM_PAINT,0,0);
+    assert(state->stopped && !GetPropW(tree,opening16::prop));
+    verify();
+    assert(TreeView_DeleteAllItems(tree) && opening16::attach(tree));
+    add(TVI_ROOT,TVI_SORT,10);
+    assert(!GetPropW(tree,opening16::prop));
+    assert(TreeView_DeleteAllItems(tree));
+    auto x=add(nullptr,nullptr,1);
+    auto y=add(nullptr,nullptr,2);
+    auto z=add(nullptr,nullptr,3);
+    assert(TreeView_GetRoot(tree)==x && TreeView_GetNextSibling(tree,y)==z);
+    assert(TreeView_DeleteAllItems(tree) && opening16::attach(tree));
+    x=add(nullptr,nullptr,1);y=add(nullptr,nullptr,2);z=add(nullptr,nullptr,3);
+    assert(TreeView_GetRoot(tree)==x && TreeView_GetNextSibling(tree,y)==z);
+    assert(TreeView_DeleteAllItems(tree));
+    puts("Grid and opening tree checks passed");
+    if(GetEnvironmentVariableW(L"SC2_REPLAY16",nullptr,0)>1){
+        for(int i=0;i<4;++i){
+            bool fast=i==1||i==2;
+            replay(root,fast,false);replay(root,fast,true);dataReplay(root,fast);
+        }
+    }
+    DestroyWindow(root);
+    assert(SetThreadDesktop(previous));CloseDesktop(d);
+}
+int main(){_set_error_mode(_OUT_TO_STDERR);std::thread t(check); t.join();}
