@@ -48,7 +48,8 @@ extern "C" __declspec(dllexport) LRESULT CALLBACK EditorLayoutTest(int code,WPAR
             if(((id==1025 && catalog::feature(L"SC2_V16_GRID") && catalog::feature(L"SC2_ACCEL_DATA") &&
                  catalog::feature(L"SC2_V11_DATA")) || (id==18 && catalog::feature(L"SC2_V16_TREE"))) &&
                catalog::feature(L"SC2_ACCEL_CATALOG")){
-                first16::created(HWND(wp),id);
+                if(id!=1025 || catalog::feature(L"SC2_V16_CELLS"))
+                    first16::created(HWND(wp),id);
                 return CallNextHookEx(nullptr,code,wp,lp);
             }
 #endif
@@ -74,7 +75,9 @@ extern "C" __declspec(dllexport) LRESULT CALLBACK EditorCommands16(int code,WPAR
         if(msg.hwnd && (msg.message==WM_COMMAND || msg.message==WM_NCLBUTTONDOWN ||
            msg.message==WM_LBUTTONDOWN || msg.message==WM_KEYDOWN ||
            msg.message==WM_SYSKEYDOWN) && ready()){
-            command16::attach(GetAncestor(msg.hwnd,GA_ROOT));
+            auto frame=GetAncestor(msg.hwnd,GA_ROOT);
+            command16::attach(frame);
+            first16::readyGrid(frame);
         }
     }
     return CallNextHookEx(nullptr,code,wp,lp);

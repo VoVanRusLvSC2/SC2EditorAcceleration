@@ -11,7 +11,7 @@ class Setup(unittest.TestCase):
     def assert_launch(self, flag, hook_type=None, commands="1", secondary=49):
         proc, thread, dll, user = [MagicMock() for _ in range(4)]
         user.SetWindowsHookExW.side_effect = [48, secondary]
-        environment = {"SC2_V11_DISPATCH": flag, "SC2_V16_COMMANDS":commands, "SC2_V14_ASSETS":"1"}
+        environment = {"SC2_V11_DISPATCH": flag, "SC2_V16_COMMANDS":commands, "SC2_V16_GRID":commands, "SC2_V14_ASSETS":"1"}
         with (
             patch.dict(os.environ, environment),
             patch.object(launch, "compatibility", return_value="compatible"),
@@ -34,6 +34,14 @@ class Setup(unittest.TestCase):
             self.assertEqual(user.UnhookWindowsHookEx.call_args_list, cleanup)
             thread.Close.assert_called_once()
             proc.Close.assert_called_once()
+
+    def test_experiments_require_opt_in(self):
+        env = {}
+        launch.control_defaults(env)
+        self.assertEqual((env["SC2_V16_TREE"],env["SC2_V16_CELLS"]), ("0","0"))
+        env = {"SC2_V16_TREE":"1","SC2_V16_CELLS":"1"}
+        launch.control_defaults(env)
+        self.assertEqual((env["SC2_V16_TREE"],env["SC2_V16_CELLS"]), ("1","1"))
 
     def test_scoped(self):
         self.assert_launch("1", 5)

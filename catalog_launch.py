@@ -59,6 +59,9 @@ def compatible(executable):
 
 
 def control_defaults(env):
+    # The first full Editor pairs did not justify enabling either speculative cache.
+    env.setdefault("SC2_V16_TREE", "0")
+    env.setdefault("SC2_V16_CELLS", "0")
     for option in ("TREE_FORWARD", "TREE_ACTIVE", "TREE_READ", "TREE_COUNT",
                    "WAIT_ROWS", "NATIVE_PATH", "QUERY_WIDE"):
         env.setdefault("SC2_V11_" + option, "1")
@@ -158,7 +161,8 @@ def start_editor(command, pending=None, on_hook=None):
                     break
         else:
             record("missing-editor-thread")
-        if hook and preview and os.getenv("SC2_V16_COMMANDS", "1") != "0":
+        if hook and preview and (os.getenv("SC2_V16_COMMANDS", "1") != "0" or
+                                 os.getenv("SC2_V16_GRID", "1") != "0"):
             try:
                 commands = user.SetWindowsHookExW(3, extension.EditorCommands16, extension._handle, tid)
                 record("command-hook", active=bool(commands))

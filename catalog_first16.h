@@ -10,6 +10,17 @@ static bool is(HWND root,int id,LPCWSTR type){
     auto h=GetDlgItem(root,id);
     return h && GetClassNameW(h,cls,64) && !_wcsicmp(cls,type);
 }
+// The initial Data constructor has not yet finished assigning child IDs at
+// creation time. Use the complete signature when the first user command arrives.
+[[maybe_unused]] static void readyGrid(HWND root){
+    if(!root || !catalog::feature(L"SC2_V16_GRID") || !catalog::feature(L"SC2_V11_DATA") ||
+       !catalog::feature(L"SC2_ACCEL_DATA") || !catalog::feature(L"SC2_ACCEL_CATALOG"))return;
+    auto h=GetDlgItem(root,1025);
+    if(!h || GetPropW(h,grid16::prop) || GetWindowThreadProcessId(h,nullptr)!=GetCurrentThreadId() ||
+       !is(root,1025,WC_LISTVIEWW) || !is(root,18,L"Edit") || !is(root,2020,L"Edit") ||
+       !GetDlgItem(root,13) || !is(root,2025,WC_LISTVIEWW) || !is(root,2026,WC_LISTVIEWW))return;
+    if(grid16::attach(h))catalog::sessionMark("grid16-attached",1025);
+}
 static LRESULT CALLBACK begin(int c,WPARAM wp,LPARAM lp){
     if(c==HC_ACTION && hook && lp){
         const auto& m=*reinterpret_cast<const CWPSTRUCT*>(lp);

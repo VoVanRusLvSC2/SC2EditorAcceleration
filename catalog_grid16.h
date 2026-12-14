@@ -9,6 +9,7 @@ struct Grid {
     struct Page { Cell cells[128][6]; };
     std::unique_ptr<Page> pages[128];
     unsigned long long generation=1,version=0;
+    bool cells=catalog::feature(L"SC2_V16_CELLS");
     bool empty=false,rectValid=false,blocked=false;
     unsigned checked=0;
     unsigned skipped=0,states=0,rects=0;
@@ -55,7 +56,7 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
         p->report();
         p->blocked=!wp;
         p->invalidate();
-        if(wp)for(auto& page:p->pages)page.reset();
+        if(wp && p->cells)for(auto& page:p->pages)page.reset();
         return pass();
     }
     if(!p->blocked)return pass();
@@ -88,7 +89,7 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
         if(item.mask==LVIF_TEXT && catalog::validText(item.pszText)){
             p->empty=false;
             auto version=++p->version;
-            if(!item.iSubItem)return pass();
+            if(!p->cells || !item.iSubItem)return pass();
             Grid::Cell* cell=nullptr;
             try{
                 cell=p->slot(item);
