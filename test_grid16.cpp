@@ -16,7 +16,10 @@ static LRESULT CALLBACK owner(HWND h,UINT m,WPARAM wp,LPARAM lp,UINT_PTR,DWORD_P
     return DefSubclassProc(h,m,wp,lp);
 }
 #include "replay16.h"
-static void check(HDESK d){
+static void check(){
+    auto name=L"Grid-test-"+std::to_wstring(GetCurrentProcessId());
+    auto d=CreateDesktopW(name.c_str(),nullptr,nullptr,0,GENERIC_ALL,nullptr);
+    auto previous=GetThreadDesktop(GetCurrentThreadId());
     assert(d && SetThreadDesktop(d));
     INITCOMMONCONTROLSEX init{sizeof(init),ICC_TREEVIEW_CLASSES|ICC_LISTVIEW_CLASSES};
     assert(InitCommonControlsEx(&init));
@@ -112,11 +115,17 @@ static void check(HDESK d){
         assert(ListView_InsertItem(h,&newItem)==1);
         assert(jump.load() && jump.choose(1));
         assert(ListView_GetSelectedCount(h)==1 && ListView_GetNextItem(h,-1,LVNI_SELECTED)==1);
-        auto box=CreateDialogParamW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(160),root,
-                                    jump16::dialog,LPARAM(&jump));
+        // A hidden test host needs no dialog manager or per-thread IME.
+        assert(FindResourceW(nullptr,MAKEINTRESOURCEW(160),RT_DIALOG));
+        auto box=CreateWindowW(L"STATIC",L"",WS_CHILD,0,0,120,100,root,nullptr,nullptr,nullptr);
         assert(box);
+        for(auto id:{161,162,163,IDOK}){
+            LPCWSTR cls=id==162?L"LISTBOX":L"STATIC";
+            assert(CreateWindowW(cls,L"",WS_CHILD,0,0,80,40,box,HMENU(INT_PTR(id)),nullptr,nullptr));
+        }
         auto match=[&](LPCWSTR text,int expected,int index){
             assert(SetDlgItemTextW(box,161,text));
+            jump.filter(box);
             assert(SendDlgItemMessageW(box,162,LB_GETCOUNT,0,0)==expected);
             assert(bool(IsWindowEnabled(GetDlgItem(box,IDOK)))==bool(expected));
             if(expected)assert(SendDlgItemMessageW(box,162,LB_GETITEMDATA,0,0)==index);
@@ -189,16 +198,7 @@ static void check(HDESK d){
         }
     }
     DestroyWindow(root);
-}
-
-int main(){
-    _set_error_mode(_OUT_TO_STDERR);
-    auto name=L"Grid-test-"+std::to_wstring(GetCurrentProcessId());
-    auto d=CreateDesktopW(name.c_str(),nullptr,nullptr,0,GENERIC_ALL,nullptr);
-    assert(d);
-    // Windows may keep a per-thread IME window after the dialog is destroyed.
-    // End the private thread before closing its desktop from the parent.
-    std::thread t(check,d);
-    t.join();
+    assert(SetThreadDesktop(previous));
     assert(CloseDesktop(d));
 }
+int main(){_set_error_mode(_OUT_TO_STDERR);std::thread t(check); t.join();}
