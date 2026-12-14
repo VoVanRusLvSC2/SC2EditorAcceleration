@@ -1,0 +1,68 @@
+from contextlib import redirect_stdout
+import io
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from evidence16 import ACTIONS, WINDOWS, compare
+
+
+class PairedWindows(unittest.TestCase):
+    def setUp(self):
+        work = TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        root = Path(work.name)
+        self.output = root / "pairs.csv"
+        self.plain, self.fast = (root / label for label in ("plain", "fast"))
+        for directory in (self.plain, self.fast):
+            directory.mkdir()
+            (directory / "sample.SC2Map").write_bytes(b"fixture")
+            rows = []
+            if directory == self.fast:
+                rows.append("dll " + "c"*64)
+            for name in WINDOWS:
+                rows.append(f"{name} 0.1 0.2 [10, '{'a'*64}'] (1, []) cycles 1000")
+            for name in ACTIONS:
+                count = 2 if name=="search" else 10
+                suffix = ""
+                if name in ("fields","Table View"):
+                    suffix = " 6 " + "b"*64
+                if name == "XML View":
+                    suffix = " 2048"
+                rows.append(f"{name} 0.2 {count} {'a'*64}{suffix} cycles 200")
+            rows.append("closed True")
+            (directory/"trace.txt").write_text("\n".join(rows))
+        (self.fast/"events.csv").write_text("1,grid16-attached,1025,0\n")
+        self.pair=(self.plain,self.fast)
+
+    def test_complete_run(self):
+        with redirect_stdout(io.StringIO()):
+            compare([self.pair], self.output)
+        self.assertEqual(len(self.output.read_text().splitlines()), 13)
+
+    def test_reused_run(self):
+        with self.assertRaises(ValueError):
+            compare([self.pair, self.pair], self.output)
+        self.assertFalse(self.output.exists())
+
+    def test_changed_fixture(self):
+        (self.fast/"sample.SC2Map").write_bytes(b"different")
+        with self.assertRaises(ValueError):
+            compare([self.pair], self.output)
+
+    def test_missing_attachment(self):
+        (self.fast/"events.csv").write_text("")
+        with self.assertRaises(ValueError):
+            compare([self.pair], self.output)
+
+    def test_mismatch_and_partial_output(self):
+        f = self.fast/"trace.txt"
+        original = f.read_text()
+        for old, new in (("closed True", "closed False"), ("Table View 0.2 10", "Table View 0.2 7"),
+                         ("Actors 0.2 10", "Actors 0.2 99"), (" 2048 cycles", " 3000 cycles"),
+                         ("search 0.2 2", "search 0.2 10"), ("cycles 200", "cycles 0")):
+            with self.subTest(old=old):
+                f.write_text(original.replace(old,new))
+                with self.assertRaises(ValueError):
+                    compare([self.pair], self.output)
+                self.assertFalse(self.output.exists())
