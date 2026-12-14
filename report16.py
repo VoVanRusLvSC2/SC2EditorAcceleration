@@ -21,6 +21,14 @@ for experiment in experiments:
                        for r in subset])
     datasets.append(series)
 
+with (folder/"jump.csv").open(encoding="utf-8",newline="") as file:
+    rows=list(csv.DictReader(file))
+if [r["mode"] for r in rows]!=["filter","jump","jump","filter"]:
+    raise ValueError("Missing or out-of-order Data runs")
+jump=[[[float(r[key]) for r in rows if r["pair"]==pair and r["mode"]==mode][0]
+       for key in ("resultsSeconds","fieldsSeconds") for mode in ("filter","jump")]
+      for pair in ("1","2")]
+
 html = """<!doctype html>
 <html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SC2 Editor · Сравнение V16</title>
@@ -49,6 +57,13 @@ em+em{background:#3968ce}footer{font-size:14px;margin:15px 3px}
 <main><header><small>SC2 EDITOR ACCELERATION · 5.0.17.98745 X64</small>
 <h1>Первое открытие окон и работа в Data</h1>
 <p>Штатный редактор и V16 на одной копии Dustline Junction. По две пары запусков в каждой серии.</p></header>
+<section class="card">
+<h2 style="margin:0">Data · Быстрый переход к объекту</h2>
+<p>Ctrl + правый щелчок по строке поиска в Data. Введите часть имени и нажмите Enter. В исходном редакторе используется обычный фильтр.</p>
+<table><thead><tr><th>От начала поиска</th><th>Фильтр, с</th><th>Переход, с</th><th>Разница</th><th>Выиграно пар</th></tr></thead><tbody id="quick"></tbody></table>
+<p class="hint">Отдельная серия V16 Jump с обычным приоритетом процесса. Ниже можно переключить пару. Два других переключателя относятся только к таблице окон. Время включает открытие диалога, запрос Marine передан целиком. В обоих вариантах проверены выбор одного и того же объекта и 199 полей по количеству и выборке подписей. Переход оставляет все 1 097 строк на месте.</p>
+</section>
+<h2>Открытие окон и штатный фильтр · V16 до добавления перехода</h2>
 <nav>
 <label>Серия<select id="series">
 <option>V16 · обычный приоритет</option>
@@ -65,6 +80,7 @@ em+em{background:#3968ce}footer{font-size:14px;margin:15px 3px}
 <p>Проверки выполнялись в изолированных экземплярах установленного редактора с Vulkan. В фоновом режиме работали другие программы. Две пары не дают надёжной оценки ускорения. Время запуска и загрузки карты сюда не входит. Частота кадров, сохранение и применение изменённого XML здесь не измерялись.</p></footer>
 </main><script>
 const datasets=DATASETS;
+const quick=QUICK_DATA;
 const labels=['Triggers','UI','Data','Actors','Effects','Abilities','Units','Поиск Marine','Очистка поиска','Поля объекта','Открытие XML','Возврат в таблицу'];
 const get=id=>document.getElementById(id);
 function render(){
@@ -77,6 +93,13 @@ function render(){
  });
  const max=Math.max(...items.flatMap(x=>[x[1],x[2]]));
  const fmt=v=>v.toFixed(3).replace('.',',');
+ const q=p?[quick[p-1]]:quick;
+ get('quick').innerHTML=['Шесть совпадений','Выбран объект и загружены поля'].map((name,i)=>{
+  const avg=j=>q.reduce((total,row)=>total+row[i*2+j],0)/q.length;
+  const a=avg(0),b=avg(1),d=100*(b-a)/a;
+  const wins=q.filter(row=>row[2*i+1]<row[2*i]).length;
+  return '<tr><td>'+name+'</td><td>'+fmt(a)+'</td><td>'+fmt(b)+'</td><td class="'+(d<0?'good':'bad')+'">'+(d>0?'+':'')+d.toFixed(1).replace('.',',')+'%</td><td>'+wins+'/'+q.length+'</td></tr>';
+ }).join('');
  const bar=v=>'<i style="width:'+100*v/max+'%"></i>';
  get('results').innerHTML=items.map(([name,a,b,d,w])=>'<tr><td>'+name+'</td><td>'+fmt(a)+'</td><td>'+fmt(b)+'</td><td class="'+(d<0?'good':'bad')+'">'+(d>0?'+':'')+d.toFixed(1).replace('.',',')+'%</td><td class="bar">'+bar(a)+bar(b)+'</td><td>'+w+'</td></tr>').join('');
  get('context').textContent=['Оба экземпляра работают с обычным приоритетом процесса после загрузки Text.','Стандартный режим Toolkit. В первой паре загрузка Text заняла 47,8 и 113,3 с до подключения DLL.','Проверка кэшей деревьев и дублирующихся записей текста. В сборке V16 они выключены по умолчанию.'][s];
@@ -84,4 +107,4 @@ function render(){
 }
 document.querySelectorAll('select').forEach(x=>x.onchange=render);render();
 </script></html>"""
-(folder/"index.html").write_text(html.replace("DATASETS",json.dumps(datasets,allow_nan=False)),encoding="utf-8")
+(folder/"index.html").write_text(html.replace("QUICK_DATA",json.dumps(jump,allow_nan=False)).replace("DATASETS",json.dumps(datasets,allow_nan=False)),encoding="utf-8")

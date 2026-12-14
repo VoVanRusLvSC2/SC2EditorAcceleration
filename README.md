@@ -2,7 +2,9 @@
 
 [Инструкция](V16_RU.md) · [Setup](INSTALL_V16_EN.md) · [Сравнение с исходным редактором](evidence-v16/README.md)
 
-After Text, the first Triggers, UI and Data openings took 21.68 s combined without the extension and 21.79 s with V16 at normal process priority. Each variant won one of two pairs. Data took 12.5% longer by median. These isolated trials do not support upgrading from V15 for faster window opening. Keep this preview separate.
+**V16 Jump** adds Ctrl + right-click on the Data name filter. On one map the first six matches for Marine took 0.570 s with the built-in filter and 0.081 s with the new dialog. Reaching the selected object's fields took 1.411 s and 1.199 s respectively. These are medians from [two isolated pairs](evidence-v16/jump.csv). Quick jump searches the current list and preserves the filter.
+
+Before adding this dialog, after Text the first Triggers, UI and Data openings took 21.68 s combined without the extension and 21.79 s with V16 at normal process priority. Each variant won one of two pairs. Data took 12.5% longer by median. These isolated trials do not support upgrading from V15 for faster window opening. Keep this preview separate.
 
 # SC2 Editor Acceleration V15
 
