@@ -4,6 +4,9 @@ from contextlib import contextmanager
 from data16 import cycles,digest,verify_list,data_actions
 import live132 as lab
 from live132 import m,ui,clock,note,menu_item,responsive,counts
+from load16 import Background, LIMIT
+
+background = None
 
 @contextmanager
 def scheduling(pid,frame):
@@ -86,13 +89,25 @@ def measure(pid,desk,started):
         start=clock()
         if not m.post(frame,0x111,item,0):raise RuntimeError("menu")
         return wait(name,start,begin)
+    if background:
+        background.attach(pid)
+    def sample(action,*parts):
+        note(action,*parts)
+        if background:
+            background.checkpoint()
     base=wait("Text",started)
+    if background:
+        background.checkpoint()
     with scheduling(pid,base),lab.extension(pid,base):
         if os.getenv("SC2_WINDOWS")=="1":
             for name in ("Triggers","UI"):
                 base=first(base,name)
+                if background:background.checkpoint()
         h=first(base,"Data")
-        data_actions(h,pid,note,lambda k:ui.pid_of(k)==pid,responsive)
+        if background:background.checkpoint()
+        data_actions(h,pid,sample,lambda k:ui.pid_of(k)==pid,responsive)
+        if background:
+            note("background", "ok" if background.valid else "excluded", *background.samples)
 
 if __name__=="__main__":
     if len(sys.argv)!=3 or not re.fullmatch(r"[a-z0-9-]+",sys.argv[1]) or sys.argv[2] not in ("plain","assets"):
@@ -103,4 +118,9 @@ if __name__=="__main__":
     lab.release=os.getenv("SC2_V16_TRIAL")!="1"
     os.environ["SC2_LAB_COMMANDS"]="1"
     lab.measure=measure
+    if os.getenv("SC2_LAB_LOAD")=="1":
+        background=Background()
+        background.before()
+        if background.failure or background.samples[0]>LIMIT:
+            raise SystemExit("Editor not started. Background CPU unavailable or above limit: "+str(background.samples))
     lab.run()

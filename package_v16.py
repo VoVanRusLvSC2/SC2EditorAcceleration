@@ -7,7 +7,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-MODULES = """data16 compare_windows compare13 session_summary session13 first_open opening_io opening_identity archive archive_identity archive_manifest casc catalog_launch component_json
+MODULES = """load16 data16 compare_windows compare13 session_summary session13 first_open opening_io opening_identity archive archive_identity archive_manifest casc catalog_launch component_json
 component_queue core counters cutscene_layout direct_open document_index editor_start
 frozen_components gc_phase launch_cache model_catalog model_picker modules native
 open_cpu opening_burst panel picker_windows project_paths source_manifest tk_rows

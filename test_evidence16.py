@@ -35,6 +35,35 @@ class PairedWindows(unittest.TestCase):
         (self.fast/"events.csv").write_text("1,grid16-attached,1025,0\n2,grid16-rect,100,0\n"+"3,command16,71,100\n"*9)
         self.pair=(self.plain,self.fast)
 
+    def test_require_first(self):
+        for folder in (self.plain,self.fast):
+            trace=folder/"trace.txt"
+            line="background ok"+" 20"*14+"\n"
+            trace.write_text(line+trace.read_text())
+        events=self.fast/"events.csv"
+        header=("1,links16-attached,2,0\n2,links16-reads,42,84\n"
+                "3,links16-attached,1,0\n4,links16-reads,1,132\n")
+        marks=header+"1,grid16-first,100,0\n"+events.read_text().replace("attached,1025,0","attached,1025,1")
+        for bad in (marks.replace("links16-reads,1,","links16-reads,0,"),
+                    marks.replace("attached,1025,1","attached,1025,0"),
+                    marks.replace("grid16-first,100,0","grid16-first,0,0")+"4,grid16-first,44,0\n",
+                    marks.replace("links16-attached,1","links16-attached,2")):
+            events.write_text(bad)
+            with self.assertRaises(ValueError):
+                compare([self.pair],self.output,require_first=True)
+        events.write_text(marks)
+        trace=self.fast/"trace.txt"
+        good=trace.read_text()
+        for bad in (good.replace("ok","excluded"),good.replace("20 ","26 ",1),
+                    good.replace("20 ","nan ",1),good.replace("20 ","",1)):
+            trace.write_text(bad)
+            with self.assertRaises(ValueError):
+                compare([self.pair],self.output,require_first=True)
+        trace.write_text(good)
+        with redirect_stdout(io.StringIO()):
+            compare([self.pair],self.output,require_first=True)
+        self.assertTrue(self.output.is_file())
+
     def test_complete_run(self):
         with redirect_stdout(io.StringIO()):
             compare([self.pair], self.output)

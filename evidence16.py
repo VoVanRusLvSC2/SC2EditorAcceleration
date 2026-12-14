@@ -47,7 +47,13 @@ def read_run(folder, accelerated):
     if schedule and (schedule not in (["schedule 16384 32"],["schedule 32 32"])
                      or (schedule==["schedule 16384 32"] and "restored True" not in lines)):
         raise ValueError("Worker priority was not verified or restored")
-    return (fingerprint,tuple(schedule)), dll, rows
+    background=[line.split() for line in lines if line.startswith("background ")]
+    if background:
+        from load16 import LIMIT
+        if (len(background)!=1 or background[0][1]!="ok" or len(background[0])!=16 or
+                not all(0<=float(x)<=LIMIT for x in background[0][2:])):
+            raise ValueError("High or incomplete background CPU measurements")
+    return (fingerprint,tuple(schedule),bool(background)), dll, rows
 
 def native_profile(lines):
     marks = []
@@ -67,10 +73,23 @@ def native_profile(lines):
     if trees not in ([],[1,2]):
         raise ValueError("Only one tree confirmed")
     cells = any(key=="grid16-repeat" and a>0 for key,a,b in marks)
-    return bool(trees),cells
+    links=[(i,a) for i,(key,a,b) in enumerate(marks) if key=="links16-attached"]
+    reads=[(i,a) for i,(key,a,b) in enumerate(marks) if key=="links16-reads"]
+    if links or reads:
+        if (trees or [a for _,a in links]!=[2,1] or len(reads)!=2 or
+            not (links[0][0]<reads[0][0]<links[1][0]<reads[1][0]) or min(a for _,a in reads)<=0):
+            raise ValueError("Missing or incomplete navigation cache")
+    early=any(key=="grid16-attached" and b==1 for key,a,b in marks)
+    if early:
+        end=[i for i,(key,a,b) in enumerate(marks) if key in ("command16","command16-nochange")][2]
+        before=marks[:end]
+        if not (any(key=="grid16-attached" and a==1025 and b==1 for key,a,b in before)
+                and any(key in ("grid16-first","grid16-first-rect") and a>0 for key,a,b in before)):
+            raise ValueError("Early Data cache did not serve initial fill")
+    return bool(trees),cells,bool(links),early
 
 
-def compare(pairs, output):
+def compare(pairs, output, require_first=False):
     results = []
     variant = fixture = profile = None
     used = set()
@@ -86,6 +105,8 @@ def compare(pairs, output):
         fixture, variant = a, dll[0]
         events = (fast/"events.csv").read_text().splitlines()
         active = native_profile(events)
+        if require_first and (not a[2] or active!=(False,False,True,True)):
+            raise ValueError("Need early Data, both tree caches and load measurements")
         if profile is not None and profile != active:
             raise ValueError("Mixed native profiles")
         profile = active
@@ -111,5 +132,6 @@ if __name__=="__main__":
     cli=argparse.ArgumentParser()
     cli.add_argument("output",type=Path)
     cli.add_argument("--pair",nargs=2,type=Path,action="append",required=True)
+    cli.add_argument('--require-first',action='store_true')
     args=cli.parse_args()
-    compare(args.pair,args.output)
+    compare(args.pair,args.output,args.require_first)

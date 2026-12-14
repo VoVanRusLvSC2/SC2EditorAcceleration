@@ -11,6 +11,7 @@ import picker_windows as ui
 from workload import editor_activity
 from warm_windows import WarmWindows
 from compare13 import trial,command,ORDER
+from load16 import Background, LIMIT
 
 WINDOWS=("Triggers","Data","UI","Cutscenes","Import","AI","Overview Manager","Terrain","Text")
 FIRST=("Text","Text","Triggers","Triggers")
@@ -68,6 +69,7 @@ class Series:
         self.context={}
         self.counts={}
         self.scene_verified=None
+        self.background=None
 
     def verify_scene(self,path):
         self.scene_verified=False
@@ -99,6 +101,7 @@ class Series:
                     self.values["Start "+module]=ms
                     log("window-replied",sinceLaunchMs=ms)
                 else:
+                    if self.background:self.background.checkpoint()
                     self.context[name]=tuple(self.history)
                     self.values[name]=round(1000*(e["elapsed"]-self.sent[name]),1)
                 self.history.append(name)
@@ -121,6 +124,7 @@ class Series:
                         def accept(h):
                             return guard(h) and route.accepts(ui.caption(h)) and win.visible(h) and win.enabled(h)
                         def note(action,seconds,*proof):
+                            if self.background:self.background.checkpoint()
                             self.values[action]=round(1000*seconds,1)
                             self.context[action]=tuple(self.history)
                             self.counts[action]=proof[:-2]
@@ -143,6 +147,7 @@ def render(runs):
            "ответа с повторным подтверждением числа контролов и строк через 150 мс.",
            "Опрос каждые 25 мс плюс время проверок. Загрузка всех панелей не гарантирована.",
            "Сравниваются только полные пары с одинаковой последовательностью окон.",
+           f"Пары с фоном выше {LIMIT:g}% CPU или без счётчиков исключены. Исходные времена ниже.",
            "Коэффициент больше 1 означает ускорение. Время указано по медиане.","",
            "Окно | Original | V16 | × | пар"]
     keys=["Start Text","Cutscenes"] if len(WINDOWS)==2 else ["Start Text","Start Triggers",*WINDOWS]
@@ -153,6 +158,10 @@ def render(runs):
         pairs=[]
         for i in range(0,len(runs)-1,2):
             a,b=runs[i:i+2][::1 if i==0 else -1]
+            if any(run.background is not None and not run.background.valid for run in (a,b)):
+                continue
+            if any(run.values.get("status","complete")!="complete" for run in (a,b)):
+                continue
             x,y=a.values.get(key),b.values.get(key)
             if (isinstance(x,(int,float)) and isinstance(y,(int,float)) and min(x,y)>0
                     and (key!="Cutscenes" or b.scene_verified is not False)
@@ -166,6 +175,7 @@ def render(runs):
             lines.append(key+" | нет сопоставимой пары")
     for i,run in enumerate(runs):
         lines.extend(["",f"{i+1}. {ORDER[i]} • {FIRST[i]}"])
+        if run.background:lines.append(run.background.summary())
         lines.extend(f"{k} | {v}" for k,v in run.values.items())
         lines.extend(f"{k} • контролы и строки {v}" for k,v in run.counts.items())
     return "\n".join(lines)+"\n"
@@ -220,7 +230,8 @@ def main():
             if arm!="Original":
                 os.environ["SC2_V13_MARKS"]=str(marks.resolve())
             try:
-                trial(args,arm,run.observe)
+                run.background=Background()
+                trial(args,arm,run.observe,run.background)
             finally:
                 os.environ.pop("SC2_V13_MARKS",None)
             if arm!="Original":
