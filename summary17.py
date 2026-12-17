@@ -15,11 +15,12 @@ def main():
     report=HOME/"report"
     modules=read(report/"through/compare.csv")
     browse=read(report/"archive/compare.csv")
+    repeated=read(report/"reopen/compare.csv")
     if len(modules)<20 or "Browse" not in browse:
         raise ValueError("Missing pilot data")
     def num(x,digits=2):return f"{float(x):.{digits}f}".replace(".",",")
     def show(row):
-        name=html.escape(LABELS.get(row[0],row[0]))
+        name=html.escape(LABELS.get(row[0],row[0])).replace("Reopen ","Повторно · ")
         x,y,delta=map(float,row[3:6])
         rate="+" if delta>0 else ""
         kind="slow" if delta>0 else "fast"
@@ -66,6 +67,12 @@ Browse измерен отдельно. Terrain исключён из этой �
 <details open><summary>Категории Data, выбор объекта и XML</summary><article>{"".join(map(show,data_rows))}</article></details>
 <p>XML переключали без правок. Изменение, проверка и сохранение карты не проверялись.
 Штатный фильтр Marine и расширение Data Jump — разные команды.</p>
+<h2>Закрытие и повторный вызов из меню</h2>
+<p>Отдельная пара на Dustline Junction. Для этой проверки в V17 включены только «Каталог Cutscenes»
+и «Фоновые пути ресурсов». После первого открытия стенд закрывал окно, ждал его уничтожения
+и снова вызывал модуль. Время закрытия исключено. Показаны обе попытки в каждом процессе.</p>
+<article>{"".join(show(r) for n,r in repeated.items() if n not in ("Text","Сумма после Text"))}</article>
+<p><a href="reopen/index.html">Отдельное сравнение с повторными открытиями</a></p>
 <h2>Границы измерений</h2><p>Библиотека подключалась после открытия Text.
 Запуск, загрузка карты и её активация в сравнении не оцениваются.
 Выборка мала. Ни один результат пока не разрешает включение в Auto.</p>
