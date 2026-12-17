@@ -82,7 +82,7 @@ def main():
     catalog_launch.LIBRARY=DLL
     if not features:
         print("Запуск штатного редактора. Активных проверенных ускорений нет или версия не поддерживается.")
-        process=subprocess.Popen(cmd,cwd=cmd[0].parent)
+        process=subprocess.Popen(cmd,cwd=Path(cmd[0]).parent)
         if opts.monitor:monitor(process.pid,started,catalog_launch.record)
         return
     os.environ.update(settings(features,opts.workers))

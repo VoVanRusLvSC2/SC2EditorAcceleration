@@ -46,10 +46,13 @@ class Guard(unittest.TestCase):
             with patch.object(sys,"argv",["launcher","--mode",mode]), \
                  patch.object(app.subprocess,"Popen") as run, \
                  patch.object(app.catalog_launch,"start_editor") as registered:
-                with patch.object(app,"command",return_value=[Path("editor.exe")]):
-                    sys.argv.append("dummy.SC2Map")
+                with tempfile.TemporaryDirectory() as tmp:
+                    doc=Path(tmp)/"test map.SC2Map"
+                    doc.touch()
+                    sys.argv.extend([str(doc),"--module","Data"])
                     app.main()
-                    run.assert_called_once()
+                    command=app.command(doc,"Data")
+                    run.assert_called_once_with(command,cwd=Path(command[0]).parent)
                     registered.assert_not_called()
 
     def test_partial_data_never_scores(self):
