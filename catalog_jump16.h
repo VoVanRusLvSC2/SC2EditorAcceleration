@@ -52,17 +52,76 @@ struct Search {
         ListView_EnsureVisible(table,i,FALSE);
         return true;
     }
-    void filter(HWND dialog){
+#ifdef SC2_V17
+    using Names=std::vector<std::wstring>;
+    std::shared_ptr<const Names> names;
+    accel17::Epoch version;
+    std::future<std::vector<int>> pending;
+    static constexpr UINT_PTR timer=1703;
+    void cancel(HWND box){
+        KillTimer(box,timer);
+        if(version)++*version;
+        pending={};
+    }
+    void request(HWND box){
+        cancel(box);
+        wchar_t query[129]{};
+        GetDlgItemTextW(box,161,query,_countof(query));
+        if(*query && rows.size()>=2048 && accel17::option(L"SC2_V17_JUMP")){
+            try{
+                if(!names){
+                    auto copy=std::make_shared<Names>();
+                    copy->reserve(rows.size());
+                    for(auto& row:rows)copy->push_back(row.name);
+                    names=std::move(copy);
+                }
+                if(!version)version=std::make_shared<std::atomic<uint64_t>>(1);
+                accel17::Ticket ticket{version,version->load()};
+                if(auto pool=accel17::runtime()){
+                    pending=pool->submit(ticket,true,[data=names,text=std::wstring(query),ticket]{
+                        std::vector<int> matches;
+                        for(int i=0;i<int(data->size());++i){
+                            if(!(i%128) && ticket.stale())break;
+                            auto& name=(*data)[i];
+                            if(!name.empty() && FindStringOrdinal(FIND_FROMSTART,name.c_str(),-1,
+                                    text.c_str(),-1,TRUE)>=0)matches.push_back(i);
+                        }
+                        return matches;
+                    });
+                    if(pending.valid() && SetTimer(box,timer,10,nullptr)){
+                        EnableWindow(GetDlgItem(box,IDOK),FALSE);
+                        SendDlgItemMessageW(box,162,LB_RESETCONTENT,0,0);
+                        SetDlgItemTextW(box,163,russian?L"Поиск…":L"Searching…");
+                        return;
+                    }
+                }
+            }catch(...){}
+            cancel(box);
+        }
+        filter(box);
+    }
+    void receive(HWND box){
+        if(!pending.valid() || pending.wait_for(std::chrono::seconds(0))!=std::future_status::ready)return;
+        KillTimer(box,timer);
+        try{
+            auto matches=pending.get();
+            filter(box,&matches);
+        }catch(...){filter(box);}
+    }
+#endif
+    void filter(HWND dialog,const std::vector<int>* found=nullptr){
         wchar_t text[129]{},status[90]{};
         GetDlgItemTextW(dialog,161,text,_countof(text));
         HWND box=GetDlgItem(dialog,162);
         SendMessageW(box,WM_SETREDRAW,FALSE,0);
         SendMessageW(box,LB_RESETCONTENT,0,0);
         int matches=0,exact=-1;
-        if(*text)for(int i=0;i<int(rows.size());++i){
+        const int count=found?int(found->size()):int(rows.size());
+        if(*text)for(int j=0;j<count;++j){
+            int i=found?(*found)[j]:j;
             auto& row=rows[i];
-            if(row.name.empty() || FindStringOrdinal(FIND_FROMSTART,row.name.c_str(),-1,
-                                                      text,-1,TRUE)<0)continue;
+            if(!found && (row.name.empty() || FindStringOrdinal(FIND_FROMSTART,row.name.c_str(),-1,
+                                                      text,-1,TRUE)<0))continue;
             ++matches;
             if(matches>200)continue;
             auto n=SendMessageW(box,LB_ADDSTRING,0,LPARAM(row.name.c_str()));
@@ -93,8 +152,19 @@ static INT_PTR CALLBACK dialog(HWND w,UINT m,WPARAM wp,LPARAM lp){
         p->filter(w);
         return TRUE;
     }
+#ifdef SC2_V17
+    if(p && m==WM_DESTROY)p->cancel(w);
+    if(p && m==WM_TIMER && wp==Search::timer){p->receive(w);return TRUE;}
+#endif
     if(!p || m!=WM_COMMAND)return FALSE;
-    if(LOWORD(wp)==161 && HIWORD(wp)==EN_CHANGE){p->filter(w);return TRUE;}
+    if(LOWORD(wp)==161 && HIWORD(wp)==EN_CHANGE){
+#ifdef SC2_V17
+        p->request(w);
+#else
+        p->filter(w);
+#endif
+        return TRUE;
+    }
     if(LOWORD(wp)==IDCANCEL){EndDialog(w,0);return TRUE;}
     if(LOWORD(wp)==IDOK || (LOWORD(wp)==162 && HIWORD(wp)==LBN_DBLCLK)){
         auto n=SendDlgItemMessageW(w,162,LB_GETCURSEL,0,0);

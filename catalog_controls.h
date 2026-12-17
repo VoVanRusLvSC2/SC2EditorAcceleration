@@ -13,6 +13,10 @@
 #include <chrono>
 #include <algorithm>
 
+#ifdef SC2_V17
+#include "background17.h"
+#endif
+
 // Shared by the launcher extension and the private Toolkit worker.
 // All state is per control, owned by its UI thread.
 namespace catalog {

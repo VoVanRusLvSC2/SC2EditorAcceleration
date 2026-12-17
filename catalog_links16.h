@@ -17,6 +17,21 @@ struct Pass {
         auto n=static_cast<unsigned long long>(reinterpret_cast<UINT_PTR>(item));
         return unsigned((n*0x9E3779B97F4A7C15ull)>>(64-bits));
     }
+#ifdef SC2_V17
+    unsigned recovered=0,evicted=0;
+    Entry& locate(HTREEITEM item) noexcept {
+        const auto start=index(item);
+        // All slots start empty and are never erased in this generation.
+        // Overwrite the home slot only after four occupied probes.
+        for(unsigned n=0;n<4;++n){
+            auto& e=slots[(start+n)&(size-1)];
+            if(e.generation!=generation)return e;
+            if(e.item==item){if(n)++recovered;return e;}
+        }
+        ++evicted;
+        return slots[start];
+    }
+#endif
     void changed() noexcept {
         if(++generation==0)stopped=true;
         requests=0;
@@ -42,6 +57,9 @@ static LRESULT CALLBACK observe(HWND h,UINT m,WPARAM wp,LPARAM lp,UINT_PTR tag,D
     if(p->stopped){
         if(RemoveWindowSubclass(h,observe,tag)){
             catalog::sessionMark("links16-reads",int(p->hits),p->misses);
+#ifdef SC2_V17
+            catalog::sessionMark("links17-probes",int(p->recovered),p->evicted);
+#endif
             delete p;
         }
         return DefSubclassProc(h,m,wp,lp);
@@ -62,7 +80,11 @@ static LRESULT CALLBACK observe(HWND h,UINT m,WPARAM wp,LPARAM lp,UINT_PTR tag,D
         if(!p->slots){p->stopped=true;return DefSubclassProc(h,m,wp,lp);}
     }
     auto item=HTREEITEM(lp);
+#ifdef SC2_V17
+    Entry& e=p->locate(item);
+#else
     Entry& e=p->slots[Pass::index(item)];
+#endif
     if(e.item!=item || e.generation!=p->generation){
         e.item=item;e.generation=p->generation;e.known=0;
     }

@@ -145,6 +145,23 @@ static void check(){
             if(expected)assert(SendDlgItemMessageW(box,162,LB_GETITEMDATA,0,0)==index);
         };
         match(L"ari",1,1);match(L"МОРП",1,0);match(L"not found",0,-1);match(L"",0,-1);
+#ifdef SC2_V17
+        {
+            assert(SetEnvironmentVariableW(L"SC2_V17_JUMP",L"1"));
+            jump16::Search many{h,{},false};
+            many.rows.resize(5000);
+            for(auto& row:many.rows)row.name=L"Alpha";
+            many.rows[4817].name=L"Морпех";
+            assert(SetDlgItemTextW(box,161,L"Alpha"));many.request(box);
+            assert(SetDlgItemTextW(box,161,L"МОРП"));many.request(box);
+            assert(many.pending.valid());
+            for(int n=0;n<1000 && many.pending.valid();++n){Sleep(2);many.receive(box);}
+            assert(!many.pending.valid());
+            assert(SendDlgItemMessageW(box,162,LB_GETCOUNT,0,0)==1);
+            assert(SendDlgItemMessageW(box,162,LB_GETITEMDATA,0,0)==4817);
+            many.cancel(box);
+        }
+#endif
         assert(DestroyWindow(box));
         newItem.mask=LVIF_PARAM;newItem.lParam=46;
         assert(ListView_SetItem(h,&newItem) && !jump.choose(1));
@@ -220,6 +237,25 @@ static void check(){
     assert(!TreeView_GetChild(tree,leaf) && !TreeView_GetChild(tree,leaf));
     assert(!TreeView_GetNextSibling(tree,leaf) && !TreeView_GetNextSibling(tree,leaf));
     assert(TreeView_GetParent(tree,leaf)==outer && TreeView_GetParent(tree,leaf)==outer);
+#ifdef SC2_V17
+    // Deliberately alias five synthetic keys without sending them to Windows.
+    {
+        links16::Pass table;
+        table.slots=std::make_unique<links16::Entry[]>(links16::Pass::size);
+        std::vector<HTREEITEM> keys;
+        for(UINT_PTR i=1;keys.size()<5;++i){
+            auto k=HTREEITEM(i);
+            if(!links16::Pass::index(k))keys.push_back(k);
+        }
+        for(auto k:keys){
+            auto& e=table.locate(k);e.item=k;e.generation=table.generation;
+        }
+        assert(table.evicted==1);
+        for(unsigned i=1;i<5;++i)assert(table.locate(keys[i]).item==keys[i]);
+        table.changed();
+        assert(table.locate(keys[1]).generation!=table.generation);
+    }
+#endif
     auto hits=links->hits;
     auto childLeaf=add(leaf,TVI_LAST,9);
     auto sibling=add(outer,leaf,10);

@@ -49,6 +49,22 @@ struct Index {
             if(!old || origin[i]!=i+1 || p!=old->rows[i].parent)fresh.push_back(i);
         }
         changed=std::count(origin.begin(),origin.end(),0u);
+#ifdef SC2_V17
+        // Rows are topologically ordered, including after compaction.
+        // Reuse the already computed prefix, including embedded separators.
+        if(accel17::option(L"SC2_V17_ASSETS")){
+            for(unsigned i=0;i<rows.size();++i){
+                if(paths[i])continue;
+                auto p=rows[i].parent;
+                if(!p){paths[i]=rows[i].text;continue;}
+                std::wstring path;
+                path.reserve(lengths[i]);
+                path.append(*paths[p-1]);path.push_back(0);
+                path.append(*rows[i].text);
+                paths[i]=std::make_shared<const std::wstring>(std::move(path));
+            }
+        }
+#endif
         auto prepare=[&](size_t a,size_t b){
             for(size_t j=a;j<b;++j) {
                 unsigned i=fresh[j];
@@ -64,7 +80,11 @@ struct Index {
         };
         auto cmp=[this](auto x,auto y){return less(x,y);};
         const auto size=fresh.size();
-        if(size>=1024) {
+        if(size>=1024
+#ifdef SC2_V17
+            && !accel17::option(L"SC2_V17_ASSETS")
+#endif
+        ) {
             auto half=size/2;
             auto work=std::async(std::launch::async,prepare,0,half);
             prepare(half,size);work.get();
@@ -147,17 +167,35 @@ struct Live {
     }
     std::wstring file;
     bool valid=true,dirty=false,matched=false;
+#ifdef SC2_V17
+    accel17::Epoch version;
+    bool scheduled=accel17::option(L"SC2_V17_ASSETS");
+    template<class F> void launch(F fn){
+        if(!scheduled){task=std::async(std::launch::async,std::move(fn));return;}
+        auto pool=accel17::runtime();
+        if(!pool)return;
+        accel17::samplePressure(*pool);
+        if(!version)version=std::make_shared<std::atomic<uint64_t>>(1);
+        task=pool->submit({version,version->load()},false,std::move(fn));
+        sessionMark(task.valid()?"assets17-queued":"assets17-full",unsigned(rows.size()),accel17::workers());
+    }
+    ~Live(){if(version)++*version;}
+#endif
     Live(){
         wchar_t path[1024]{};
         auto n=GetEnvironmentVariableW(L"SC2_ASSET_INDEX",path,1024);
         if(n && n<1024) {
             file=path;
+#ifdef SC2_V17
+            launch([pathCopy=file]{return load(pathCopy);});
+#else
             task=std::async(std::launch::async,load,file);
+#endif
         }
     }
     void poll(){
         if(task.valid() && task.wait_for(std::chrono::seconds(0))==std::future_status::ready) {
-            previous=task.get();
+            try{previous=task.get();}catch(...){previous.reset();dirty=true;}
             if(previous)sessionMark("index-ready",unsigned(previous->rows.size()),unsigned(previous->changed));
         }
     }
@@ -172,13 +210,19 @@ struct Live {
         matched=previous && previous->rows==rows;
         if(matched){sessionMark("index-reuse",unsigned(rows.size()));return;}
         sessionMark("index-build",unsigned(rows.size()));
-        task=std::async(std::launch::async,[old=previous,snapshot=rows,target=filtered?std::wstring():file]() mutable -> Ready {
+        auto buildSnapshot=[old=previous,snapshot=rows,target=filtered?std::wstring():file]() mutable -> Ready {
             auto index=std::make_shared<Index>();
             index->rows=std::move(snapshot);
             index->build(old.get());
             save(target,*index);
             return index;
-        });
+        };
+#ifdef SC2_V17
+        launch(std::move(buildSnapshot));
+        if(!task.valid())dirty=true;
+#else
+        task=std::async(std::launch::async,std::move(buildSnapshot));
+#endif
     }
     void reset(){
         submit();
