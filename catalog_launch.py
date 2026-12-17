@@ -77,7 +77,7 @@ def control_defaults(env):
 
 
 @contextmanager
-def start_editor(command, pending=None, on_hook=None):
+def start_editor(command, pending=None, on_hook=None, *, controls17=False, index17=None):
     import win32process
 
     exe = Path(command[0])
@@ -87,7 +87,7 @@ def start_editor(command, pending=None, on_hook=None):
     record("compatibility", reason=reason)
     if reason == "compatible":
         try:
-            preview = localized and os.getenv("SC2_V14_ASSETS", "1") != "0"
+            preview = localized and (controls17 or os.getenv("SC2_V14_ASSETS", "1") != "0")
             library = LIBRARY
             dll = c.WinDLL(str(library))
             if preview:
@@ -114,7 +114,10 @@ def start_editor(command, pending=None, on_hook=None):
     if localized:
         # Child-only defaults. Leave control groups and redraw policy independently reversible.
         control_defaults(env)
-        if preview and os.getenv("SC2_V14_DISK", "1") != "0" and env.get("LOCALAPPDATA"):
+        if controls17:
+            if index17 is not None:
+                env['SC2_ASSET_INDEX'] = str(index17)
+        elif preview and os.getenv("SC2_V14_DISK", "1") != "0" and env.get("LOCALAPPDATA"):
             folder = Path(env["LOCALAPPDATA"]) / "SC2EditorAcceleration"
             try:
                 folder.mkdir(parents=True, exist_ok=True)
