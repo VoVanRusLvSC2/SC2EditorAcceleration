@@ -55,10 +55,66 @@ class Guard(unittest.TestCase):
                     run.assert_called_once_with(command,cwd=Path(command[0]).parent)
                     registered.assert_not_called()
 
+    def test_personal_report(self):
+        import json
+        import primary17
+        from session13 import Observations
+        with tempfile.TemporaryDirectory() as tmp:
+            home=Path(tmp)
+            self.assertIn("Включите запись",primary17.render(home).read_text(encoding="utf8"))
+            events=[]
+            def log(tag,**items):events.append(json.dumps(dict(event=tag,**items)))
+            log("launch17",mode="Experimental",features=["archive","<script>"])
+            state=Observations(1,log,app.window_label)
+            with patch("session13.time.perf_counter",return_value=3):
+                for title in ("not a module","Console - StarCraft II Editor","Archive Browser"):
+                    state.visit(1,title,2,lambda h,t:True)
+            path=home/"primary"/"20261218-154813-98.jsonl"
+            path.parent.mkdir()
+            path.write_text("\n".join(events)+"\n{",encoding="utf8")
+            page=primary17.render(home).read_text(encoding="utf8")
+            self.assertIn("Browse",page)
+            self.assertIn("Console",page)
+            self.assertIn("подключение не подтверждено",page)
+            self.assertNotIn("<script>",page)
+            self.assertNotIn("not a module",page)
+
     def test_partial_data_never_scores(self):
         a,b=example()
         a["actions"]=b["actions"]=True
         with self.assertRaises(ValueError):bench.validate(a,b)
+
+    def test_reopening_requires_same_content(self):
+        a,b=example()
+        for r in (a,b):
+            r.update(reopen=True)
+            r["samples"].append(dict(r["samples"][-1],name="Reopen Data"))
+            r["load"].append(10)
+        bench.validate(a,b)
+        for r in (a,b):
+            r["samples"][-1]["evidence"]=[1,"changed"]
+        with self.assertRaisesRegex(ValueError,"changed on reopen"):bench.validate(a,b)
+        for r in (a,b):
+            r["samples"].pop()
+            r["load"].pop()
+        with self.assertRaisesRegex(ValueError,"reopen sequence"):bench.validate(a,b)
+
+    def test_no_recounting_processes(self):
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            left,right=Path(tmp)/"1",Path(tmp)/"2"
+            for pid,(path,r) in enumerate(zip((left,right),example()),1):
+                path.mkdir()
+                for s in r["samples"]:
+                    s["process"].update(pid=pid,created=123)
+                (path/"run.json").write_text(json.dumps(r),encoding="utf8")
+            with self.assertRaisesRegex(ValueError,"repeated Editor process"):
+                bench.compare([left,right,right,left],Path(tmp)/"out")
+
+    def test_browse_required(self):
+        a,b=example()
+        with self.assertRaisesRegex(ValueError,"missing Browse"):
+            bench.validate(a,dict(b,browse_requested=True))
 
     def test_p95(self):
         self.assertEqual(bench.percentile(list(range(20,0,-1))),19)

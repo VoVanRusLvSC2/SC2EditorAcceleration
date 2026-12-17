@@ -40,7 +40,7 @@ def main():
     watch=tk.BooleanVar(value=False)
     warm=tk.BooleanVar(value=False)
     ttk.Checkbutton(options,text="Локальный прогрев файлов",variable=warm).grid(row=3,column=1,sticky="w",padx=8)
-    ttk.Checkbutton(box,text="Записать время отклика окон на этом рабочем столе",variable=watch).grid(row=7,columnspan=3,sticky="w",pady=6)
+    ttk.Checkbutton(box,text="Записать время отклика окон на этом рабочем столе",variable=watch).grid(row=7,columnspan=2,sticky="w",pady=6)
     info=tk.StringVar()
     def update(*_):
         active=mode.get()=="Experimental"
@@ -74,6 +74,11 @@ def main():
             prune(HOME/"assets-v17",0)
             messagebox.showinfo("V17","Кэш V17 очищен.")
         except OSError as e:messagebox.showerror("V17",str(e))
+    def personal():
+        from primary17 import render
+        try:os.startfile(render(HOME))
+        except OSError as e:messagebox.showerror("V17",str(e))
+    ttk.Button(box,text="Мои замеры",command=personal).grid(row=7,column=2,sticky="ew")
     def report():
         path=HOME/"report/index.html"
         if path.is_file():os.startfile(path)

@@ -10,12 +10,20 @@ import locale
 import catalog_launch
 from direct_open import command,FLAGS
 from opening_identity import OpeningIdentity
-from session13 import monitor, warm_install
+from session13 import monitor, warm_install, module_name
 
 HOME=Path(os.environ.get("SC2_V17_HOME",r"L:\SC2_Acceleration\P279"))
 DLL=HOME/"bin/SC2EditorCatalog17.dll"
 FEATURES=("assets","grid","links","jump","scene","priority","archive")
 PROMOTED=()
+
+def window_label(title):
+    if title in ("Archive Browser","Браузер архивов"):
+        return "Browse"
+    if title in ("Console - StarCraft II Editor","Консоль - StarCraft II Editor"):
+        return "Console"
+    return module_name(title)
+
 
 def settings(features,workers=2):
     if not set(features)<=set(FEATURES) or workers not in (1,2,4,8):
@@ -71,6 +79,7 @@ def main():
         parser.error("--preload requires Experimental")
     started=time.perf_counter()
     if opts.monitor:
+        os.environ["SC2_V13_REPORT"]="1"
         folder=HOME/"primary"
         folder.mkdir(parents=True,exist_ok=True)
         stem=time.strftime("%Y%m%d-%H%M%S")+"-"+str(os.getpid())
@@ -83,7 +92,7 @@ def main():
     if not features:
         print("Запуск штатного редактора. Активных проверенных ускорений нет или версия не поддерживается.")
         process=subprocess.Popen(cmd,cwd=Path(cmd[0]).parent)
-        if opts.monitor:monitor(process.pid,started,catalog_launch.record)
+        if opts.monitor:monitor(process.pid,started,catalog_launch.record,identify=window_label)
         return
     os.environ.update(settings(features,opts.workers))
     print("V17 Experimental",*features,flush=True)
@@ -94,7 +103,7 @@ def main():
     with OpeningIdentity(cmd[0]) as identity:
         index=asset_cache(opts.map,features) if opts.map and "assets" in features else None
         with catalog_launch.start_editor(cmd,pending=identity,controls17=True,index17=index) as pid:
-            monitor(pid,started,catalog_launch.record)
+            monitor(pid,started,catalog_launch.record,identify=window_label)
 
 if __name__=="__main__":
     try:

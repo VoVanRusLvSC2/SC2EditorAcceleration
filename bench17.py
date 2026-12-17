@@ -52,6 +52,18 @@ def validate(a,b):
             raise ValueError("missing Text")
         if [s["name"] for s in r["samples"] if s["name"] in FLAGS]!=["Text",*r["modules"]]:
             raise ValueError("wrong module order")
+        repeated=[s for s in r["samples"] if s["name"].startswith("Reopen ")]
+        expected=["Reopen "+n for n in r["modules"]] if r.get("reopen") else []
+        if [s["name"] for s in repeated]!=expected:
+            raise ValueError("wrong reopen sequence")
+        for i,s in enumerate(r["samples"]):
+            if s["name"].startswith("Reopen "):
+                prev=r["samples"][i-1]
+                if (s["name"]!="Reopen "+prev["name"] or s["check"]!=prev["check"]
+                        or s["evidence"]!=prev["evidence"]):
+                    raise ValueError("changed on reopen")
+        if r.get("browse_requested") and [s["name"] for s in r["samples"][-2:]]!=["Console","Browse"]:
+            raise ValueError("missing Browse")
     if len(a["samples"])!=len(b["samples"]):
         raise ValueError("missing action")
     for x,y in zip(a["samples"],b["samples"]):
@@ -60,7 +72,8 @@ def validate(a,b):
                 raise ValueError(x["name"]+" different "+key)
         if x["name"]=="Terrain" and not any(i==1442 and count>0 for i,count in x["evidence"][1]):
             raise ValueError("missing terrain palette")
-    if b['variant']=='v17+archive' and not b.get('archive_verified'):
+    if "archive" in b["variant"].split("+") and (b["variant"]=="v17+archive" or
+            any(s["name"]=="Browse" for s in b["samples"])) and not b.get("archive_verified"):
         raise ValueError('missing archive activation')
     if not b.get("library"):
         raise ValueError("missing library provenance")
@@ -77,9 +90,14 @@ def compare(paths,out,through=None):
     rows=[]
     reasons=[]
     key=None
+    identities=set()
     for p in paths:
         r=json.loads((p/"run.json").read_text(encoding="utf8"))
-        if r.get('variant')=='v17+archive':
+        ids={(s["process"]["pid"],s["process"]["created"]) for s in r["samples"] if s.get("process")}
+        if len(ids)>1 or ids & identities:
+            raise ValueError("inconsistent or repeated Editor process")
+        identities.update(ids)
+        if "archive" in r.get('variant','').split('+'):
             log=p/'events.csv'
             events=log.read_text(encoding='utf8') if log.exists() else ''
             r['archive_verified']='archive17-built,' in events and 'scene-failure' not in events
@@ -88,6 +106,9 @@ def compare(paths,out,through=None):
                     or len(r['load'])!=len(r['samples'])+1 or not all(0<=v<=LIMIT for v in r['load'])):
                 raise ValueError("invalid run or missing boundary")
             end=next(i+1 for i,s in enumerate(r["samples"]) if s["name"]==through)
+            if r.get("reopen") and through!="Text":
+                end+=1
+            r["browse_requested"]=False
             r["samples"]=r["samples"][:end]
             r["modules"]=r["modules"][:r["modules"].index(through)+1]
             r["load"]=r["load"][:end+1]
@@ -152,7 +173,9 @@ small{overflow-wrap:anywhere}tr:last-child{font-weight:bold}</style>
     report+="""<p>Text включает запуск Toolkit и открытие карты до ответа окна. Расширение подключается позже.
 Сумма после Text складывает времена этапов одной сессии. Паузы стенда между этапами исключены.
 select-tree проверяет выбор узла, read-list читает подписи, data-action проверяет состояние списка,
-stable-controls проверяет стабильность элементов управления.</p>"""
+stable-controls проверяет стабильность элементов управления.
+Reopen означает повторное открытие из меню после уничтожения первого окна.
+Время закрытия в измерение не входит.</p>"""
     report+="<p>Исключено пар — "+str(len(reasons))+"</p>"+"".join("<p>"+esc(r)+"</p>" for r in reasons)
     (out/"index.html").write_text(report+"</html>",encoding="utf8")
     print(out/"index.html",len(rows),"valid",reasons)
@@ -174,12 +197,14 @@ def verify():
     replay()
     for test,cells in (("test_grid16","0"),("test_grid16","1"),("test_scene15","0")):
         subprocess.run([BIN/(test+".exe")],env=dict(os.environ,SC2_V16_CELLS=cells,SC2_V17_ASSETS="1"),check=True)
-    subprocess.run([sys.executable,"-B","-X","utf8","-m","unittest","test_v17","test_load16","test_data16","test_catalog_launch","test_opening_identity","test_jump16","test_evidence16"],check=True,cwd=ROOT)
+    subprocess.run([sys.executable,"-B","-X","utf8","-m","unittest","test_v17","test_v13","test_load16","test_data16","test_catalog_launch","test_opening_identity","test_jump16","test_evidence16"],check=True,cwd=ROOT)
     print("DLL",digest(DLL))
     return 0
 
 
 def baseline(opts):
+    if opts.variant=="v17+archive" and not opts.browse:
+        raise ValueError("archive requires --browse")
     if opts.etw and opts.pairs:
         raise ValueError("ETW is a separate diagnostic")
     if opts.variant not in ("original","v16"):
@@ -200,6 +225,7 @@ def baseline(opts):
         args=[sys.executable,"-X","utf8","-B",ROOT/"live17.py",folder,opts.map.resolve(),variant,"--dll",DLL]
         if opts.etw:args.append('--etw')
         if opts.actions:args.append("--actions")
+        if opts.reopen:args.append("--reopen")
         if opts.browse:args.append("--browse")
         if opts.modules is not None:args.extend(["--modules",*opts.modules])
         print(folder,variant,flush=True)
@@ -218,6 +244,7 @@ def main():
     run.add_argument("--map",type=Path,default=DUST)
     run.add_argument("--etw",action="store_true")
     run.add_argument("--actions",action="store_true")
+    run.add_argument("--reopen",action="store_true")
     run.add_argument("--browse",action="store_true")
     run.add_argument("--modules",nargs="*",choices=[k for k in FLAGS if k!="Text"])
     run.add_argument("--variant",default="original",help="original / v16 / "+ALL)

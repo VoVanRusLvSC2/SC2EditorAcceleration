@@ -58,7 +58,8 @@ def run(args):
         identity = hashlib.file_digest(f,'sha256').hexdigest()
     result = dict(variant=args.variant, editor=catalog_launch.SUPPORTED, map=path.name, digest=identity,
                   modules=args.modules, desktop="isolated-vulkan", cache="OS unmanaged / new profile",
-                  samples=[], complete=False, valid=False, actions=args.actions)
+                  samples=[], complete=False, valid=False, actions=args.actions, reopen=args.reopen,
+                  browse_requested=args.browse)
     def save():
         (folder/"run.json").write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding="utf8")
     bg = Background()
@@ -83,7 +84,7 @@ def run(args):
         def frames():
             return m.frames(desk,pid,menu_only=False)
 
-        def wait(name,start):
+        def wait(name,start,repeated=False):
             deadline=start+180
             while clock()<deadline:
                 for h,title in frames():
@@ -120,7 +121,7 @@ def run(args):
                     ready=clock()-start
                     time.sleep(.16)
                     if responsive(h,title) and counts(h)==controls:
-                        record(name,ready,detail,kind,reply=round(reply,5))
+                        record("Reopen "+name if repeated else name,ready,detail,kind,reply=round(reply,5))
                         return h
                 time.sleep(.025)
             raise TimeoutError((name,[t.split(" - ")[0] for _,t in frames()]))
@@ -138,7 +139,37 @@ def run(args):
                 start=clock()
                 if not m.post(base,0x111,item,0):
                     raise RuntimeError("command failed")
+                source=base
                 base=wait(name,start)
+                if args.reopen:
+                    # Only the just-created, untouched frame of our private, view-only
+                    # worker. Never send Close to the document or any existing session.
+                    first=result["samples"][-1]
+                    if (base==source or not gui.IsWindow(source) or ui.pid_of(source)!=pid
+                            or ui.pid_of(base)!=pid or not ui.caption(base).startswith(name+" - ")
+                            or not m.post(base,0x10,0,0)):
+                        raise ValueError("unable to close "+name)
+                    deadline=clock()+30
+                    while gui.IsWindow(base) or any(t.startswith(name+" - ") for _,t in frames()):
+                        if clock()>deadline:
+                            raise TimeoutError("frame was hidden or close blocked "+name)
+                        time.sleep(.05)
+                    while True:
+                        if not gui.IsWindow(source) or ui.pid_of(source)!=pid:
+                            raise ValueError("source lost")
+                        if responsive(source,ui.caption(source)):
+                            repeat=menu_item(source,name)
+                            if repeat:
+                                break
+                        if clock()>deadline:
+                            raise TimeoutError("source unavailable after closing "+name)
+                        time.sleep(.05)
+                    start=clock()
+                    if not m.post(source,0x111,repeat,0):
+                        raise RuntimeError("repeat command failed")
+                    base=wait(name,start,True)
+                    if result["samples"][-1]["evidence"]!=first["evidence"]:
+                        raise ValueError("changed after reopening "+name)
                 if name=="Data" and args.actions:
                     data16.LABELS.update({n:(n,) for n in CATEGORIES if n not in data16.LABELS})
                     def action(label,t,*parts):
@@ -239,7 +270,7 @@ def run(args):
             log=folder/"native.log"
             result["valid"] &= ("commands True" in trace and log.is_file()
                                 and "extension-ready" in log.read_text(encoding="utf8",errors="replace"))
-            if dll and args.variant=="v17+archive":
+            if dll and "archive" in features and args.browse:
                 events=(folder/"events.csv").read_text(encoding="utf8")
                 result["archive_verified"]=("archive17-built," in events and "scene-failure" not in events)
                 result["valid"] &= result["archive_verified"]
@@ -262,5 +293,6 @@ if __name__=="__main__":
     p.add_argument("--browse",action="store_true")
     p.add_argument("--console",action="store_true")
     p.add_argument("--actions",action="store_true")
+    p.add_argument("--reopen",action="store_true")
     p.add_argument("--modules",nargs="*",choices=tuple(FLAGS),default=DEFAULT)
     sys.exit(run(p.parse_args()))

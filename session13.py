@@ -89,7 +89,8 @@ def start_report():
 
 
 class Observations:
-    def __init__(self,started,log):
+    def __init__(self,started,log,identify=module_name):
+        self.identify=identify
         self.started=started
         self.log=log
         self.current=None
@@ -97,7 +98,7 @@ class Observations:
         self.seen=set()
 
     def visit(self,hwnd,title,now,probe):
-        name=module_name(title)
+        name=self.identify(title)
         if not name:
             return False
         key=(hwnd,title)
@@ -116,7 +117,7 @@ class Observations:
         return self.replied
 
 
-def monitor(pid,started,log,target=None,module=None):
+def monitor(pid,started,log,target=None,module=None,*,identify=module_name):
     import win32api
     import win32event
     import modules as win
@@ -126,7 +127,7 @@ def monitor(pid,started,log,target=None,module=None):
     except win32api.error:
         log("session-gone")
         return
-    state=Observations(started,log)
+    state=Observations(started,log,identify)
     try:
         if os.getenv("SC2_V13_REPORT","1")=="0":
             win32event.WaitForSingleObject(handle,win32event.INFINITE)
