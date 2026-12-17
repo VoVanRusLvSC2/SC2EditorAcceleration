@@ -11,7 +11,7 @@ def export(paths,output):
     with output.open("x",encoding="utf-8",newline="") as stream:
         writer=csv.writer(stream,lineterminator="\n")
         writer.writerow(["session","variant","library_sha256","map_sha256","exe_sha256","desktop",
-                         "instrumented","complete","cpu_ok","max_background","action","check",
+                         "instrumented","complete","valid_run","cpu_ok","max_background","action","check",
                          "response_s","checked_s","control_digest","cpu_cumulative_s","peak_mib","bytes_read"])
         for path in paths:
             run=json.loads((path/"run.json").read_text(encoding="utf8"))
@@ -20,7 +20,7 @@ def export(paths,output):
                 digest=hashlib.sha256(json.dumps(s["evidence"],sort_keys=True).encode()).hexdigest()
                 writer.writerow([path.parent.name+"/"+path.name,run["variant"],run.get("library",""),
                                  run["digest"],run["editor"],run["desktop"],run.get("instrumented",False),
-                                 run["complete"],max(run["load"])<=25,max(run["load"]),s["name"],s["check"],
+                                 run["complete"],run['valid'],max(run["load"])<=25,max(run["load"]),s["name"],s["check"],
                                  s.get("reply",""),s["seconds"],digest,round(proc["cpuSeconds"],4),
                                  round(proc["peakWorkingSetMiB"],2),proc["io"].get("readBytes","")])
 

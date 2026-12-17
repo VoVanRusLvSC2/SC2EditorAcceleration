@@ -35,7 +35,7 @@ def main():
     selected={}
     captions=("Фоновые пути ресурсов","Таблица Data","Деревья Triggers и UI","Быстрый переход Data","Каталог Cutscenes","Приоритет команд","Console → browse")
     for i,(name,caption) in enumerate(zip(FEATURES,captions)):
-        selected[name]=tk.BooleanVar(value=name in ("scene","assets"))
+        selected[name]=tk.BooleanVar(value=name=="archive")
         ttk.Checkbutton(options,text=caption,variable=selected[name]).grid(row=i//2,column=i%2,sticky="w",padx=8,pady=4)
     watch=tk.BooleanVar(value=False)
     warm=tk.BooleanVar(value=False)

@@ -52,6 +52,11 @@ class Guard(unittest.TestCase):
                     run.assert_called_once()
                     registered.assert_not_called()
 
+    def test_partial_data_never_scores(self):
+        a,b=example()
+        a["actions"]=b["actions"]=True
+        with self.assertRaises(ValueError):bench.validate(a,b)
+
     def test_p95(self):
         self.assertEqual(bench.percentile(list(range(20,0,-1))),19)
 

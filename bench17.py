@@ -43,6 +43,11 @@ def validate(a,b):
             raise ValueError("CPU")
         if any(not (0<s["seconds"]<3600 and s["process"]) for s in r["samples"]):
             raise ValueError("invalid measurement")
+        if r["actions"] and "Data" in r["modules"]:
+            expected=["Actors","Effects","Abilities","Behaviors","Models","Weapons","Validators","Units",
+                      "search","clear","fields","XML View","Table View"]
+            if [s["name"] for s in r["samples"] if s["check"]=="data-action"]!=expected:
+                raise ValueError("incomplete Data workflow")
         if not r["samples"] or r["samples"][0]["name"]!="Text":
             raise ValueError("missing Text")
         if [s["name"] for s in r["samples"] if s["name"] in FLAGS]!=["Text",*r["modules"]]:
@@ -79,7 +84,8 @@ def compare(paths,out,through=None):
             events=log.read_text(encoding='utf8') if log.exists() else ''
             r['archive_verified']='archive17-built,' in events and 'scene-failure' not in events
         if through:
-            if not r.get("valid") or not r.get("complete") or through not in r.get("modules",[]):
+            if (not r.get('valid') or not r.get('complete') or through not in r.get('modules',[])
+                    or len(r['load'])!=len(r['samples'])+1 or not all(0<=v<=LIMIT for v in r['load'])):
                 raise ValueError("invalid run or missing boundary")
             end=next(i+1 for i,s in enumerate(r["samples"]) if s["name"]==through)
             r["samples"]=r["samples"][:end]
@@ -219,7 +225,7 @@ def main():
     report=subs.add_parser("compare")
     report.add_argument("paths",type=Path,nargs="+")
     report.add_argument("--through",choices=tuple(FLAGS))
-    report.add_argument("--out",type=Path,default=HOME/"report")
+    report.add_argument("--out",type=Path,default=HOME/"report/manual")
     opts=parser.parse_args()
     if opts.action=="compare":return compare(opts.paths,opts.out,opts.through)
     if opts.action=="baseline":return baseline(opts)
