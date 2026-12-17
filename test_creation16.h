@@ -20,10 +20,20 @@ static void testFirstCreation(HWND root){
     setting(L"SC2_V16_FIRST_GRID",L"1");
     auto hook=SetWindowsHookExW(WH_CBT,createProbe,nullptr,GetCurrentThreadId());
     assert(hook);
+#ifdef SC2_V17
+    // Actual 98745 Data initialization fills the sibling controls before
+    // the Modules menu exists. A partial signature must never attach.
+    auto menu=GetMenu(root);
+    assert(menu && SetMenu(root,nullptr));
+#endif
     auto table=child(1025,WC_LISTVIEWW,LVS_REPORT);
     auto edit=child(18,L"Edit");
     auto fields=child(2020,L"Edit");
     auto label=child(13,L"Static");
+#ifdef SC2_V17
+    auto unrelated=child(1030,WC_LISTVIEWW,LVS_REPORT);
+    assert(!GetPropW(table,grid16::prop) && DestroyWindow(unrelated));
+#endif
     auto left=child(2025,WC_LISTVIEWW,LVS_REPORT);
     auto right=child(2026,WC_LISTVIEWW,LVS_REPORT);
     assert(!GetPropW(table,grid16::prop));
@@ -31,6 +41,9 @@ static void testFirstCreation(HWND root){
     auto grid=static_cast<grid16::Grid*>(GetPropW(table,grid16::prop));
     DWORD_PTR tag=0;
     assert(grid && grid->initial && GetWindowSubclass(edit,jump16::edit,161,&tag));
+#ifdef SC2_V17
+    assert(SetMenu(root,menu));
+#endif
     SendMessageW(table,WM_SETREDRAW,FALSE,0);
     assert(grid->blocked);
     LVCOLUMNW column{};column.mask=LVCF_WIDTH;column.cx=80;

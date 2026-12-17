@@ -111,6 +111,30 @@ static void check(){
     assert(s->model->depth.back()==2);
 #ifdef SC2_V17
     assert(TreeView_DeleteAllItems(tree) && deleted==5034);
+    {
+        // Compare order and every path after renaming a parent, including duplicate labels.
+        using namespace catalog::assets14;
+        Index original,fast;
+        for(unsigned i=0;i<4096;++i){
+            unsigned parent=i?((i-1)/5+1):0;
+            original.rows.push_back({parent,std::make_shared<const std::wstring>(std::to_wstring(i%3))});
+        }
+        fast.rows=original.rows;
+        auto compare=[&](Index& model,Index& candidate,const Index* previous){
+            assert(SetEnvironmentVariableW(L"SC2_V17_ASSETS",L"0"));
+            model.build(previous);
+            assert(SetEnvironmentVariableW(L"SC2_V17_ASSETS",L"1"));
+            candidate.build(previous);
+            assert(model.order==candidate.order && model.changed==candidate.changed);
+            for(unsigned i=0;i<4096;++i)assert(*model.paths[i]==*candidate.paths[i]);
+        };
+        compare(original,fast,nullptr);
+        Index update,other;
+        update.rows=original.rows;
+        update.rows[1].text=std::make_shared<const std::wstring>(L"Renamed");
+        other.rows=update.rows;
+        compare(update,other,&original);
+    }
     s->archive=true;
     auto archive=add(TVI_ROOT,1);
     HTREEITEM last=nullptr;

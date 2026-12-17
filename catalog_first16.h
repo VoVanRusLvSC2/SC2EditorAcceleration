@@ -39,7 +39,21 @@ static bool readyGrid(HWND root,bool early=false){
 [[maybe_unused]] static void sibling(HWND parent,UINT_PTR id){
     if(!parent || (id!=2023 && id!=2022 && id!=2029 && id!=1030))return;
     if(!optedIn(L"SC2_V16_FIRST_GRID") || GetWindowThreadProcessId(parent,nullptr)!=GetCurrentThreadId() ||
-       GetAncestor(parent,GA_ROOT)!=parent || !command16::modules(parent))return;
+       GetAncestor(parent,GA_ROOT)!=parent)return;
+#ifdef SC2_V17
+    // Blizzard can populate the menu after creating the report. Require
+    // the complete sibling signature, GUI thread, hidden state and zero rows.
+    auto table=GetDlgItem(parent,1025);
+    if(!table || GetPropW(table,grid16::prop))return;
+    unsigned shape=(command16::modules(parent)?1u:0u) | (is(parent,18,L"Edit")?2u:0u) |
+        (is(parent,2020,L"Edit")?4u:0u) | (GetDlgItem(parent,13)?8u:0u) |
+        (is(parent,2025,WC_LISTVIEWW)?16u:0u) | (is(parent,2026,WC_LISTVIEWW)?32u:0u) |
+        (IsWindowVisible(table)?64u:0u);
+    catalog::sessionMark("grid17-signature",int(id),shape);
+    if(!(shape&1) && ((shape&126)!=62 || !is(parent,1025,WC_LISTVIEWW)))return;
+#else
+    if(!command16::modules(parent))return;
+#endif
     readyGrid(parent,true);
 }
 static LRESULT CALLBACK begin(int c,WPARAM wp,LPARAM lp){
