@@ -1,0 +1,213 @@
+"""SC2 benchmark driver and fail-closed report for private Editor pilots."""
+import argparse
+import csv
+import hashlib
+import html
+import json
+import math
+import os
+from pathlib import Path
+import statistics
+import subprocess
+import sys
+import time
+from acceleration17 import HOME, DLL, FEATURES
+from catalog_launch import SUPPORTED
+from direct_open import FLAGS
+from load16 import LIMIT
+
+ROOT=Path(__file__).resolve().parent
+RESEARCH=Path(os.environ.get("SC2_RESEARCH",r"E:\SK2\Decompilator Blizzards\IDA\SC2Editor-RecoveredCpp\Shared\Research"))
+DUST=ROOT.parent/".work/fixtures/DustlineJunction.SC2Map"
+ALL="v17+"+"+".join(("assets","scene","grid","links","jump","priority"))
+BIN=HOME/"bin"
+
+
+def digest(path):
+    with path.open("rb") as f:
+        return hashlib.file_digest(f,"sha256").hexdigest()
+
+
+def validate(a,b):
+    if a["variant"]!="original" or b["variant"]=="original":
+        raise ValueError("expected original and candidate")
+    for key in ("editor","digest","desktop","modules","cache","actions"):
+        if a[key]!=b[key]:
+            raise ValueError("different "+key)
+    for r in (a,b):
+        if r.get('instrumented'):
+            raise ValueError('diagnostic recording')
+        if r["editor"]!=SUPPORTED or not r["valid"] or not r["complete"] or r.get("error"):
+            raise ValueError("incomplete or excluded")
+        if len(r["load"])!=len(r["samples"])+1 or not all(0<=x<=LIMIT for x in r["load"]):
+            raise ValueError("CPU")
+        if any(not (0<s["seconds"]<3600 and s["process"]) for s in r["samples"]):
+            raise ValueError("invalid measurement")
+        if not r["samples"] or r["samples"][0]["name"]!="Text":
+            raise ValueError("missing Text")
+        if [s["name"] for s in r["samples"] if s["name"] in FLAGS]!=["Text",*r["modules"]]:
+            raise ValueError("wrong module order")
+    if len(a["samples"])!=len(b["samples"]):
+        raise ValueError("missing action")
+    for x,y in zip(a["samples"],b["samples"]):
+        for key in ("name","check","evidence"):
+            if not x[key] or x[key]!=y[key]:
+                raise ValueError(x["name"]+" different "+key)
+        if x["name"]=="Terrain" and not any(i==1442 and count>0 for i,count in x["evidence"][1]):
+            raise ValueError("missing terrain palette")
+    if not b.get("library"):
+        raise ValueError("missing library provenance")
+
+
+def percentile(values):
+    return sorted(values)[math.ceil(.95*len(values))-1]
+
+
+def compare(paths,out):
+    if not paths or len(paths)%2:
+        raise ValueError("supply an even number of consecutive run directories")
+    runs=[]
+    rows=[]
+    reasons=[]
+    key=None
+    for p in paths:
+        runs.append(json.loads((p/"run.json").read_text(encoding="utf8")))
+    for i in range(0,len(runs),2):
+        a,b=runs[i:i+2]
+        if b["variant"]=="original":
+            a,b=b,a
+        try:
+            validate(a,b)
+            group=(b["variant"],b["library"],b["digest"],b["desktop"],b["actions"],b["cache"],
+                   [(s["name"],s["check"],s["evidence"]) for s in b["samples"]])
+            if key is not None and key!=group:
+                raise ValueError("different build, fixture, workflow or evidence")
+            key=group
+        except (ValueError,KeyError,TypeError) as exc:
+            reasons.append(f"{paths[i].name} / {paths[i+1].name} — {exc}")
+            continue
+        rows.append((a["samples"],b["samples"]))
+    out.mkdir(parents=True,exist_ok=True)
+    data=[]
+    def add(name,kind,x,y):
+        m,n=statistics.median(x),statistics.median(y)
+        delta=(n/m-1)*100
+        p,q=percentile(x),percentile(y)
+        data.append([name,kind,len(x),round(m,4),round(n,4),round(delta,1),round(p,4),round(q,4),
+                     round((q/p-1)*100,1),sum(b<a for a,b in zip(x,y))])
+    if rows:
+        for i,s in enumerate(rows[0][0]):
+            add(s["name"],s["check"],*[ [pair[j][i]["seconds"] for pair in rows] for j in (0,1)])
+        add("Сумма после Text","sum",*[[sum(s["seconds"] for s in pair[j][1:]) for pair in rows] for j in (0,1)])
+    headers=["Этап","Проверка","Пар","Штатно, с","Опыт, с","Δ %","p95 исх.","p95 опыт","Δ p95 %","Побед"]
+    with (out/"compare.csv").open("w",encoding="utf-8-sig",newline="") as stream:
+        writer=csv.writer(stream)
+        writer.writerows([headers,*data])
+    report="""<!doctype html><html lang="ru"><meta charset="utf-8">
+<title>SC2 Editor · V17</title><style>
+body{max-width:1100px;margin:4% auto;padding:0 20px;font:16px/1.5 Segoe UI;background:#f6f7fa;color:#17233c}
+h1{font-size:32px;margin:.2em 0}header{color:#345479;letter-spacing:1px}
+table{width:100%;border-collapse:collapse;background:white;font-variant-numeric:tabular-nums}
+td,th{padding:7px;text-align:right;border-bottom:1px solid #dfe4ea}
+th{background:#1d3454;color:white}td:first-child,th:first-child{text-align:left}
+.win{color:#087454;background:#e7f8f2}.loss{color:#973730;background:#fff0eb}
+small{overflow-wrap:anywhere}tr:last-child{font-weight:bold}</style>
+<header>SC2 EDITOR ACCELERATION · V17 / 98745</header><h1>Время до ответа редактора</h1>
+<p>Изолированный рабочий стол, Vulkan. Пробная серия. Включение в Auto заблокировано.
+Первый кадр и задержка физического ввода не подтверждены. Отрицательная разница означает сокращение ожидания.
+Для малой выборки p95 практически равен максимуму.</p>"""
+    esc=lambda x:html.escape(str(x))
+    if rows:
+        report+=f"<p>{esc(basename(runs))} · {esc(key[0])} · {len(rows)} пар</p><small>DLL SHA-256 {esc(key[1])}</small>"
+        report+="<table><tr>"+"".join("<th>"+esc(h)+"</th>" for h in headers)+"</tr>"
+        for row in data:
+            report+="<tr>"
+            for i,v in enumerate(row):
+                cls=("win" if v<0 else "loss") if i in (5,8) else ""
+                report+=f'<td class="{cls}">{esc(v)}</td>'
+            report+="</tr>"
+        report+="</table>"
+    report+="""<p>Text включает запуск Toolkit и открытие карты до ответа окна. Расширение подключается позже.
+Сумма после Text складывает времена этапов одной сессии. Паузы стенда между этапами исключены.
+select-tree проверяет выбор узла, read-list читает подписи, data-action проверяет состояние списка,
+stable-controls проверяет стабильность элементов управления.</p>"""
+    report+="<p>Исключено пар — "+str(len(reasons))+"</p>"+"".join("<p>"+esc(r)+"</p>" for r in reasons)
+    (out/"index.html").write_text(report+"</html>",encoding="utf8")
+    print(out/"index.html",len(rows),"valid",reasons)
+    return 0 if rows and not reasons else 1
+
+
+def basename(runs):
+    return ", ".join(sorted(set(r.get("map","?") for r in runs)))
+
+
+def replay():
+    raw=subprocess.check_output([BIN/"replay17.exe",RESEARCH/"families218.csv"],text=True)
+    (HOME/"replay.csv").write_text(raw,encoding="utf8")
+    print(raw,end="")
+    return 0
+
+
+def verify():
+    replay()
+    for test,cells in (("test_grid16","0"),("test_grid16","1"),("test_scene15","0")):
+        subprocess.run([BIN/(test+".exe")],env=dict(os.environ,SC2_V16_CELLS=cells,SC2_V17_ASSETS="1"),check=True)
+    subprocess.run([sys.executable,"-B","-X","utf8","-m","unittest","test_v17","test_load16","test_data16"],check=True,cwd=ROOT)
+    print("DLL",digest(DLL))
+    return 0
+
+
+def baseline(opts):
+    if opts.etw and opts.pairs:
+        raise ValueError("ETW is a separate diagnostic")
+    if opts.variant not in ("original","v16"):
+        name,*features=opts.variant.split("+")
+        if name!="v17" or not features or not set(features)<=set(FEATURES):
+            raise ValueError("v17+"+"+".join(FEATURES))
+    if opts.pairs and opts.variant=="original":
+        raise ValueError("specify candidate variant for paired runs")
+    series=HOME/"runs"/time.strftime("%Y%m%d-%H%M%S")
+    series.mkdir(parents=True)
+    order=[]
+    for i in range(opts.pairs):
+        order.extend([opts.variant,"original"] if i%2 else ["original",opts.variant])
+    paths=[]
+    for i,variant in enumerate(order or [opts.variant]):
+        folder=series/str(i+1)
+        paths.append(folder)
+        args=[sys.executable,"-X","utf8","-B",ROOT/"live17.py",folder,opts.map.resolve(),variant,"--dll",DLL]
+        if opts.etw:args.append('--etw')
+        if opts.actions:args.append("--actions")
+        if opts.browse:args.append("--browse")
+        if opts.modules is not None:args.extend(["--modules",*opts.modules])
+        print(folder,variant,flush=True)
+        status=subprocess.run(args,cwd=ROOT).returncode
+        if status:
+            print("Series stopped, run excluded",folder)
+            return status
+    return compare(paths,series) if opts.pairs else 0
+
+
+def main():
+    parser=argparse.ArgumentParser()
+    subs=parser.add_subparsers(dest="action",required=True)
+    for key in ("verify","replay"):subs.add_parser(key)
+    run=subs.add_parser("baseline")
+    run.add_argument("--map",type=Path,default=DUST)
+    run.add_argument("--etw",action="store_true")
+    run.add_argument("--actions",action="store_true")
+    run.add_argument("--browse",action="store_true")
+    run.add_argument("--modules",nargs="*",choices=[k for k in FLAGS if k!="Text"])
+    run.add_argument("--variant",default="original",help="original / v16 / "+ALL)
+    run.add_argument("--pairs",type=int,choices=range(0,51),default=0)
+    report=subs.add_parser("compare")
+    report.add_argument("paths",type=Path,nargs="+")
+    report.add_argument("--out",type=Path,default=HOME/"report")
+    opts=parser.parse_args()
+    if opts.action=="compare":return compare(opts.paths,opts.out)
+    if opts.action=="baseline":return baseline(opts)
+    return verify() if opts.action=="verify" else replay()
+
+
+if __name__=="__main__":
+    sys.exit(main())

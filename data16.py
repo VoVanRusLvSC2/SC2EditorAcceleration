@@ -55,7 +55,7 @@ def find_command(h,name):
     if len(found)!=1 or found[0]<1:raise RuntimeError((name,found))
     return found[0]
 
-def data_actions(h,pid,note,check,respond=responsive):
+def data_actions(h,pid,note,check,respond=responsive, categories=ACTIONS[:4]):
     def unique(k,cls):
         result=[x for x in ui.children(h) if m.visible(x) and ui.control_id(x)==k and ui.cls(x)==cls]
         if len(result)!=1:raise RuntimeError((k,len(result)))
@@ -105,7 +105,7 @@ def data_actions(h,pid,note,check,respond=responsive):
     guard()
     if ui.tree_message(unique(18,"Edit"),14) or not any(v.startswith(tuple(n+":" for n in LABELS["Units"])) for v in status()):
         raise ValueError("expected Units without a filter")
-    for label in ACTIONS[:4]:
+    for label in categories:
         category(label)
     ctrl=unique(1025,"SysListView32")
     full=count(ctrl)

@@ -33,7 +33,7 @@ release=os.getenv("SC2_LAB_RELEASE")=="1"
 toolkit.SDK=ROOT/".work/sdk-lab15" if release else ROOT.parent/".work/sdk-launch-v7"
 
 @contextmanager
-def extension(pid,h):
+def extension(pid,h,library_override=None):
     if sys.argv[2] in ("stock","base","plain"):
         yield
         return
@@ -51,6 +51,7 @@ def extension(pid,h):
         library=ROOT/".work/unpacked14/bin/SC2EditorCatalog.dll"
         if hashlib.sha256(library.read_bytes()).hexdigest()!="1ca5c65d639feb1ae8571a6c4e9b49ee871f901fac57f96a81c73c1481085448":
             raise ValueError("Reference DLL mismatch")
+    if library_override is not None:library=library_override
     note("dll",hashlib.sha256(library.read_bytes()).hexdigest())
     dll=c.WinDLL(str(library))
     hook=m.api("SetWindowsHookExW",m.w.HANDLE,c.c_int,c.c_void_p,m.w.HMODULE,m.w.DWORD)
@@ -190,10 +191,10 @@ def worker_desktop(result):
         m.set_desk(original)
         m.close_desk(d)
 
-def run():
+def run(origin=None, index_path=None):
     if not toolkit.local_sdk():raise RuntimeError("Missing laboratory SDK")
     directory.mkdir(parents=True)
-    origin=ROOT.parent/".work/fixtures/DustlineJunction.SC2Map"
+    if origin is None:origin=ROOT.parent/".work/fixtures/DustlineJunction.SC2Map"
     copy=directory/origin.name
     shutil.copyfile(origin,copy)
     digest=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
@@ -204,7 +205,7 @@ def run():
     os.environ["SC2_LAB_BUILTIN"]="0"
     os.environ["SC2_ACCEL_CATALOG"]="1" if release and sys.argv[2]=="assets" else "0"
     if sys.argv[2] not in ("stock","base","plain"):
-        os.environ["SC2_ASSET_INDEX"]=str(directory.parent/("assets15final.dat" if release else "assets14.dat"))
+        os.environ["SC2_ASSET_INDEX"]=str(index_path or directory.parent/("assets15final.dat" if release else "assets14.dat"))
         os.environ["SC2_TRAFFIC"]=str(directory/"ops.txt")
         control_defaults(os.environ)
         os.environ.update(SC2_CATALOG_LOG=str(directory/"native.log"),SC2_LAB_CATALOG="1",SC2_ACCEL_CATALOG_HOST=str(exe),SC2_V13_MARKS=str(directory/"events.csv"))

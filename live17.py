@@ -1,0 +1,223 @@
+"""Single use private Editor driver. Run via bench17.py, never attach to a user session."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import sys
+import time
+from time import perf_counter as clock
+import win32gui as gui
+import ctypes as c
+
+import catalog_launch
+import counters
+import data16
+import live16
+from live16 import lab, ui, m, responsive, counts, menu_item
+from load16 import Background, LIMIT
+from direct_open import FLAGS
+
+CATEGORIES = ("Actors","Effects","Abilities","Behaviors","Models","Weapons","Validators","Units")
+DEFAULT = ("Triggers","UI","Data","Import","AI","Overview Manager","Cutscenes","Terrain")
+
+
+def menu_lines(menu, path=()):
+    for i in range(m.count(menu)):
+        label = m.caption(menu,i)
+        sub = m.submenu(menu,i)
+        if sub:
+            yield from menu_lines(sub, path+(label,))
+        elif label:
+            yield [*path,label,m.command(menu,i),int(m.flags(menu,i,0x400)&3)]
+
+
+def run(args):
+    folder = args.folder.resolve()
+    lab.directory = folder
+    lab.toolkit.SDK = lab.ROOT/".work/sdk-lab15"
+    lab.toolkit.CACHE = folder.parent/"toolkit"
+    lab.release = True
+    dll = None
+    if args.variant.startswith("v17"):
+        dll = args.dll.resolve(strict=True)
+        catalog_launch.LIBRARY = dll
+    os.environ.update(SC2_LAB_COMMANDS="1",SC2_LAB_NORMAL="1")
+    if dll:
+        from acceleration17 import settings
+        os.environ.update(settings(args.variant.split("+")[1:]))
+    sys.argv = ["live17",folder.name,"assets" if dll or args.variant=="v16" else "plain"]
+    path = args.map.resolve(strict=True)
+    with path.open('rb') as f:
+        identity = hashlib.file_digest(f,'sha256').hexdigest()
+    result = dict(variant=args.variant, editor=catalog_launch.SUPPORTED, map=path.name, digest=identity,
+                  modules=args.modules, desktop="isolated-vulkan", cache="OS unmanaged / new profile",
+                  samples=[], complete=False, valid=False, actions=args.actions)
+    def save():
+        (folder/"run.json").write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding="utf8")
+    bg = Background()
+    bg.before()
+    if bg.failure or bg.samples[0]>LIMIT:
+        folder.mkdir(parents=True)
+        result.update(load=bg.samples,error="background CPU")
+        save()
+        return 2
+
+    def measure(pid,desk,started):
+        bg.attach(pid)
+        def record(name,elapsed,evidence,kind,**extra):
+            sample = dict(name=name,seconds=round(elapsed,5),evidence=evidence,check=kind,
+                          process=counters.snapshot(pid),**extra)
+            bg.checkpoint()
+            result["samples"].append(sample)
+            result["load"]=bg.samples
+            save()
+            print(name,sample["seconds"],kind,flush=True)
+
+        def frames():
+            return m.frames(desk,pid,menu_only=False)
+
+        def wait(name,start):
+            deadline=start+180
+            while clock()<deadline:
+                for h,title in frames():
+                    if not title.startswith(name+" - "):
+                        continue
+                    if m.map_caption(title)!="seed.sc2map" and title!=name+" - StarCraft II Editor":
+                        continue
+                    if not responsive(h,title):
+                        continue
+                    reply=clock()-start
+                    controls=counts(h)
+                    if not controls[0]:
+                        continue
+                    if name=="Terrain" and not any(i==1442 and n>0 for i,n in controls[1]):
+                        # On Dustline the transient brush panel has the same number
+                        # of child windows as the final one, but lacks palette 1442.
+                        continue
+                    detail=controls
+                    kind="stable-controls"
+                    if name in ("UI","Triggers","Data","Cutscenes"):
+                        ident={"Data":1025,"Cutscenes":25}.get(name,18)
+                        cls="SysListView32" if name=="Data" else "SysTreeView32"
+                        targets=[k for k in ui.children(h) if ui.control_id(k)==ident and ui.cls(k)==cls and m.visible(k)]
+                        if len(targets)!=1 or not any(i==ident and n>0 for i,n in controls[1]):
+                            continue
+                        k=targets[0]
+                        if name=="Data":
+                            detail=data16.verify_list(k)
+                            kind="read-list"
+                        else:
+                            detail=live16.verify_tree(k)
+                            kind="select-tree"
+                        controls=counts(h)
+                    ready=clock()-start
+                    time.sleep(.16)
+                    if responsive(h,title) and counts(h)==controls:
+                        record(name,ready,detail,kind,reply=round(reply,5))
+                        return h
+                time.sleep(.025)
+            raise TimeoutError((name,[t.split(" - ")[0] for _,t in frames()]))
+
+        base=wait("Text",started)
+        with live16.scheduling(pid,base),lab.extension(pid,base,dll):
+            for name in args.modules:
+                if ui.pid_of(base)!=pid or any(t.startswith(name+" - ") for _,t in frames()):
+                    raise ValueError("unexpected frame or already open "+name)
+                result.setdefault("menus",{})[str(len(result["samples"]))]=list(menu_lines(m.get_menu(base)))
+                save()
+                item=menu_item(base,name)
+                if not item:
+                    raise RuntimeError("no enabled module "+name)
+                start=clock()
+                if not m.post(base,0x111,item,0):
+                    raise RuntimeError("command failed")
+                base=wait(name,start)
+                if name=="Data" and args.actions:
+                    data16.LABELS.update({n:(n,) for n in CATEGORIES if n not in data16.LABELS})
+                    def action(label,t,*parts):
+                        record(label,t,parts[:-2],"data-action",cycles=parts[-1])
+                    data16.data_actions(base,pid,action,lambda k:ui.pid_of(k)==pid,responsive,CATEGORIES)
+            if args.console or args.browse:
+                choices=[x[-2] for x in menu_lines(m.get_menu(base)) if x[:-2]==["Window","Console"] and not x[-1]]
+                if len(choices)!=1 or ui.pid_of(base)!=pid:
+                    raise RuntimeError("no Console command")
+                before=set(frames())
+                start=clock()
+                if not m.post(base,0x111,choices[0],0):
+                    raise RuntimeError("Console")
+                while clock()-start<20:
+                    fresh=[(h,t) for h,t in frames() if (h,t) not in before and responsive(h,t)]
+                    if fresh:
+                        break
+                    time.sleep(.05)
+                time.sleep(.4)
+                for h,title in fresh:
+                    controls=[[ui.cls(k), ui.control_id(k),gui.GetWindowText(k)[:80]]
+                              for k in ui.children(h) if m.visible(k)]
+                    result["console"]=[title,controls,list(menu_lines(m.get_menu(h))) if m.get_menu(h) else []]
+                    record("Console",clock()-start,[title,counts(h)],"survey")
+                    if args.browse and title=="Console - StarCraft II Editor":
+                        edit=gui.GetDlgItem(h,13)
+                        enter=gui.GetDlgItem(h,14)
+                        if (ui.cls(edit)!="RichEdit20W" or gui.GetWindowText(enter)!="Enter"
+                                or any(ui.pid_of(k)!=pid for k in (edit,enter))):
+                            raise RuntimeError("unexpected console layout")
+                        command=c.create_unicode_buffer("browse")
+                        if not m.send_timeout(edit,12,0,c.addressof(command),2,2000,c.byref(c.c_size_t())):
+                            raise TimeoutError("console edit")
+                        known=set(frames())
+                        start=clock()
+                        if not m.post(enter,0xf5,0,0):
+                            raise RuntimeError("Enter")
+                        while clock()-start<90:
+                            found=[(k,t) for k,t in frames() if (k,t) not in known and responsive(k,t)
+                                   and ui.cls(k)=='#32770' and t and 'Messages' not in t]
+                            for k,t in found:
+                                controls=counts(k)
+                                if not any(n>0 for _,n in controls[1]):
+                                    continue
+                                elapsed=clock()-start
+                                time.sleep(.2)
+                                if not responsive(k,t) or controls!=counts(k):
+                                    continue
+                                result["browse"]=[t,[[ui.cls(z),ui.control_id(z)] for z in ui.children(k) if m.visible(z)]]
+                                record("Browse",elapsed,[t,controls],"stable-controls")
+                                return
+                            time.sleep(.04)
+                        raise TimeoutError("Browse")
+                if not fresh:
+                    raise RuntimeError("No console window")
+    lab.measure=measure
+    try:
+        from profile17 import profile
+        result["instrumented"]=args.etw
+        with profile(folder.parent,args.etw):
+            lab.run(path, folder/'asset-test.dat' if dll else None)
+        result["complete"]=True
+        trace=(folder/"trace.txt").read_text(encoding="utf8")
+        result["valid"]=bg.valid and "closed True" in trace
+        if sys.argv[2]=="assets":
+            result["library"]=next(line.split()[1] for line in trace.splitlines() if line.startswith("dll "))
+            result["valid"] &= "commands True" in trace and (folder/"native.log").is_file()
+    except Exception as exc:
+        result["error"]=str(exc)
+        raise
+    finally:
+        if folder.is_dir():
+            save()
+    return int(not result["valid"])
+
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser()
+    p.add_argument("folder",type=Path)
+    p.add_argument("map",type=Path)
+    p.add_argument("variant")
+    p.add_argument("--dll",type=Path)
+    p.add_argument("--etw",action="store_true")
+    p.add_argument("--browse",action="store_true")
+    p.add_argument("--console",action="store_true")
+    p.add_argument("--actions",action="store_true")
+    p.add_argument("--modules",nargs="*",choices=tuple(FLAGS),default=DEFAULT)
+    sys.exit(run(p.parse_args()))
