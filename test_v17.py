@@ -1,5 +1,5 @@
 import copy
-import os
+import sys
 from pathlib import Path
 import tempfile
 import unittest
@@ -31,6 +31,26 @@ class Guard(unittest.TestCase):
             c=copy.deepcopy(b)
             c["samples"][-1][key]=value
             with self.assertRaises(ValueError):bench.validate(a,c)
+
+    def test_archive_requires_attachment(self):
+        a,b=example()
+        b["variant"]="v17+archive"
+        with self.assertRaises(ValueError):bench.validate(a,b)
+        b["archive_verified"]=True
+        bench.validate(a,b)
+        b["instrumented"]=True
+        with self.assertRaises(ValueError):bench.validate(a,b)
+
+    def test_pass_through_launch(self):
+        for mode in ("Original","Auto"):
+            with patch.object(sys,"argv",["launcher","--mode",mode]), \
+                 patch.object(app.subprocess,"Popen") as run, \
+                 patch.object(app.catalog_launch,"start_editor") as registered:
+                with patch.object(app,"command",return_value=[Path("editor.exe")]):
+                    sys.argv.append("dummy.SC2Map")
+                    app.main()
+                    run.assert_called_once()
+                    registered.assert_not_called()
 
     def test_p95(self):
         self.assertEqual(bench.percentile(list(range(20,0,-1))),19)

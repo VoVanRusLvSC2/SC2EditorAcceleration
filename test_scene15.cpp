@@ -109,8 +109,24 @@ static void check(){
     moved=add(r,3);
     add(moved,4);
     assert(s->model->depth.back()==2);
+#ifdef SC2_V17
+    assert(TreeView_DeleteAllItems(tree) && deleted==5034);
+    s->archive=true;
+    auto archive=add(TVI_ROOT,1);
+    HTREEITEM last=nullptr;
+    for(int dir=0;dir<100;++dir){
+        auto path=add(archive,dir+1);
+        for(int file=0;file<1100;++file)last=add(path,file+1);
+    }
+    assert(TreeView_GetCount(tree)==110101 && s->created==1 && !s->flat);
+    assert(TreeView_SelectItem(tree,last) && TreeView_GetSelection(tree)==last);
+    assert(s->created==1201);
+    assert(TreeView_DeleteAllItems(tree) && deleted==115135);
+    DestroyWindow(root);
+#else
     DestroyWindow(root);
     assert(deleted==5034);
+#endif
     assert(SetThreadDesktop(previous));CloseDesktop(d);
 }
 int main(){std::thread t(check); t.join();puts("Scene tests passed");}

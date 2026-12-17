@@ -55,6 +55,8 @@ def validate(a,b):
                 raise ValueError(x["name"]+" different "+key)
         if x["name"]=="Terrain" and not any(i==1442 and count>0 for i,count in x["evidence"][1]):
             raise ValueError("missing terrain palette")
+    if b['variant']=='v17+archive' and not b.get('archive_verified'):
+        raise ValueError('missing archive activation')
     if not b.get("library"):
         raise ValueError("missing library provenance")
 
@@ -63,7 +65,7 @@ def percentile(values):
     return sorted(values)[math.ceil(.95*len(values))-1]
 
 
-def compare(paths,out):
+def compare(paths,out,through=None):
     if not paths or len(paths)%2:
         raise ValueError("supply an even number of consecutive run directories")
     runs=[]
@@ -71,7 +73,19 @@ def compare(paths,out):
     reasons=[]
     key=None
     for p in paths:
-        runs.append(json.loads((p/"run.json").read_text(encoding="utf8")))
+        r=json.loads((p/"run.json").read_text(encoding="utf8"))
+        if r.get('variant')=='v17+archive':
+            log=p/'events.csv'
+            events=log.read_text(encoding='utf8') if log.exists() else ''
+            r['archive_verified']='archive17-built,' in events and 'scene-failure' not in events
+        if through:
+            if not r.get("valid") or not r.get("complete") or through not in r.get("modules",[]):
+                raise ValueError("invalid run or missing boundary")
+            end=next(i+1 for i,s in enumerate(r["samples"]) if s["name"]==through)
+            r["samples"]=r["samples"][:end]
+            r["modules"]=r["modules"][:r["modules"].index(through)+1]
+            r["load"]=r["load"][:end+1]
+        runs.append(r)
     for i in range(0,len(runs),2):
         a,b=runs[i:i+2]
         if b["variant"]=="original":
@@ -117,6 +131,8 @@ small{overflow-wrap:anywhere}tr:last-child{font-weight:bold}</style>
 Первый кадр и задержка физического ввода не подтверждены. Отрицательная разница означает сокращение ожидания.
 Для малой выборки p95 практически равен максимуму.</p>"""
     esc=lambda x:html.escape(str(x))
+    if through:
+        report+=f'<p><b>Срез до {esc(through)} включительно.</b> Последующие этапы исключены во всех запусках.</p>'
     if rows:
         report+=f"<p>{esc(basename(runs))} · {esc(key[0])} · {len(rows)} пар</p><small>DLL SHA-256 {esc(key[1])}</small>"
         report+="<table><tr>"+"".join("<th>"+esc(h)+"</th>" for h in headers)+"</tr>"
@@ -152,7 +168,7 @@ def verify():
     replay()
     for test,cells in (("test_grid16","0"),("test_grid16","1"),("test_scene15","0")):
         subprocess.run([BIN/(test+".exe")],env=dict(os.environ,SC2_V16_CELLS=cells,SC2_V17_ASSETS="1"),check=True)
-    subprocess.run([sys.executable,"-B","-X","utf8","-m","unittest","test_v17","test_load16","test_data16"],check=True,cwd=ROOT)
+    subprocess.run([sys.executable,"-B","-X","utf8","-m","unittest","test_v17","test_load16","test_data16","test_catalog_launch","test_opening_identity","test_jump16","test_evidence16"],check=True,cwd=ROOT)
     print("DLL",digest(DLL))
     return 0
 
@@ -162,7 +178,7 @@ def baseline(opts):
         raise ValueError("ETW is a separate diagnostic")
     if opts.variant not in ("original","v16"):
         name,*features=opts.variant.split("+")
-        if name!="v17" or not features or not set(features)<=set(FEATURES):
+        if name!="v17" or not features or (features!=['browse'] and not set(features)<=set(FEATURES)):
             raise ValueError("v17+"+"+".join(FEATURES))
     if opts.pairs and opts.variant=="original":
         raise ValueError("specify candidate variant for paired runs")
@@ -202,9 +218,10 @@ def main():
     run.add_argument("--pairs",type=int,choices=range(0,51),default=0)
     report=subs.add_parser("compare")
     report.add_argument("paths",type=Path,nargs="+")
+    report.add_argument("--through",choices=tuple(FLAGS))
     report.add_argument("--out",type=Path,default=HOME/"report")
     opts=parser.parse_args()
-    if opts.action=="compare":return compare(opts.paths,opts.out)
+    if opts.action=="compare":return compare(opts.paths,opts.out,opts.through)
     if opts.action=="baseline":return baseline(opts)
     return verify() if opts.action=="verify" else replay()
 

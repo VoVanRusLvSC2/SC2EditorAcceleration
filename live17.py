@@ -45,7 +45,13 @@ def run(args):
     os.environ.update(SC2_LAB_COMMANDS="1",SC2_LAB_NORMAL="1")
     if dll:
         from acceleration17 import settings
-        os.environ.update(settings(args.variant.split("+")[1:]))
+        features=args.variant.split("+")[1:]
+        if features==["browse"]:
+            # Replay the rejected native-tail pilot, laboratory only.
+            os.environ.update(settings([]))
+            os.environ["SC2_V17_BROWSE"]="1"
+        else:
+            os.environ.update(settings(features))
     sys.argv = ["live17",folder.name,"assets" if dll or args.variant=="v16" else "plain"]
     path = args.map.resolve(strict=True)
     with path.open('rb') as f:
@@ -170,19 +176,50 @@ def run(args):
                         start=clock()
                         if not m.post(enter,0xf5,0,0):
                             raise RuntimeError("Enter")
-                        while clock()-start<90:
+                        while clock()-start<180:
                             found=[(k,t) for k,t in frames() if (k,t) not in known and responsive(k,t)
-                                   and ui.cls(k)=='#32770' and t and 'Messages' not in t]
+                                   and ui.cls(k)=='#32770' and t=='Archive Browser']
                             for k,t in found:
                                 controls=counts(k)
-                                if not any(n>0 for _,n in controls[1]):
+                                if not any(i==17 and n>0 for i,n in controls[1]):
                                     continue
                                 elapsed=clock()-start
                                 time.sleep(.2)
                                 if not responsive(k,t) or controls!=counts(k):
                                     continue
                                 result["browse"]=[t,[[ui.cls(z),ui.control_id(z)] for z in ui.children(k) if m.visible(z)]]
-                                record("Browse",elapsed,[t,controls],"stable-controls")
+                                tree=gui.GetDlgItem(k,17)
+                                if not tree or ui.cls(tree)!="SysTreeView32" or ui.pid_of(tree)!=pid:
+                                    raise ValueError("archive tree")
+                                def select_archive(handle,node):
+                                    if ui.pid_of(handle)!=pid or gui.GetDlgItem(k,17)!=handle:
+                                        raise RuntimeError("archive owner")
+                                    # Selection itself may synchronously load a preview.
+                                    # Send once. A timeout is a failed trial, never a retry.
+                                    answer=c.c_size_t()
+                                    if not m.send_timeout(handle,0x110B,9,node,1,90000,c.byref(answer)) or not answer.value:
+                                        raise TimeoutError("Archive selection")
+                                evidence=live16.verify_tree(tree,select_archive)
+                                deadline=clock()+30
+                                while not responsive(k,t):
+                                    if clock()>deadline:raise ValueError("unresponsive archive")
+                                    time.sleep(.025)
+                                def archive_state():
+                                    if ui.pid_of(tree)!=pid or gui.GetDlgItem(k,17)!=tree:
+                                        raise ValueError("archive replaced")
+                                    listing=gui.GetDlgItem(k,18)
+                                    if not listing or ui.cls(listing)!="SysListView32" or ui.pid_of(listing)!=pid:
+                                        raise ValueError("archive file list")
+                                    return [len(ui.children(k)),ui.tree_message(tree,0x1105),
+                                            ui.tree_message(listing,0x1004)]
+                                final=archive_state()
+                                result["selected"]=[evidence,final]
+                                save()
+                                time.sleep(.2)
+                                if final[1]!=evidence[0] or final!=archive_state() or not responsive(k,t):
+                                    raise ValueError("changed archive")
+                                evidence.append(final)
+                                record("Browse",clock()-start,[t,controls,evidence],"select-tree",reply=elapsed)
                                 return
                             time.sleep(.04)
                         raise TimeoutError("Browse")
@@ -199,7 +236,13 @@ def run(args):
         result["valid"]=bg.valid and "closed True" in trace
         if sys.argv[2]=="assets":
             result["library"]=next(line.split()[1] for line in trace.splitlines() if line.startswith("dll "))
-            result["valid"] &= "commands True" in trace and (folder/"native.log").is_file()
+            log=folder/"native.log"
+            result["valid"] &= ("commands True" in trace and log.is_file()
+                                and "extension-ready" in log.read_text(encoding="utf8",errors="replace"))
+            if dll and args.variant=="v17+archive":
+                events=(folder/"events.csv").read_text(encoding="utf8")
+                result["archive_verified"]=("archive17-built," in events and "scene-failure" not in events)
+                result["valid"] &= result["archive_verified"]
     except Exception as exc:
         result["error"]=str(exc)
         raise

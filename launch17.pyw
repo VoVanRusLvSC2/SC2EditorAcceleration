@@ -33,13 +33,13 @@ def main():
     options=ttk.LabelFrame(box,text="Эксперименты",padding=10)
     options.grid(row=6,columnspan=3,sticky="ew",pady=12)
     selected={}
-    captions=("Фоновые пути ресурсов","Таблица Data","Деревья Triggers и UI","Быстрый переход Data","Каталог Cutscenes","Приоритет команд")
+    captions=("Фоновые пути ресурсов","Таблица Data","Деревья Triggers и UI","Быстрый переход Data","Каталог Cutscenes","Приоритет команд","Console → browse")
     for i,(name,caption) in enumerate(zip(FEATURES,captions)):
         selected[name]=tk.BooleanVar(value=name in ("scene","assets"))
         ttk.Checkbutton(options,text=caption,variable=selected[name]).grid(row=i//2,column=i%2,sticky="w",padx=8,pady=4)
     watch=tk.BooleanVar(value=False)
     warm=tk.BooleanVar(value=False)
-    ttk.Checkbutton(options,text="Локальный прогрев файлов",variable=warm).grid(row=3,column=0,sticky="w",padx=8)
+    ttk.Checkbutton(options,text="Локальный прогрев файлов",variable=warm).grid(row=3,column=1,sticky="w",padx=8)
     ttk.Checkbutton(box,text="Записать время отклика окон на этом рабочем столе",variable=watch).grid(row=7,columnspan=3,sticky="w",pady=6)
     info=tk.StringVar()
     def update(*_):

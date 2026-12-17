@@ -14,6 +14,9 @@ struct Scene15 {
     std::unordered_map<HTREEITEM,HTREEITEM> back;
     size_t base=0x15000000001ULL;
     bool flat=false,clearing=false;
+#ifdef SC2_V17
+    bool archive=false;
+#endif
     const void* internal=nullptr;
     // Validated edges of the last hierarchy. No UI handles or owner
     // pointers survive reset. Track the previous sibling by ordinal.
@@ -131,6 +134,16 @@ struct Scene15 {
         return true;
     }
     void submit(){
+#ifdef SC2_V17
+        // The archive tree is not a Cutscene model. No shared on-disk index.
+        if(archive){
+            if(!reported && !slots.empty()){
+                sessionMark("archive17-built",unsigned(slots.size()),created);
+                reported=true;
+            }
+            return;
+        }
+#endif
         if(!reported && !slots.empty()){
             reported=true;
             sessionMark("scene-topology",unsigned(slots.size()),shared);
@@ -205,6 +218,9 @@ struct Scene15 {
             base+=2*(slots.size()+1);
             if(!slots.empty())skeleton.resize(slots.size());
             slots.clear();back.clear();created=shared=0;reported=false;
+#ifdef SC2_V17
+            if(archive)model->dirty=false;
+#endif
             model->reset();
             flat=false;
         }
@@ -231,7 +247,12 @@ struct Scene15 {
             auto& src=*reinterpret_cast<TVINSERTSTRUCTW*>(lp);
             if(!flat && model->valid && msg==TVM_INSERTITEMW && src.hInsertAfter==TVI_LAST &&
                (!src.hParent || src.hParent==TVI_ROOT || owns(src.hParent)) && src.item.mask==TVIF_TEXT &&
-               validText(src.item.pszText) && wcsnlen_s(src.item.pszText,511)<=510 && slots.size()<100000 &&
+               validText(src.item.pszText) && wcsnlen_s(src.item.pszText,511)<=510 && slots.size()<
+#ifdef SC2_V17
+               (archive?250000u:100000u) &&
+#else
+               100000u &&
+#endif
                (!owns(src.hParent)||model->depth[index(src.hParent)]<32))return append(src);
             if(!flush())return 0;
             auto parent=src.hParent,after=src.hInsertAfter;

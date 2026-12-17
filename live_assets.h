@@ -1,6 +1,9 @@
 #ifdef SC2_GRID16
 #include "catalog_command16.h"
 #include "catalog_first16.h"
+#ifdef SC2_V17
+#include "catalog_browse17.h"
+#endif
 #endif
 // Experimental Cutscenes profile. Install the existing asset table cache at the first tree insertion,
 // when the dialog has already created its children and assigned control IDs.
@@ -45,6 +48,9 @@ extern "C" __declspec(dllexport) LRESULT CALLBACK EditorLayoutTest(int code,WPAR
             auto id=reinterpret_cast<UINT_PTR>(event->lpcs->hMenu);
 #ifdef SC2_INDEX14
 #ifdef SC2_GRID16
+#ifdef SC2_V17
+            browse17::sibling(event->lpcs->hwndParent,id);
+#endif
             if(first16::control(HWND(wp),*event->lpcs))return CallNextHookEx(nullptr,code,wp,lp);
 #endif
             if(id!=25 && id!=26) catalog::dispatch::created(HWND(wp),*event->lpcs);

@@ -181,7 +181,8 @@ struct Live {
     }
     ~Live(){if(version)++*version;}
 #endif
-    Live(){
+    explicit Live(bool disk=true){
+        if(!disk)return;
         wchar_t path[1024]{};
         auto n=GetEnvironmentVariableW(L"SC2_ASSET_INDEX",path,1024);
         if(n && n<1024) {

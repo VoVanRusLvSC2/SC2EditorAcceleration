@@ -2,6 +2,9 @@
 #include "catalog_controls.h"
 #include "catalog_command16.h"
 #include "catalog_first16.h"
+#ifdef SC2_V17
+#include "catalog_browse17.h"
+#endif
 #include <cassert>
 #include <thread>
 static int changed=0,changing=0;
@@ -276,6 +279,45 @@ static void check(){
     assert(TreeView_DeleteAllItems(tree) && links16::attach(tree));
     SendMessageW(tree,WM_PAINT,0,0);
     assert(!linkState());
+#ifdef SC2_V17
+    {
+        assert(SetEnvironmentVariableW(L"SC2_V17_BROWSE",L"1"));
+        auto dialog=CreateWindowW(L"STATIC",L"",WS_POPUP,0,0,200,100,nullptr,nullptr,nullptr,nullptr);
+        auto make=[&](LPCWSTR type,UINT_PTR id){
+            auto ctrl=CreateWindowW(type,L"",WS_CHILD,0,0,180,60,dialog,HMENU(id),nullptr,nullptr);
+            assert(ctrl);return ctrl;
+        };
+        make(L"Static",13);make(L"Edit",16);
+        auto view=make(WC_TREEVIEWW,17);
+        DWORD_PTR ctx=0;
+        browse17::sibling(dialog,19);
+        assert(!GetWindowSubclass(view,browse17::observe,browse17::tag,&ctx));
+        make(WC_LISTVIEWW,18);
+        browse17::sibling(dialog,19);
+        assert(GetWindowSubclass(view,browse17::observe,browse17::tag,&ctx));
+        auto append=[&](HTREEITEM p,HTREEITEM after,wchar_t ch){
+            TVINSERTSTRUCTW x{};x.hParent=p;x.hInsertAfter=after;
+            wchar_t name[]={ch,0};x.item.mask=TVIF_TEXT;x.item.pszText=name;
+            auto id=TreeView_InsertItem(view,&x);assert(id && x.hInsertAfter==after);return id;
+        };
+        auto top=append(TVI_ROOT,TVI_LAST,L'Z');
+        auto entryA=append(top,TVI_LAST,L'B');
+        auto entryB=append(top,TVI_LAST,L'A');
+        assert(TreeView_GetNextSibling(view,entryA)==entryB);
+        assert(reinterpret_cast<browse17::Pass*>(ctx)->fast>0);
+        auto firstNode=append(top,TVI_FIRST,L'C');
+        assert(TreeView_GetChild(view,top)==firstNode);
+        assert(TreeView_DeleteItem(view,entryB));
+        auto end=append(top,TVI_LAST,L'D');
+        assert(TreeView_GetNextSibling(view,entryA)==end);
+        assert(TreeView_SortChildren(view,top,FALSE));
+        auto tail=append(top,TVI_LAST,L'A');
+        assert(TreeView_GetNextSibling(view,end)==tail);
+        assert(TreeView_DeleteAllItems(view));
+        assert(append(TVI_ROOT,TVI_LAST,L'A') && TreeView_GetCount(view)==1);
+        assert(DestroyWindow(dialog));
+    }
+#endif
     puts("Grid and opening tree checks passed");
     if(GetEnvironmentVariableW(L"SC2_REPLAY16",nullptr,0)>1){
         for(int i=0;i<4;++i){
