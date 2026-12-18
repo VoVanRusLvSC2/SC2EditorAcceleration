@@ -1,0 +1,99 @@
+#pragma once
+#include "compare.hpp"
+#include <sstream>
+
+namespace app::pilot {
+using Pair=std::array<Log,2>;
+using Maps=std::map<std::string,std::string>;
+inline constexpr const char* windows[]={"Data","Actors","Models","UI","Triggers"};
+inline uint64_t stamp(const Log& r){
+    const auto& s=r.at("start_utc");
+    require(!s.empty() && s[0]!='0' && s.find_first_not_of("0123456789")==s.npos,"Bad launch time");
+    return std::stoull(s);
+}
+inline bool sha(const std::string& s){
+    return s.size()==64 && s.find_first_not_of("0123456789abcdef")==s.npos;
+}
+inline int matrix(const Maps& maps,std::vector<Pair> pairs,std::ostream& out){
+    require(maps.size()==3 && !pairs.empty(),"Three distinct fixtures and paired trials required");
+    using Cell=std::vector<const Pair*>;
+    std::map<std::string,std::map<std::string,Cell>> cells;
+    auto first=[](const Pair& p){return (std::min)(stamp(p[0]),stamp(p[1]));};
+    std::sort(pairs.begin(),pairs.end(),[&](const auto& a,const auto& b){return first(a)<first(b);});
+    uint64_t last=0;
+    for(const auto& p:pairs){
+        auto& a=p[0];auto& b=p[1];
+        for(auto& log:p){
+            validate(log);
+            require(sha(log.at("sample_sha256")) && maps.count(log.at("map_sha256")),"Unknown fixture or digest");
+            auto category=log.at("scenario")=="Models" || log.at("scenario")=="Actors";
+            if(category)require(sha(log.at("initial_sha256")),"Bad initial digest");
+            double expected=number(log,"text_ms")+number(log,"action_ms")+(category?number(log,"data_before_ms"):0);
+            require(number(log,"workflow_ms")+0.01>=expected,"Workflow excludes a phase");
+        }
+        require(a.at("mode")=="Original" && b.at("mode")!="Original" && sha(b.at("dll_sha256")),"Wrong pair");
+        require(b.at("workers")=="1" || b.at("workers")=="2" || b.at("workers")=="4" ||
+                b.at("workers")=="8","Unverified worker count");
+        same(a,b);
+        for(auto key:{"dll_sha256","workers","mode","features"})
+            require(pairs.front()[1].at(key)==b.at(key),"Mixed candidates");
+        auto x=stamp(a),y=stamp(b);
+        require(x!=y && first(p)>last,"Interleaved or reused trials");
+        last=(std::max)(x,y);
+        auto& cell=cells[a.at("scenario")][a.at("map_sha256")];
+        if(!cell.empty()){
+            same(cell.front()->at(0),a);
+            require((stamp(cell.back()->at(0))<stamp(cell.back()->at(1)))!=(x<y),"Pairs do not alternate");
+        }
+        cell.push_back(&p);
+    }
+    bool incomplete=false,regression=false,miss=false;
+    out<<"scenario,map,phase,pairs,stock_median,test_median,speedup,stock_p95,test_p95,worse\n";
+    for(auto window:windows){
+        std::vector<double> ratios;
+        for(auto& [sha256,name]:maps){
+            const auto& group=cells[window][sha256];
+            incomplete|=group.size()<20;
+            if(group.empty()){
+                out<<window<<","<<name<<",missing,0,,,,,,\n";continue;
+            }
+            for(auto key:{"text_ms","data_before_ms","action_ms","workflow_ms"}){
+                if(!group.front()->at(0).count(key))continue;
+                std::vector<double> a,b;
+                for(auto p:group){a.push_back(number(p->at(0),key));b.push_back(number(p->at(1),key));}
+                auto x=stats(a),y=stats(b);
+                bool worse=y.median>x.median || y.p95>x.p95;
+                regression|=worse;
+                double ratio=x.median/y.median;
+                require(std::isfinite(ratio),"Invalid ratio");
+                if(std::string(key)=="action_ms")ratios.push_back(ratio);
+                out<<window<<","<<name<<","<<key<<","<<group.size()<<","<<x.median<<","<<y.median
+                   <<","<<ratio<<","<<x.p95<<","<<y.p95<<","<<worse<<"\n";
+            }
+        }
+        if(ratios.size()==3){
+            double ratio=stats(ratios).median;
+            miss|=ratio<2;
+            out<<window<<",all,median_of_ratios,,,,"<<ratio<<",,,\n";
+        }
+    }
+    out<<"PILOT ONLY. incomplete="<<incomplete<<" regression="<<regression
+       <<" target_missed="<<miss<<" gate_eligible=0\n";
+    return regression?4:incomplete?5:miss?6:0;
+}
+inline int matrixFolders(const Path& fixtures,const Path& root){
+    Maps maps;
+    for(auto name:{"DustlineJunction","NightfallEvacuation","DangerZone"}){
+        auto file=fixtures/(std::string(name)+".SC2Map");
+        Handle lock(readLock(file));
+        require(bool(lock),"Unreadable fixture");
+        maps.emplace(digest(lock.value),name);
+    }
+    std::vector<Pair> pairs;
+    for(const auto& entry:fs::directory_iterator(root)){
+        if(!entry.is_directory())continue;
+        pairs.push_back({read(entry.path()/L"original"),read(entry.path()/L"candidate")});
+    }
+    return matrix(maps,std::move(pairs),std::cout);
+}
+}

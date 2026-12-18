@@ -1,7 +1,7 @@
 // Standalone CPU checks. No editor or UI callbacks are started by this tool.
 #include "session.hpp"
 #include <cmath>
-#include "compare.hpp"
+#include "matrix018.hpp"
 #include "catalog/data_rows98745.h"
 #include "catalog/jump_rows018.h"
 
@@ -64,7 +64,56 @@ void verifyRows(){
     check(Projection({0},{},77).visit(77,blank) &&
           blank.events==std::vector<Ordinal>({50,0,51}),"Empty row callbacks");
 }
+void verifyMatrix(){
+    using namespace pilot;
+    Maps maps;
+    for(char c='a';c<='c';++c)maps.emplace(std::string(64,c),std::string(1,c));
+    std::vector<Pair> pairs;
+    unsigned stampId=1000;
+    for(auto w:windows)for(auto& [sha256,name]:maps)for(int i=0;i<20;++i){
+        Log a={{"complete","1"},{"unchanged","1"},{"editor_sha256",supported},{"scenario",w},
+               {"map_sha256",sha256},{"sample_sha256",std::string(64,'b')},{"load_ok","1"},
+               {"load_peak_pct","25"},{"reply_ms","1"},{"text_ms","10"},{"action_ms","20"},
+               {"workflow_ms","34"},{"mode","Original"},{"extension","0"},{"features",""},{"workers","0"}};
+        if(a["scenario"]=="Actors" || a["scenario"]=="Models"){
+            a["initial_sha256"]=std::string(64,'f');a["data_before_ms"]="4";
+        }
+        auto b=a;
+        b["features"]="test";b["workers"]="2";b["dll_sha256"]=std::string(64,'d');
+        b["mode"]="Experimental";b["extension"]="1";b["activated"]="1";
+        b["action_ms"]=name=="a"?"20":name=="b"?"10":"5";
+        a["start_utc"]=std::to_string(stampId+i%2);b["start_utc"]=std::to_string(stampId+1-i%2);
+        stampId+=2;
+        pairs.push_back({a,b});
+    }
+    std::ostringstream result;
+    std::reverse(pairs.begin(),pairs.end());
+    check(matrix(maps,pairs,result)==0 && result.str().find("gate_eligible=0")!=std::string::npos,"Pilot matrix");
+    auto bad=[&](size_t i,int arm,const char* key,const char* val){
+        auto copy=pairs;copy[i].at(arm)[key]=val;
+        try{matrix(maps,std::move(copy),result);}catch(const std::exception&){++checked;return;}
+        throw std::runtime_error(std::string("Matrix accepted invalid field: ")+key);
+    };
+    bad(0,0,"start_utc","1000");bad(0,0,"start_utc","1597bad");
+    bad(0,1,"workers","4");bad(0,1,"map_sha256","dead");
+    bad(0,1,"load_peak_pct","25.001");bad(0,1,"activated","0");
+    bad(120,0,"workflow_ms","32");bad(0,1,"sample_sha256","bad");
+    auto outlier=pairs;
+    for(int i:{0,1})outlier[i][1]["workflow_ms"]="35";
+    check(matrix(maps,outlier,result)==4,"p95 regression");
+    auto mixed=pairs;
+    std::swap(mixed[0][0]["start_utc"],mixed[0][1]["start_utc"]);
+    bool refused=false;
+    try{matrix(maps,mixed,result);}catch(const std::invalid_argument&){refused=true;}
+    check(refused,"Non-alternating matrix");
+    auto slow=pairs;
+    for(auto& p:slow)if(p[1].at("action_ms")=="10")p[1]["action_ms"]="11";
+    check(matrix(maps,slow,result)==6,"Missed individual target");
+    pairs.pop_back();
+    check(matrix(maps,pairs,result)==5,"Missing pair");
+}
 void verify(const Path& root){
+    verifyMatrix();
     verifyRows();
     auto stats=pilot::stats({2,1,7,3});
     check(stats.median==2.5 && stats.p95==7,"Even median");
@@ -304,8 +353,9 @@ void startup(const Path& root,int pairs,bool cold){
 }
 int wmain(int argc,wchar_t** argv){
     try{
+        if(argc==4 && W(argv[1])==L"matrix")return pilot::matrixFolders(argv[2],argv[3]);
         if(argc>=4 && W(argv[1])==L"compare")return pilot::compare(Words(argv+2,argv+argc));
-        require(argc==3 || argc==4,"bench018 verify FIXTURES | startup FIXTURES [PAIRS] | cold-map FIXTURES");
+        require(argc==3 || argc==4,"bench018 matrix FIXTURES SERIES | verify FIXTURES | startup FIXTURES [PAIRS] | cold-map FIXTURES");
         W cmd=argv[1];
         if(cmd==L"labels" && argc==3){
             int pairs=std::stoi(argv[2]);
