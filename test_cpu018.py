@@ -67,6 +67,13 @@ class Experiments(unittest.TestCase):
         self.assertTrue(b.activated("UI", log+"3,layout18-captions,1,1\n", ("captions",)))
         self.assertFalse(b.activated("UI", log+"3,phase18-wall-ms,1,20\n", ()))
 
+    def test_data_cannot_supply_actor_hits(self):
+        log = "8,grid16-attached,1025,1\n10,data18-font,500,700\n11,visible17-hits,40,0\n"
+        self.assertTrue(b.activated("Data", log, (), [8, 12]))
+        self.assertFalse(b.activated("Actors", log, (), [20, 40]))
+        self.assertTrue(b.activated("Models", log+"21,visible17-hits,1,1\n", (), [20,40]))
+        self.assertFalse(b.activated("Models", log+"60,visible17-hits,2,2\n", (), [20,40]))
+
     def test_secondary_p95(self):
         maps = {m:{name:[(2, 1)]*20 for name in b.OTHER} for m in b.suite17.MAPS}
         self.assertTrue(b.extra_windows(maps))

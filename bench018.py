@@ -288,10 +288,15 @@ def score(groups):
     return dict(rows=rows,failed=failures,missing=missing,ratios=ratios)
 
 
-def activated(name,log,features):
+def activated(name,log,features,ticks=None):
     from foreground17 import activation
-    if not activation(name,log) or any(t in log for t in ("captions18-fallback","phase18-","grid17-confirm-us")):
+    if not activation(name,log) or any(t in log for t in ("captions18-fallback","phase18-","grid17-confirm-us","tree17-insert-fallback")):
         return False
+    if ticks is not None:
+        start,end=ticks
+        if not 0<start<=end:return False
+        log="\n".join(line for line in log.splitlines() if line.split(",",1)[0].isdigit()
+                      and start<=int(line.split(",",1)[0])<=end)
     def positive(label, both=False):
         for row in csv.reader(log.splitlines()):
             if len(row)==4 and row[1]==label and int(row[2])+(int(row[3]) if both else 0)>0:
@@ -304,6 +309,9 @@ def activated(name,log,features):
         return positive(prefix+"18-read",True)
     if "data-snapshot" in features and not positive("display18-queued"):
         return False
+    if name in ("Models","Actors"):
+        return (positive("visible17-hits",True) or positive("grid16-repeat",True)
+                or positive("grid16-rect",True))
     return positive("data18-font")
 
 
@@ -354,7 +362,7 @@ def gate(folder):
                     if b.get("workers")!=workers or a.get("workers",0)!=0:
                         raise ValueError("worker mix")
                     log=(d/("a" if i%2 else "b")/"events.csv").read_text(encoding="utf8")
-                    if not activated(name,log,features):
+                    if not activated(name,log,features,b["samples"][-1]["action_ticks"]):
                         raise ValueError("inactive fast path or diagnostic")
                     suite17.check_pair(a,b,bench17.validate,seen,stamp,name,build,variant,primary)
                     pair={x["name"]:(x["seconds"],y["seconds"]) for x,y in zip(a["samples"],b["samples"])}
@@ -377,8 +385,14 @@ def gate(folder):
             return extra_windows(data.get("maps",{}))
         if key=="individual_features":
             results=data.get("features",{})
-            return all(results.get(feature,{}).get("no_regression") is True
-                       and results[feature].get("pairs_per_map",0)>=20 for feature in features)
+            for feature in features:
+                rows=results.get(feature,{}).get("maps",{})
+                if not extra_windows(rows):
+                    return False
+                if any(not set(suite17.SCENARIOS).union({"Text","workflow"})<=set(rows[m])
+                       for m in suite17.MAPS):
+                    return False
+            return True
         return True
     required=("editing_xml","undo_redo","save_reopen","memory","hangs","cache_limits",
               "warm_repeat","graphics","other_windows_median_and_p95","individual_features")
@@ -496,6 +510,8 @@ def main():
                "--scenario",opts.scenario,"--etw","--backend","legacy","--workers",str(opts.workers)],os.environ.copy())
         return 0
     if opts.action=="run":
+        if opts.enable or opts.primary or opts.original:
+            parser.error("run is the fixed isolated pilot. Use suite for selectable candidates")
         v18.confirmed()
         if len(pilot(opts.folder,opts.pairs,opts.map.resolve(strict=True),workers=opts.workers))!=opts.pairs:
             raise SystemExit("incomplete series")

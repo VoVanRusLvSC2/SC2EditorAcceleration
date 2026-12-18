@@ -123,6 +123,9 @@ def first_use(pid,frames,source,scenario,record,folder,etw,check=lambda:None,scr
         qpc=c.c_longlong()
         c.windll.kernel32.QueryPerformanceCounter(c.byref(qpc))
         begin_qpc=qpc.value
+        tick64=c.windll.kernel32.GetTickCount64
+        tick64.restype=c.c_ulonglong
+        action_start=tick64()
         start=clock()
         if scenario in CATEGORIES:
             issue(h,cmd)
@@ -146,6 +149,7 @@ def first_use(pid,frames,source,scenario,record,folder,etw,check=lambda:None,scr
         evidence.append(controls)
         frame=screen(h) if screen else None
         elapsed=clock()-start
+        action_end=tick64()
         c.windll.kernel32.QueryPerformanceCounter(c.byref(qpc))
         cycles=data16.cycles(source)-begin
         sleep(.2)
@@ -161,5 +165,5 @@ def first_use(pid,frames,source,scenario,record,folder,etw,check=lambda:None,scr
         elif sample(h,2025)!=evidence[2] or sample(h,1025)!=evidence[0]:
             raise ValueError("selection changed")
         record(scenario,elapsed,evidence,"priority-action",reply=round(reply,5),
-               presentation=frame,xml_before=was_xml,qpc_start=begin_qpc,qpc_end=qpc.value,cycles=cycles,tid=win.get_pid(h,None),since_command=round(clock()-start,5))
+               action_ticks=[action_start,action_end],presentation=frame,xml_before=was_xml,qpc_start=begin_qpc,qpc_end=qpc.value,cycles=cycles,tid=win.get_pid(h,None),since_command=round(clock()-start,5))
         return h
