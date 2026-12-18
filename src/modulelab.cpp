@@ -13,7 +13,7 @@ struct Frame {
     }
     ~Frame(){DestroyWindow(h);}
 };
-void one(bool layout,bool late,bool otherId){
+void one(bool layout,bool late,bool otherId,bool sort=false){
     Frame other,frame;
     auto spare=other.child(otherId?0:18,WC_TREEVIEWW);
     if(otherId){
@@ -39,8 +39,10 @@ void one(bool layout,bool late,bool otherId){
         return result;
     };
     auto root=put(h,nullptr),child=put(h,root);
-    for(int i=0;i<512;++i)put(h,child);
+    if(sort)put(h,root);
+    for(int i=0;i<(sort?511:512);++i)put(h,child);
     require(TreeView_GetCount(h)==514 && TreeView_GetChild(h,root)==child,"Contents");
+    if(sort)require(TreeView_SortChildren(h,root,FALSE) && TreeView_GetCount(h)==514,"Sort branch");
     require(TreeView_Expand(h,root,TVE_EXPAND) && TreeView_SelectItem(h,child) &&
             TreeView_GetSelection(h)==child,"Selection");
     auto idle=put(spare,nullptr);
@@ -55,6 +57,8 @@ void data(){
     f.child(2025,WC_LISTVIEWW);f.child(2026,WC_LISTVIEWW);f.child(2023,L"Static");
     LVCOLUMNW col{};col.mask=LVCF_WIDTH;col.cx=120;
     require(ListView_InsertColumn(list,0,&col)==0,"Column");
+    auto font=GetStockObject(DEFAULT_GUI_FONT);
+    SendMessageW(list,WM_SETFONT,WPARAM(font),FALSE);
     for(int count:{1097,6720,10142}){
         SendMessageW(list,WM_SETREDRAW,FALSE,0);
         require(ListView_DeleteAllItems(list),"Reset");
@@ -64,6 +68,7 @@ void data(){
             require(ListView_InsertItem(list,&row)==i,"Insert");
         }
         for(int i=0;i<count;++i){
+            require(SendMessageW(list,WM_GETFONT,0,0)==LRESULT(font),"Font");
             auto text=std::to_wstring(i);
             LVITEMW item{};item.mask=LVIF_TEXT;item.iItem=i;item.pszText=text.data();
             require(ListView_SetItem(list,&item),"Text");
@@ -88,7 +93,7 @@ void controls(){
 void childCase(const Path& base,const Path& file,const Path& log){
     auto plan=parse({L"--mode",L"Experimental",L"--monitor",L"--workers",L"2",L"--enable",
                      L"layout-tree",L"trigger-tree",L"tree-local",L"tree-inserts",L"tree-params",L"tree-pages",
-                     L"reserve",L"data-visible"});
+                     L"reserve",L"data-visible",L"tree-level",L"data-fill"});
     auto block=environment(plan,file,log);
     auto name=L"Local\\OpeningLab-"+std::to_wstring(GetCurrentProcessId())+L"-"+std::to_wstring(GetTickCount64());
     Handle go(CreateEventW(nullptr,TRUE,FALSE,name.c_str()));
@@ -133,7 +138,7 @@ int wmain(int argc,wchar_t** argv){
                 require(SetWindowTextW(source.h,L"Text - StarCraft II Editor")!=FALSE,"Lab frame");
                 require(ready && SetEvent(ready.value),"Ready signal");
                 require(go && WaitForSingleObject(go.value,10000)==WAIT_OBJECT_0,"Signal timeout");
-                one(true,false,false);one(false,false,false);data();
+                one(true,false,false,true);one(false,false,false,true);data();
             });
             work.get();return 0;
         }
@@ -148,7 +153,8 @@ int wmain(int argc,wchar_t** argv){
             std::string events((std::istreambuf_iterator<char>(in)),{});
             std::cout<<events;
             for(auto key:{"extension18-ready","layout18-local","trigger18-local","layout17-built,514","trigger17-built,514",
-                          "grid16-attached","data18-fill","visible17-hits,1097,","visible17-hits,6720,","visible17-hits,10142,"})
+                          "layout18-level,2,511","trigger18-level,2,511","data18-category-font,6719,6720",
+                          "data18-category-font,10141,10142","grid16-attached","data18-fill","visible17-hits,1097,","visible17-hits,6720,","visible17-hits,10142,"})
                 require(events.find(key)!=std::string::npos,key);
             return 0;
         }
