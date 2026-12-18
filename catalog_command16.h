@@ -18,20 +18,26 @@ struct Scope {
             SetThreadPriority(GetCurrentThread(),THREAD_PRIORITY_NORMAL);
     }
 };
-static bool title(HMENU menu,int pos,const wchar_t* en,const wchar_t* ru){
+static bool title(HMENU menu,int pos,const wchar_t* en,const wchar_t* ru,
+                  const wchar_t* secondEn=nullptr,const wchar_t* secondRu=nullptr){
     wchar_t text[128]{};
     if(!GetMenuStringW(menu,UINT(pos),text,128,MF_BYPOSITION))return false;
     auto out=text;
     for(auto at=text;*at && *at!=L'\t';++at)if(*at!=L'&')*out++=*at;
     *out=0;
-    return !_wcsicmp(text,en) || !_wcsicmp(text,ru);
+    return !_wcsicmp(text,en) || !_wcsicmp(text,ru) ||
+           (secondEn && secondRu && (!_wcsicmp(text,secondEn) || !_wcsicmp(text,secondRu)));
 }
 static HMENU modules(HWND h){
     auto bar=GetMenu(h);
     if(!bar)return nullptr;
     auto count=GetMenuItemCount(bar);
     for(int i=0;i<count;++i)
+#ifdef SC2_V18
+        if(title(bar,i,L"Modules",L"Модули",L"Module",L"Модуль"))
+#else
         if(title(bar,i,L"Modules",L"Модули") || title(bar,i,L"Module",L"Модуль"))
+#endif
             return GetSubMenu(bar,i);
     return nullptr;
 }
@@ -80,7 +86,12 @@ static LRESULT CALLBACK route(HWND h,UINT m,WPARAM wp,LPARAM lp,UINT_PTR key,DWO
 static void attach(HWND frame){
     DWORD_PTR context=0;
     if(!frame || GetWindowThreadProcessId(frame,nullptr)!=GetCurrentThreadId() ||
-       GetWindowSubclass(frame,route,160,&context) || !modules(frame) || !enabled())return;
+       GetWindowSubclass(frame,route,160,&context) ||
+#ifdef SC2_V18
+       !enabled() || !modules(frame))return;
+#else
+       !modules(frame) || !enabled())return;
+#endif
     if(SetWindowSubclass(frame,route,160,1))catalog::sessionMark("command16-ready",1);
 }
 }
