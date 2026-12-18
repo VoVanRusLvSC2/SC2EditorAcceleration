@@ -203,13 +203,18 @@ int main(int argc,char** argv){
                 assert(display.ready());
             }
             if(test==2)display.begin();
-            std::shared_ptr<const Index> verified;
+            std::shared_ptr<const DisplayIndex> verified;
             for(unsigned i=0;i<(test?1u:100u) && !verified;++i){
                 verified=display.verified(rows);
                 if(!verified)Sleep(1);
             }
             assert(bool(verified)==(test==0));
-            if(verified)assert(verified->byName.size()==17 && !verified->source->complete);
+            if(verified){
+                assert(verified->first.size()==17);
+                auto hits=verified->matches({},[](auto& label){return label==L"1";});
+                assert(hits.size()==61);
+                for(unsigned j=0;j<hits.size();++j)assert(hits[j]==int(j*17+1));
+            }
         }
     }
     Index::Snapshot input;

@@ -11,7 +11,7 @@ struct Search {
     std::vector<Row> rows;
     bool russian;
 #ifdef SC2_V18
-    std::shared_ptr<const accel17::DataCatalogIndex17> display;
+    std::shared_ptr<const opening018::DisplayIndex> display;
     ULONGLONG nextPoll=0;
     unsigned lag=0;
 #endif
@@ -39,9 +39,7 @@ struct Search {
         if(auto grid=reinterpret_cast<grid16::Grid*>(GetPropW(table,grid16::prop))){
             if(grid->capture){
                 display=grid->display.verified(rows);
-                if(display)catalog::sessionMark("display18-verified",count,display->byName.size());
-                // Only search unique keys when there is meaningful repetition.
-                if(display && display->byName.size()*2>rows.size())display.reset();
+                if(display)catalog::sessionMark("display18-verified",count,display->first.size());
             }
         }
 #endif
@@ -92,6 +90,9 @@ struct Search {
         GetDlgItemTextW(box,161,query,_countof(query));
         if(*query && rows.size()>=2048 && accel17::option(L"SC2_V17_JUMP")){
             try{
+#ifdef SC2_V18
+                if(!names && display)names=std::shared_ptr<const Names>(display,&display->names);
+#endif
                 if(!names){
                     auto copy=std::make_shared<Names>();
                     copy->reserve(rows.size());
@@ -112,15 +113,9 @@ struct Search {
 #ifdef SC2_V18
                     if(display && !limit){
                         pending=pool->submit(ticket,true,[data=display,text=current,ticket]{
-                            Matches result;
-                            for(auto& entry:data->byName){
-                                if(ticket.stale())break;
-                                if(!entry.first.empty() && FindStringOrdinal(FIND_FROMSTART,entry.first.c_str(),-1,
-                                         text.c_str(),-1,TRUE)>=0)
-                                    for(auto i:entry.second)result.push_back(int(i));
-                            }
-                            std::sort(result.begin(),result.end());
-                            return result;
+                            return data->matches(ticket,[&](const std::wstring& name){
+                                return FindStringOrdinal(FIND_FROMSTART,name.c_str(),-1,text.c_str(),-1,TRUE)>=0;
+                            });
                         });
                     }else if(count>=512 && accel17::option(L"SC2_V17_DATA_PARALLEL")){
                         pending=pool->blocks(ticket,true,count,256,
