@@ -265,6 +265,10 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
         return pass();
     }
 #ifdef SC2_V18
+    if(p->capture && !p->blocked && (m==WM_PAINT || m==LVM_GETITEMCOUNT || m==WM_SETFOCUS) &&
+       p->display.ready()){
+        if(auto rows=p->display.prepared())catalog::sessionMark("display18-ready",int(rows));
+    }
     if(p->opening){
         if(m==WM_GETFONT && !wp && !lp){
             ++p->queries;
@@ -302,7 +306,8 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
         if(p->capture){
             if(!wp)p->display.begin();
             else if(p->blocked){
-                auto pool=accel17::runtime();
+                auto pool=p->display.eligible()?accel17::available():nullptr;
+                if(p->display.eligible() && !pool)catalog::sessionMark("display18-cold",0);
                 if(pool)accel17::samplePressure(*pool);
                 auto queued=p->display.finish(pool);
                 if(queued)catalog::sessionMark("display18-queued",int(queued),p->display.repeats);
@@ -393,7 +398,10 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
             p->empty=false;
             auto version=++p->version;
 #ifdef SC2_V18
-            if(!item.iSubItem && p->capture)p->display.capture(item.iItem,item.pszText);
+            if(!item.iSubItem && p->capture){
+                p->display.capture(item.iItem,item.pszText);
+                if(p->display.startWorkers())accel17::requestRuntime();
+            }
 #endif
 #ifdef SC2_GRID_AUDIT17
             if(!item.iSubItem && p->audit){

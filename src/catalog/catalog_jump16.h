@@ -92,7 +92,11 @@ struct Search {
                 const auto& names=rows.names;
                 if(!version)version=std::make_shared<std::atomic<uint64_t>>(1);
                 accel17::Ticket ticket{version,version->load()};
+#ifdef SC2_V18
+                if(auto pool=accel17::requestRuntime()){
+#else
                 if(auto pool=accel17::runtime()){
+#endif
                     current=query;
                     // Reuse is safe for exact UTF-16 prefix extension. Avoid
                     // splitting a surrogate pair at the old string boundary.
@@ -103,11 +107,10 @@ struct Search {
                     accel17::samplePressure(*pool);
 #ifdef SC2_V18
                     if(display && !limit){
-                        pending=pool->submit(ticket,true,[data=display,text=current,ticket]{
-                            return data->matches(ticket,[&](const std::wstring& name){
+                        pending=opening018::DisplayIndex::search(*pool,ticket,display,
+                            [text=current](const std::wstring& name){
                                 return FindStringOrdinal(FIND_FROMSTART,name.c_str(),-1,text.c_str(),-1,TRUE)>=0;
                             });
-                        });
                     }else if(count>=512 && accel17::option(L"SC2_V17_DATA_PARALLEL")){
                         pending=pool->blocks(ticket,true,count,256,
                             [data=names,text=current,limit](size_t first,size_t end){

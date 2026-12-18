@@ -27,11 +27,13 @@ struct Scene15 {
     bool usePages=false;
     unsigned pageLabels=0;
     accel17::Pool* lanes=nullptr;
+    bool awaiting=false;
     opening018::Phase phase;
     void beginModule(){
         usePages=accel17::option(L"SC2_V18_TREE_PAGES");
         if(accel17::option(L"SC2_V18_CAPTIONS")){
-            lanes=accel17::runtime();
+            lanes=accel17::requestRuntime();
+            awaiting=!lanes;
             if(lanes)accel17::samplePressure(*lanes);
         }
         phase.begin(lanes,module);
@@ -45,14 +47,21 @@ struct Scene15 {
 #endif
     assets14::Label caption(unsigned i,unsigned p,const wchar_t* text){
 #ifdef SC2_V18
-        if(lanes){
+        if(awaiting && !(i%64)){
+            if(auto pool=accel17::available()){
+                lanes=pool;awaiting=false;
+                accel17::samplePressure(*pool);
+                phase.pool=pool;
+            }
+        }
+        if(lanes || awaiting){
             try{
                 if(auto match=captions.find(text))return match;
                 auto label=usePages?pages.make(text):model->label(i,p,text);
                 if(usePages)++pageLabels;
-                captions.add(*lanes,label);
+                captions.add(lanes,label);
                 return label;
-            }catch(...){lanes=nullptr;captions.clear();sessionMark("captions18-fallback",int(module));}
+            }catch(...){awaiting=false;lanes=nullptr;captions.clear();sessionMark("captions18-fallback",int(module));}
         }
         if(usePages){
             try{
@@ -69,7 +78,7 @@ struct Scene15 {
         auto& row=model->rows[i];
         auto prior=row.text;
         if(!opening018::virtualText(row,text,[&](std::wstring_view value){
-            if(usePages && !lanes){
+            if(usePages && !lanes && !awaiting){
                 auto label=pages.make(value);
                 ++pageLabels;
                 return label;
@@ -226,7 +235,12 @@ struct Scene15 {
 #ifdef SC2_V18
                 if(usePages)sessionMark(module==1?"layout18-pages":"trigger18-pages",int(pageLabels));
                 usePages=false;pages.reset();
-                if(lanes)sessionMark(module==1?"layout18-captions":"trigger18-captions",int(captions.hits),captions.submitted);
+                if(lanes || awaiting){
+                    sessionMark(module==1?"layout18-captions":"trigger18-captions",int(captions.hits),captions.submitted);
+                    sessionMark(module==1?"layout18-recent":"trigger18-recent",int(captions.nearby),captions.missed);
+                    sessionMark(module==1?"layout18-index":"trigger18-index",int(captions.hits-captions.nearby),
+                                lanes?lanes->metrics().lanes:0);
+                }
                 phase.end(sessionMark);
 #endif
                 sessionMark(module==1?"layout17-built":"trigger17-built",unsigned(slots.size()),created);

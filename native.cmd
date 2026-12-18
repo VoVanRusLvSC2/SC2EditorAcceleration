@@ -22,6 +22,10 @@ if "%~1"=="fixture" (
     %CC% src\fixture.cpp /Fo"%TEMP%\fixture.obj" /Fe"%OUT%\fixture\Support64\SC2Editor_x64.exe" %NATIVE_LINK% || exit /b 1
     exit /b 0
 )
+if "%~1"=="paralleltest" (
+    %CC% src\paralleltest.cpp /Fo"%TEMP%\paralleltest.obj" /Fe"%OUT%\paralleltest018.exe" %NATIVE_LINK% || exit /b 1
+    exit /b 0
+)
 if "%~1"=="sorttest" (
     %CC% src\sorttest.cpp /Fo"%TEMP%\sorttest.obj" /Fe"%OUT%\sorttest018.exe" %NATIVE_LINK% || exit /b 1
     exit /b 0

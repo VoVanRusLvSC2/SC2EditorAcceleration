@@ -154,6 +154,7 @@ struct Plan {
             if(mode==L"Maximum" || mode==L"Performance"){
                 selected={L"layout-tree",L"trigger-tree",L"data-visible",L"priority",L"captions",
                           L"reserve",L"data-index",L"data-parallel"};
+                if(mode==L"Maximum")selected.insert(L"data-snapshot");
                 workers=mode==L"Maximum"?16:8;
             }
         }

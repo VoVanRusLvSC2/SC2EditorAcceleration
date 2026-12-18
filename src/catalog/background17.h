@@ -28,6 +28,22 @@ inline Pool* runtime() noexcept {
     }();
     return instance;
 }
+#ifdef SC2_V18
+// The production DLL is pinned before receiving a control. Only process
+// settings are used here. No callback captures an HWND or a document.
+inline std::atomic<Pool*> published{nullptr};
+inline std::atomic<bool> requested{false};
+inline void CALLBACK provision(PTP_CALLBACK_INSTANCE,void*) noexcept{
+    published.store(runtime(),std::memory_order_release);
+}
+inline Pool* available()noexcept{return published.load(std::memory_order_acquire);}
+inline Pool* requestRuntime()noexcept{
+    if(auto p=available())return p;
+    if(!requested.exchange(true) && !TrySubmitThreadpoolCallback(provision,nullptr,nullptr))
+        requested.store(false);
+    return nullptr;
+}
+#endif
 inline void samplePressure(Pool& pool){
     static thread_local uint64_t prior=0,idle=0,process=0;
     FILETIME i{},k{},u{};

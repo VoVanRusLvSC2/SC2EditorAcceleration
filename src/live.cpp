@@ -592,7 +592,7 @@ int wmain(int argc,wchar_t** argv){
                 throw;
             }
             bool activated=false,localTree=false,hostReady=false;
-            uint64_t directInserts=0;
+            uint64_t directInserts=0,captionHits=0,displayQueued=0,displayReady=0;
             if(loaded && fs::is_regular_file(marks)){
                 fs::copy_file(marks,dest/L"events.csv");
                 std::ifstream events(dest/L"events.csv");
@@ -606,6 +606,16 @@ int wmain(int argc,wchar_t** argv){
                     require(event!="scene-failure" && event!="visible17-mismatch","Module failure");
                     if(event=="extension18-ready")hostReady=true;
                     if(tick<test.actionBegin || tick>test.actionEnd)continue;
+                    if((scenario==L"UI" && event=="layout18-index") ||
+                       (scenario==L"Triggers" && event=="trigger18-index") ||
+                       event=="display18-queued" || event=="display18-ready"){
+                        auto split=row.find(',',end+1);
+                        require(split!=row.npos,"Bad parallel count");
+                        auto count=std::stoull(row.substr(end+1,split-end-1));
+                        if(event=="display18-queued")displayQueued+=count;
+                        else if(event=="display18-ready")displayReady+=count;
+                        else captionHits+=count;
+                    }
                     if((scenario==L"UI" && event=="layout18-insert") ||
                        (scenario==L"Triggers" && event=="trigger18-insert")){
                         const auto split=row.find(',',end+1);
@@ -623,6 +633,8 @@ int wmain(int argc,wchar_t** argv){
                 activated=activated && directInserts!=0;
             if(plan.has(L"tree-local") && (scenario==L"UI" || scenario==L"Triggers"))
                 activated=activated && localTree;
+            out<<"parallel_caption_hits,"<<captionHits<<"\ndisplay_queued_rows,"<<displayQueued
+               <<"\ndisplay_ready_rows,"<<displayReady<<'\n';
             out<<"extension_ready,"<<hostReady<<'\n';
             out<<"local_tree,"<<localTree<<'\n';
             out<<"virtual_inserts,"<<directInserts<<'\n';

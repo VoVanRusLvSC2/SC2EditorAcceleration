@@ -107,6 +107,43 @@ Notes verify(unsigned arm){
     require(UnhookWinEvent(events)!=FALSE,"Listener cleanup");
     return notes;
 }
+void verifySnapshot(){
+    // In-process controls only. Keep the two native passes over column zero
+    // and check row identity after the worker result has become available.
+    SetEnvironmentVariableW(L"SC2_V18_STABLE_HOST",L"1");
+    SetEnvironmentVariableW(L"SC2_V17_WORKERS",L"16");
+    SetEnvironmentVariableW(L"SC2_V18_SNAPSHOT",L"1");
+    for(int count:{6720,10142}){
+        Words rows;
+        for(int i=0;i<count;++i)rows.push_back(L"Объект / "+std::to_wstring(i%2123));
+        Notes reference{};
+        for(unsigned arm:{0u,1u}){
+            Table t(arm,2);
+            SendMessageW(list,WM_SETREDRAW,FALSE,0);
+            t.insert(count);
+            notes={};
+            for(int pass=0;pass<2;++pass)
+                for(int i=0;i<count;++i)require(t.put(i,0,rows[i].c_str()),"Snapshot write");
+            SendMessageW(list,WM_SETREDRAW,TRUE,0);
+            if(!arm){reference=notes;continue;}
+            require(notes.changing==reference.changing && notes.changed==reference.changed &&
+                    notes.callback==reference.callback,"Snapshot notifications");
+            auto pool=accel17::available();
+            require(pool && pool->metrics().lanes<=16 && t.state->display.repeats==unsigned(count),"Pool or repeats");
+            auto& data=t.state->display;
+            for(int i=0;i<1000 && !data.prepared();++i)Sleep(1);
+            auto result=data.verified(rows);
+            require(result && result->first.size()==2123,"Snapshot not ready");
+            for(int i=0;i<count;++i){
+                LVITEMW row{};row.iItem=i;row.mask=LVIF_PARAM;
+                require(ListView_GetItem(list,&row) && row.lParam==i+10 && t.get(i,0)==rows[i] &&
+                        result->group[i]==unsigned(i%2123),"Snapshot changed table");
+            }
+            std::cout<<count<<","<<data.repeats<<","<<notes.changing<<","<<notes.changed<<","
+                     <<result->first.size()<<","<<pool->metrics().high<<"\n";
+        }
+    }
+}
 void verifyMetrics(){
     SetEnvironmentVariableW(L"SC2_V18_METRICS",L"1");
     Table t(1,3);
@@ -172,6 +209,10 @@ int main(int argc,char** argv){
         SetEnvironmentVariableW(L"SC2_V16_CELLS",L"0");
         SetEnvironmentVariableW(L"SC2_V17_DATA_VISIBLE",L"1");
         SetEnvironmentVariableW(L"SC2_V18_SNAPSHOT",L"0");
+        if(argc==2 && std::string(argv[1])=="--snapshot"){
+            std::cout<<"rows,repeats,changing,changed,groups,peak\n";
+            verifySnapshot();return 0;
+        }
         int pairs=argc==2?std::stoi(argv[1]):1;
         require(pairs>=0 && pairs<=30,"Expected 0 to 30 repetitions");
         verifyMetrics();

@@ -148,6 +148,18 @@ void verify(const Path& root){
     try{pilot::validate(local);}catch(const std::invalid_argument&){inactive=true;}
     check(inactive,"Local observer not active");
     local["local_tree"]="1";pilot::validate(local);
+    auto accelerated=local;
+    auto inactiveJob=[&]{
+        bool failed=false;
+        try{pilot::validate(accelerated);}catch(const std::invalid_argument&){failed=true;}
+        check(failed,"Unconfirmed parallel job accepted");
+    };
+    accelerated["features"]="layout-tree captions ";
+    accelerated["parallel_caption_hits"]="0";inactiveJob();
+    accelerated["parallel_caption_hits"]="10";pilot::validate(accelerated);
+    accelerated["scenario"]="Data";accelerated["features"]="data-parallel data-visible data-snapshot ";
+    accelerated["display_queued_rows"]="6720";accelerated["display_ready_rows"]="0";inactiveJob();
+    accelerated["display_ready_rows"]="6720";pilot::validate(accelerated);
     auto warnings=local;
     warnings["ui_messages"]="1";warnings["ui_message_count"]="3";warnings["ui_message_sha256"]=std::string(64,'a');
     pilot::validate(warnings);
@@ -181,7 +193,7 @@ void verify(const Path& root){
     for(auto mode:{L"Performance",L"Maximum"}){
         auto p=parse({L"--mode",mode});
         check(!p.has(L"tree-inserts"),"Unverified tree path in preset");
-        check(p.flags().at(L"SC2_V18_SNAPSHOT")==L"0" && p.has(L"data-parallel"),"Eager capture");
+        check(p.flags().at(L"SC2_V18_SNAPSHOT")== (p.workers==16?L"1":L"0") && p.has(L"data-parallel"),"Snapshot profile");
     }
     jump16::DialogRows state;
     auto read=[](int i,W& label,LPARAM& key){

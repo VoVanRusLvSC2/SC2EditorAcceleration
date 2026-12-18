@@ -176,10 +176,10 @@ int main(int argc,char** argv){
     scheduler(pool);
     {
         opening018::Captions bank;
-        for(unsigned i=0;i<1024;++i)
+        for(unsigned i=0;i<opening018::Captions::batchSize;++i)
             bank.add(pool,std::make_shared<const std::wstring>(std::to_wstring(i%137)));
         assert(bank.submitted==1);
-        for(unsigned i=0;i<1000 && !bank.find(L"136");++i)Sleep(1);
+        for(unsigned i=0;i<1000 && !bank.find(L"1");++i)Sleep(1);
         assert(bank.hits && !bank.find(L"absent"));
         auto label=bank.find(L"1");
         assert(label && *label==L"1");

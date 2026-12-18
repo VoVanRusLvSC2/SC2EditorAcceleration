@@ -6,6 +6,8 @@
 #pragma comment(linker,"/manifestdependency:\"type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
 namespace {
 using namespace app;
+int openingWidth=-1;
+Words titles;
 LRESULT CALLBACK created(int code,WPARAM wp,LPARAM lp){
     if(code==HCBT_CREATEWND && wp && lp){
         auto info=reinterpret_cast<const CBT_CREATEWNDW*>(lp);
@@ -47,7 +49,7 @@ void large(HWND h,HTREEITEM root,bool layout){
     nodes[0]=root;
     for(unsigned i=1;i<total;++i){
         auto parent=i<=groups?root:nodes[1+i%groups];
-        nodes[i]=put(h,parent,L"Элемент");
+        nodes[i]=put(h,parent,titles.empty()?L"Элемент":titles[i].c_str());
         TVITEMW change{};change.hItem=nodes[i];change.mask=TVIF_PARAM;change.lParam=i+10;
         require(TreeView_SetItem(h,&change),"Parameter");
         change.mask=TVIF_IMAGE|TVIF_SELECTEDIMAGE;change.iImage=i%9;change.iSelectedImage=i%6;
@@ -113,6 +115,19 @@ void run(int rep,int arm,bool layout,bool collision,bool scale,bool isolated=fal
     auto total=ms(started);
     ULONG64 after=0;
     require(QueryThreadCycleTime(GetCurrentThread(),&after)!=FALSE,"Cycles after");
+    unsigned submitted=0,hits=0,local=0,peak=0;
+    if(openingWidth>=0){
+        require(active && state->slots.size()==(layout?21896u:4263u),"Missing tree data");
+        submitted=state->captions.submitted;hits=state->captions.hits;local=state->captions.nearby;
+        if(openingWidth){
+            if(state->lanes){
+                require(state->lanes->metrics().lanes<=unsigned(openingWidth),"Worker limit");
+                peak=state->lanes->metrics().high;
+            }
+        }
+        for(unsigned i=1;i<state->slots.size();++i)
+            require(*state->model->rows[i].text==titles[i],"Caption changed");
+    }
     if(idle){
         auto ignored=put(idle,nullptr,L"unrelated");
         require(TreeView_GetRoot(idle)==ignored && TreeView_GetCount(idle)==1,"Neighbor changed");
@@ -124,6 +139,7 @@ void run(int rep,int arm,bool layout,bool collision,bool scale,bool isolated=fal
     std::cout<<rep<<","<<arm<<","<<layout<<","<<collision<<","<<watching<<","<<active<<","
              <<neighbors<<","<<elapsed;
     if(isolated)std::cout<<","<<total<<","<<double(after-before)/1.e6;
+    if(openingWidth>=0)std::cout<<","<<openingWidth<<","<<submitted<<","<<hits<<","<<local<<","<<peak;
     std::cout<<"\n"<<std::flush;
 }
 }
@@ -137,6 +153,25 @@ int main(int argc,char** argv){
                        L"SC2_V18_TREE_INSERTS",L"SC2_V18_RESERVE",L"SC2_V18_TREE_PAGES",L"SC2_V18_TREE_PARAMS"})
             SetEnvironmentVariableW(name,L"1");
         SetEnvironmentVariableW(L"SC2_V18_CAPTIONS",L"0");
+        if(argc==5 && std::string(argv[1])=="--opening"){
+            auto rep=std::stoi(argv[2]),layout=std::stoi(argv[3]);
+            openingWidth=std::stoi(argv[4]);
+            require(rep>0 && (layout==0 || layout==1) &&
+                    (openingWidth==0 || openingWidth==8 || openingWidth==16),"Invalid opening case");
+            if(openingWidth){
+                // Local CPU lab only. No Blizzard code and no inherited setting changes.
+                SetEnvironmentVariableW(L"SC2_V18_STABLE_HOST",L"1");
+                SetEnvironmentVariableW(L"SC2_V17_WORKERS",std::to_wstring(openingWidth).c_str());
+                SetEnvironmentVariableW(L"SC2_V18_CAPTIONS",L"1");
+                require(accel17::workers()==unsigned(openingWidth),"Worker setting");
+            }
+            for(unsigned i=0;i<(layout?21896u:4263u);++i){
+                auto key=i%4==3?i-1:i;
+                titles.push_back(L"Ветка / Элемент "+std::to_wstring(key%3072));
+            }
+            run(rep,2,layout!=0,false,true,true);
+            return 0;
+        }
         if(argc==5 && std::string(argv[1])=="--single"){
             auto rep=std::stoi(argv[2]),layout=std::stoi(argv[3]),arm=std::stoi(argv[4]);
             require(rep>0 && (layout==0 || layout==1) && arm>=0 && arm<=2,"Invalid case");

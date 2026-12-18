@@ -52,6 +52,12 @@ inline void validate(const Log& r){
         require((r.at("mode")=="Performance" || r.at("mode")=="Maximum" || r.at("mode")=="Experimental") &&
             !r.at("features").empty() && r.at("extension")=="1" &&
             r.at("dll_sha256").size()==64 && r.at("activated")=="1","No module activation evidence");
+        const bool tree=scenario=="UI" || scenario=="Triggers";
+        if(tree && r.at("features").find("captions")!=std::string::npos)
+            require(number(r,"parallel_caption_hits")>0,"No parallel caption reuse");
+        if(!tree && r.at("features").find("data-snapshot")!=std::string::npos)
+            require(number(r,"display_queued_rows")>=number(r,"display_ready_rows") &&
+                    number(r,"display_ready_rows")>0,"No prepared display index");
         if((scenario=="UI" || scenario=="Triggers") && r.at("features").find("tree-local")!=std::string::npos)
             require(r.at("local_tree")=="1","Inactive local tree observer");
         if((scenario=="UI" || scenario=="Triggers") && r.at("features").find("tree-inserts")!=std::string::npos)
