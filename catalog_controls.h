@@ -15,6 +15,10 @@
 
 #ifdef SC2_V17
 #include "background17.h"
+#ifdef SC2_V18
+#include "captions018.h"
+#include "phase018.h"
+#endif
 #endif
 
 // Shared by the launcher extension and the private Toolkit worker.

@@ -62,6 +62,7 @@ struct Grid {
         return GetEnvironmentVariableW(name,value,2)==1 && *value==L'1';
     }
 #ifdef SC2_V18
+    opening018::Phase phase;
     bool opening=false;
     LRESULT font=0;
     unsigned fontHits=0,queries=0,writes=0,changes=0;
@@ -69,6 +70,7 @@ struct Grid {
     void finishOpening(){
         if(!opening)return;
         opening=false; font=0;
+        phase.end(catalog::sessionMark);
         catalog::sessionMark("data18-font",int(fontHits),queries);
         catalog::sessionMark("data18-fill",int(writes),changes);
     }
@@ -489,6 +491,7 @@ static bool attach(HWND h,bool initial=false){
     p->initial=initial;
 #ifdef SC2_V18
     p->opening=initial && Grid::enabled(L"SC2_V18_FONT");
+    if(p->opening)p->phase.begin(nullptr,3);
 #endif
 #ifdef SC2_GRID_AUDIT17
     if(p->audit)p->observing=SetWindowSubclass(GetParent(h),observePrimary,17025,0)!=FALSE;

@@ -21,6 +21,37 @@ struct Scene15 {
     assets14::Rows recycled;
     unsigned moved=0,renamed=0;
 #endif
+#ifdef SC2_V18
+    opening018::Captions captions;
+    accel17::Pool* lanes=nullptr;
+    opening018::Phase phase;
+    void beginModule(){
+        if(accel17::option(L"SC2_V18_CAPTIONS")){
+            lanes=accel17::runtime();
+            if(lanes)accel17::samplePressure(*lanes);
+        }
+        phase.begin(lanes,module);
+        // Hints only. Still accept arbitrary counts and normal dynamic growth.
+        if(accel17::option(L"SC2_V18_RESERVE")){
+            auto n=module==1?22000u:4300u;
+            slots.reserve(n);skeleton.reserve(n);model->rows.reserve(n);
+            model->links.reserve(n);model->depth.reserve(n);model->handles.reserve(n);
+        }
+    }
+#endif
+    assets14::Label caption(unsigned i,unsigned p,const wchar_t* text){
+#ifdef SC2_V18
+        if(lanes){
+            try{
+                if(auto match=captions.find(text))return match;
+                auto label=model->label(i,p,text);
+                captions.add(*lanes,label);
+                return label;
+            }catch(...){lanes=nullptr;captions.clear();sessionMark("captions18-fallback",int(module));}
+        }
+#endif
+        return model->label(i,p,text);
+    }
     const void* internal=nullptr;
     // Validated edges of the last hierarchy. No UI handles or owner
     // pointers survive reset. Track the previous sibling by ordinal.
@@ -45,7 +76,7 @@ struct Scene15 {
            *skeleton[i].initial==text){
             ++shared;
         }else{
-            Edge edge{p,prior,depth,m.label(i,p,text)};
+            Edge edge{p,prior,depth,caption(i,p,text)};
             if(i==skeleton.size())skeleton.push_back(std::move(edge));
             else skeleton[i]=std::move(edge);
         }
@@ -164,6 +195,10 @@ struct Scene15 {
         // The archive tree is not a Cutscene model. No shared on-disk index.
         if(module){
             if(!reported && !slots.empty()){
+#ifdef SC2_V18
+                if(lanes)sessionMark(module==1?"layout18-captions":"trigger18-captions",int(captions.hits),captions.submitted);
+                phase.end(sessionMark);
+#endif
                 sessionMark(module==1?"layout17-built":"trigger17-built",unsigned(slots.size()),created);
                 reported=true;
             }
@@ -275,6 +310,9 @@ struct Scene15 {
         }
         auto result=DefSubclassProc(h,msg,wp,lp);
         if(result){
+#ifdef SC2_V18
+            captions.clear();
+#endif
             base+=2*(slots.size()+1);
             if(!slots.empty())skeleton.resize(slots.size());
             slots.clear();back.clear();created=shared=0;reported=false;
@@ -441,7 +479,7 @@ struct Scene15 {
                         auto result=DefSubclassProc(h,msg,wp,LPARAM(&update));
                         if(result && before==base && owns(id) && !flat){
                             auto& row=model->rows[i];
-                            row.text=model->label(unsigned(i),row.parent,item.pszText);
+                            row.text=caption(unsigned(i),row.parent,item.pszText);
                             model->dirty=true;model->matched=false;
                         }
                         return result;
@@ -460,7 +498,7 @@ struct Scene15 {
                             ++renamed;
                         }else
 #endif
-                        row.text=model->label(unsigned(i),row.parent,item.pszText);
+                        row.text=caption(unsigned(i),row.parent,item.pszText);
                         model->dirty=true;model->matched=false;
                     }
                     if(!slot.actual){

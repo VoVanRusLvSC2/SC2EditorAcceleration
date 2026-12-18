@@ -105,6 +105,9 @@ static void attach(HWND h,bool layout){
             tree->assets=std::make_shared<catalog::assets14::Live>(false);
             tree->scene=std::make_shared<catalog::Scene15>(h,tree->assets);
             tree->scene->module=layout?1u:2u;
+#ifdef SC2_V18
+            tree->scene->beginModule();
+#endif
             auto ref=DWORD_PTR(tree.get());
             if(!SetWindowSubclass(tree->boundOwner,catalog::treeOwner,UINT_PTR(h),ref))return;
             if(!SetWindowSubclass(h,catalog::treeProc,1,ref)){

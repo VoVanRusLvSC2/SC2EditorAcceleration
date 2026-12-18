@@ -1,6 +1,7 @@
 #define NOMINMAX
 #include <windows.h>
 #include "snapshot018.h"
+#include "captions018.h"
 #include "objects594.hpp"
 #include <fstream>
 #include <sstream>
@@ -153,6 +154,18 @@ int main(int argc,char** argv){
     if(n!=1 && n!=2 && n!=4 && n!=8 && !(n==12 && GetEnvironmentVariableW(L"SC2_V18_STABLE_HOST",stable,2)==1 && stable[0]==L'1'))return 2;
     Pool pool(n);
     scheduler(pool);
+    {
+        opening018::Captions bank;
+        for(unsigned i=0;i<1024;++i)
+            bank.add(pool,std::make_shared<const std::wstring>(std::to_wstring(i%137)));
+        assert(bank.submitted==1);
+        for(unsigned i=0;i<1000 && !bank.find(L"136");++i)Sleep(1);
+        assert(bank.hits && !bank.find(L"absent"));
+        auto label=bank.find(L"1");
+        assert(label && *label==L"1");
+        bank.clear();
+        assert(!bank.find(L"1") && *label==L"1");
+    }
     Index::Snapshot input;
     size_t fields=0;
     for(auto& type:data594::types){
