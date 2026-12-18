@@ -115,7 +115,11 @@ struct Scene15 {
             child=model->links[i].next;
         }
         slots[p].open=true;
-        if(created>start)sessionMark("scene-children",created-start,created);
+        if(created>start
+#ifdef SC2_V17
+           && (!module || created-start>=32 || reported)
+#endif
+           )sessionMark("scene-children",created-start,created);
         return true;
     }
     bool ensure(HTREEITEM id){
@@ -280,18 +284,24 @@ struct Scene15 {
             sessionMark("scene-count",unsigned(slots.size()),DWORD(actual));
             return slots.size();
         }
+#ifdef SC2_V17
+        if(module && !flat && (msg==TVM_SORTCHILDRENCB || msg==TVM_DELETEITEM || msg==TVM_SORTCHILDREN ||
+            (msg==TVM_EXPAND && (wp&TVE_COLLAPSERESET)) || msg==TVM_EDITLABELA || msg==TVM_EDITLABELW ||
+            msg==TVM_SETITEMA))sessionMark("tree17-mutation",int(msg),wp);
+#endif
         if(msg==TVM_INSERTITEMW || msg==TVM_INSERTITEMA){
             if(!lp || clearing)return 0;
             auto& src=*reinterpret_cast<TVINSERTSTRUCTW*>(lp);
 #ifdef SC2_V17
             // The Layout builder passes the previous global handle even
             // when it is not a sibling. The reference appends in that case.
-            if(module==1 && !flat && msg==TVM_INSERTITEMW && owns(src.hInsertAfter) &&
+            if(module==1 && !flat && msg==TVM_INSERTITEMW && src.item.mask==TVIF_TEXT && owns(src.hInsertAfter) &&
                (!src.hParent || src.hParent==TVI_ROOT || owns(src.hParent)) &&
                model->rows[index(src.hInsertAfter)].parent!=(owns(src.hParent)?unsigned(index(src.hParent))+1:0)){
                 TVINSERTSTRUCTW local{};
-                local.hParent=src.hParent;local.hInsertAfter=TVI_LAST;local.item=src.item;
-                if(src.item.mask==TVIF_TEXT)return route(owner,msg,wp,LPARAM(&local));
+                local.hParent=src.hParent;local.hInsertAfter=TVI_LAST;
+                local.item.mask=TVIF_TEXT;local.item.pszText=src.item.pszText;
+                return route(owner,msg,wp,LPARAM(&local));
             }
 #endif
             if(!flat && model->valid && msg==TVM_INSERTITEMW &&
@@ -363,8 +373,31 @@ struct Scene15 {
                         if(!write){item.iImage=slot.image;item.iSelectedImage=slot.selected;}
                         return TRUE;
                     }
-                }else if(item.mask==TVIF_TEXT && validText(item.pszText) &&
+                }else if((item.mask==TVIF_TEXT
+#ifdef SC2_V17
+                    // A Trigger caption can carry the height multiplier (0x81).
+                    // Ensure just this sibling group and forward the full TVITEMEX.
+                    || (module==2 && write && item.mask==(TVIF_INTEGRAL|TVIF_TEXT))
+#endif
+                    ) && validText(item.pszText) &&
                          (!write || wcsnlen_s(item.pszText,511)<=510)){
+#ifdef SC2_V17
+                    if(module==2 && write && (item.mask&TVIF_INTEGRAL)){
+                        auto before=base;
+                        if(!ensure(id) || before!=base || !native(id))return FALSE;
+                        TVITEMEXW update{};
+                        update.mask=item.mask;update.pszText=item.pszText;
+                        update.iIntegral=reinterpret_cast<const TVITEMEXW*>(lp)->iIntegral;
+                        update.hItem=native(id);
+                        auto result=DefSubclassProc(h,msg,wp,LPARAM(&update));
+                        if(result && before==base && owns(id) && !flat){
+                            auto& row=model->rows[i];
+                            row.text=model->label(unsigned(i),row.parent,item.pszText);
+                            model->dirty=true;model->matched=false;
+                        }
+                        return result;
+                    }
+#endif
                     if(write && *model->rows[i].text!=item.pszText){
                         auto& row=model->rows[i];
                         row.text=model->label(unsigned(i),row.parent,item.pszText);
@@ -374,7 +407,12 @@ struct Scene15 {
                         if(!write && item.cchTextMax>0)wcsncpy_s(item.pszText,item.cchTextMax,model->rows[i].text->c_str(),_TRUNCATE);
                         return TRUE;
                     }
-                }else if(write && !flush())return FALSE;
+                }else if(write){
+#ifdef SC2_V17
+                    if(module)sessionMark("tree17-write",int(item.mask),(item.mask&TVIF_STATE)?item.stateMask:0);
+#endif
+                    if(!flush())return FALSE;
+                }
             }else if(msg==TVM_SETITEMA && !flush())return FALSE;
             if(!ensure(id))return FALSE;
             if((msg==TVM_SETITEMW || msg==TVM_SETITEMA) &&

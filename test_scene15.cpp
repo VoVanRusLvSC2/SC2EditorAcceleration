@@ -183,6 +183,32 @@ static void check(){
         assert(module->created==804);
         assert(TreeView_DeleteAllItems(reference) && TreeView_DeleteAllItems(lazy));
     }
+    module->module=2;
+    auto changeCaption=[](HWND t,HTREEITEM id){
+        wchar_t title[]=L"Событие";
+        TVITEMEXW change{};
+        change.hItem=id;change.mask=TVIF_INTEGRAL|TVIF_TEXT;change.pszText=title;change.iIntegral=2;
+        assert(change.mask==129);
+        assert(TreeView_SetItem(t,&change));
+        assert(change.hItem==id && change.mask==129);
+    };
+    auto group=append(lazy,TVI_ROOT,10);
+    auto stockGroup=append(reference,TVI_ROOT,10);
+    auto leaf=append(lazy,group,20);
+    auto stockLeaf=append(reference,stockGroup,20);
+    auto untouched=append(lazy,TVI_ROOT,11);
+    append(lazy,untouched,21);
+    changeCaption(lazy,leaf);changeCaption(reference,stockLeaf);
+    changeCaption(lazy,group);changeCaption(reference,stockGroup);
+    assert(label(lazy,leaf)==label(reference,stockLeaf) && label(lazy,group)==label(reference,stockGroup));
+    assert(!module->flat && module->created==3);
+    assert(TreeView_Expand(lazy,group,TVE_EXPAND));
+    assert(TreeView_Expand(reference,stockGroup,TVE_EXPAND));
+    assert(!module->flat && module->created==3 && label(lazy,leaf)==label(reference,stockLeaf));
+    RECT lr{},rr{};
+    assert(TreeView_GetItemRect(lazy,leaf,&lr,FALSE) && TreeView_GetItemRect(reference,stockLeaf,&rr,FALSE));
+    assert(lr.bottom-lr.top==rr.bottom-rr.top);
+    assert(TreeView_DeleteAllItems(reference) && TreeView_DeleteAllItems(lazy));
     DestroyWindow(reference);DestroyWindow(lazy);
     s->archive=true;
     auto archive=add(TVI_ROOT,1);
