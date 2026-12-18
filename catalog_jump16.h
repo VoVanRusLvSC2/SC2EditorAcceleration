@@ -92,9 +92,32 @@ struct Search {
                                 !(previous.back()>=0xd800 && previous.back()<=0xdbff) &&
                                 current.compare(0,previous.size(),previous)==0)?candidates:nullptr;
                     const size_t count=limit?limit->size():names->size();
+                    accel17::samplePressure(*pool);
+#ifdef SC2_V18
+                    if(count>=512 && accel17::option(L"SC2_V17_DATA_PARALLEL")){
+                        pending=pool->blocks(ticket,true,count,256,
+                            [data=names,text=current,limit](size_t first,size_t end){
+                                Matches matches;
+                                for(auto j=first;j<end;++j){
+                                    int i=limit?(*limit)[j]:int(j);
+                                    auto& name=(*data)[i];
+                                    if(!name.empty() && FindStringOrdinal(FIND_FROMSTART,name.c_str(),-1,
+                                        text.c_str(),-1,TRUE)>=0)matches.push_back(i);
+                                }
+                                return matches;
+                            },[](std::vector<Matches> chunks){
+                                Matches result;
+                                size_t n=0;
+                                for(auto& c:chunks)n+=c.size();
+                                result.reserve(n);
+                                for(auto& c:chunks)result.insert(result.end(),c.begin(),c.end());
+                                return result;
+                            });
+                    }else
+#endif
+                    {
                     unsigned parts=accel17::option(L"SC2_V17_DATA_PARALLEL")?
                         (std::min)({4u,accel17::workers(),1u+unsigned(count/2048)}):1;
-                    accel17::samplePressure(*pool);
                     for(unsigned k=0;k<parts;++k){
                         auto job=pool->submit(ticket,true,[data=names,text=current,ticket,limit,
                                             first=count*k/parts,end=count*(k+1)/parts]{
@@ -111,6 +134,7 @@ struct Search {
                         if(!job.valid()){cancel(box);break;}
                         if(!k)pending=std::move(job);
                         else extra.push_back(std::move(job));
+                    }
                     }
                     if(pending.valid() && SetTimer(box,timer,10,nullptr)){
                         EnableWindow(GetDlgItem(box,IDOK),FALSE);

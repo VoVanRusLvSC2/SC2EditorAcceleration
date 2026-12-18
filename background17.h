@@ -7,6 +7,10 @@ inline bool option(const wchar_t* name){
 }
 inline unsigned workers(){
     wchar_t s[3]{};
+#ifdef SC2_V18
+    if(GetEnvironmentVariableW(L"SC2_V17_WORKERS",s,3)==2 && s[0]=='1' && s[1]=='2'
+       && option(L"SC2_V18_STABLE_HOST"))return 12;
+#endif
     if(GetEnvironmentVariableW(L"SC2_V17_WORKERS",s,3)==1 &&
         (s[0]=='1'||s[0]=='2'||s[0]=='4'||s[0]=='8'))return unsigned(s[0]-L'0');
     return 2;
@@ -15,18 +19,30 @@ inline unsigned workers(){
 // threads under loader lock during process detach. Standalone pools use RAII.
 inline Pool* runtime() noexcept {
     static Pool* instance=[]() -> Pool* {
-        try{return new Pool(workers(),6);}catch(...){return nullptr;}
+#ifdef SC2_V18
+        constexpr size_t capacity=32;
+#else
+        constexpr size_t capacity=6;
+#endif
+        try{return new Pool(workers(),capacity);}catch(...){return nullptr;}
     }();
     return instance;
 }
 inline void samplePressure(Pool& pool){
-    static thread_local uint64_t prior=0,idle=0;
+    static thread_local uint64_t prior=0,idle=0,process=0;
     FILETIME i{},k{},u{};
     if(!GetSystemTimes(&i,&k,&u))return;
     auto ticks=[](FILETIME t){return (uint64_t(t.dwHighDateTime)<<32)|t.dwLowDateTime;};
     auto total=ticks(k)+ticks(u);
     if(total<=prior || total-prior<1000000)return;
-    if(prior)pool.pressure((ticks(i)-idle)*5<total-prior);
-    prior=total;idle=ticks(i);
+    FILETIME a{},b{},pk{},pu{};
+    if(!GetProcessTimes(GetCurrentProcess(),&a,&b,&pk,&pu))return;
+    auto used=ticks(pk)+ticks(pu);
+    if(prior){
+        auto delta=total-prior;
+        auto ownIdle=ticks(i)-idle+used-process;
+        pool.adapt(unsigned(100*(delta-(std::min)(delta,ownIdle))/delta),0,false,false);
+    }
+    prior=total;idle=ticks(i);process=used;
 }
 }
