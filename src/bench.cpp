@@ -74,11 +74,12 @@ void verify(const Path& root){
     }
     std::wcout<<L"OK "<<checked<<L"\n";
 }
-void startup(const Path& root,int pairs){
+void startup(const Path& root,int pairs,bool cold){
     std::wcout<<L"mode,pair,workers,ms,index,runtime,archive\n";
     for(int pair=1;pair<=pairs;++pair){
-        for(int k=0;k<2;++k)for(bool map:{false,true}){
-            int lanes=(pair%2==1)?k+1:2-k;
+        for(int k=0;k<(cold?1:2);++k)for(bool map:{false,true}){
+            if(cold && !map)continue;
+            int lanes=cold?2:(pair%2==1)?k+1:2-k;
             Plan p;
             p.mode=L"Experimental";p.selected={L"startup-index",L"map-open"};p.workers=lanes;
             if(map)p.map=fixture(root,2);
@@ -97,13 +98,13 @@ void startup(const Path& root,int pairs){
 }
 int wmain(int argc,wchar_t** argv){
     try{
-        require(argc==3 || argc==4,"bench018 verify FIXTURES | startup FIXTURES [PAIRS]");
+        require(argc==3 || argc==4,"bench018 verify FIXTURES | startup FIXTURES [PAIRS] | cold-map FIXTURES");
         W cmd=argv[1];
         if(cmd==L"verify" && argc==3)verify(argv[2]);
-        else if(cmd==L"startup"){
+        else if(cmd==L"startup" || (cmd==L"cold-map" && argc==3)){
             int pairs=argc==4?std::stoi(argv[3]):20;
             require(pairs>=1 && pairs<=1000,"Invalid pairs");
-            startup(argv[2],pairs);
+            startup(argv[2],cmd==L"cold-map"?1:pairs,cmd==L"cold-map");
         }else throw std::invalid_argument("Unknown CPU test");
         return 0;
     }catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}

@@ -200,7 +200,9 @@ inline Plan parse(const Words& args){
         }else if(arg==L"--enable"){
             do{
                 require(known(args[i]) && p.selected.insert(args[i]).second,"Unknown or repeated feature");
-            }while(i+1<args.size() && known(args[i+1]) && ++i);
+                if(i+1==args.size() || !known(args[i+1]))break;
+                ++i;
+            }while(true);
         }else throw std::invalid_argument("Unknown option");
     }
     p.validate();return p;

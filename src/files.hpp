@@ -139,7 +139,8 @@ inline int priority(const std::string& n,const W& m){
 inline Ranges mpq(const Path& path,const W& module,uint64_t size,Time deadline){
     Path dll=env(L"SC2_STORMLIB",(home()/L"bin"/L"StormLib.dll").wstring());
     if(!dll.is_absolute())throw std::runtime_error("StormLib path must be absolute");
-    Storm s(dll);
+    // The launcher owns one immutable StormLib binding for the session.
+    static Storm s(dll);
     Storm::Resource archive{s.close};
     require(s.open(path.c_str(),0,0x100,&archive.value),"Cannot inspect archive");
     auto header=s.number<uint64_t>(archive.value,5);
@@ -198,9 +199,9 @@ struct Reading {
     unsigned regions=0,matched=0,selected=0;
     bool complete=false;
 };
-inline Reading warm(const Path& path,const W& module,uint64_t limit,Time deadline,bool map){
+inline Reading warm(const Path& path,const W& module,uint64_t limit,Time deadline,bool map,BYTE* scratch=nullptr){
     Reading result;
-    if(!local(path) || !ordinary(path) || Clock::now()>=deadline)return result;
+    if((map && !local(path)) || !ordinary(path) || Clock::now()>=deadline)return result;
     Handle f(CreateFileW(path.c_str(),GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,
                           nullptr,OPEN_EXISTING,FILE_FLAG_OPEN_REPARSE_POINT,nullptr));
     BY_HANDLE_FILE_INFORMATION a{},b{};
@@ -214,16 +215,24 @@ inline Reading warm(const Path& path,const W& module,uint64_t limit,Time deadlin
         spans=ranges.merge();
     }else spans.push_back({0,size});
     result.regions=unsigned(spans.size());
-    std::unique_ptr<BYTE[]> buffer(new BYTE[256*1024]);
+    std::unique_ptr<BYTE[]> own;
+    if(!scratch){own.reset(new BYTE[256*1024]);scratch=own.get();}
     for(auto span:spans){
         LARGE_INTEGER at{};at.QuadPart=LONGLONG(span.offset);
-        if(!SetFilePointerEx(f.value,at,nullptr,FILE_BEGIN))return result;
+        if(map && !SetFilePointerEx(f.value,at,nullptr,FILE_BEGIN))return result;
         while(span.length){
             if(Clock::now()>=deadline)return result;
             DWORD got=0,n=DWORD(std::min<uint64_t>(256*1024,span.length));
-            if(!ReadFile(f.value,buffer.get(),n,&got,nullptr) || !got)return result;
+            if(!ReadFile(f.value,scratch,n,&got,nullptr) || !got)return result;
             span.length-=got;result.bytes+=got;
         }
+    }
+    // Only map spans rely on a separately opened archive. For a read-only
+    // installation hint the original handle suffices, even across a rename.
+    if(!map){
+        result.complete=GetFileInformationByHandle(f.value,&b) && a.nFileSizeHigh==b.nFileSizeHigh &&
+            a.nFileSizeLow==b.nFileSizeLow && CompareFileTime(&a.ftLastWriteTime,&b.ftLastWriteTime)==0;
+        return result;
     }
     Handle current(CreateFileW(path.c_str(),FILE_READ_ATTRIBUTES,7,nullptr,OPEN_EXISTING,FILE_FLAG_OPEN_REPARSE_POINT,nullptr));
     result.complete=current && GetFileInformationByHandle(current.value,&b) &&
@@ -236,22 +245,23 @@ inline Reading installed(bool index){
     auto end=Clock::now()+1500ms;
     auto root=fs::canonical(game());
     if(!local(root))return {};
+    auto folder=fs::canonical(index?root/L"SC2Data"/L"data":root/L"Support64");
+    auto relative=folder.lexically_relative(root);
+    if(relative.empty() || *relative.begin()==L"..")return {};
     std::vector<Path> paths;
     if(index){
-        for(auto& f:fs::directory_iterator(root/L"SC2Data"/L"data")){
+        for(auto& f:fs::directory_iterator(folder)){
             auto n=f.path().filename().wstring();
             if(n.size()==14 && lower(n.substr(10))==L".idx")paths.push_back(f.path());
         }
         std::sort(paths.begin(),paths.end());
         if(paths.size()>32)paths.resize(32);
-    }else for(auto n:{L"icuuc52.dll",L"icuin52.dll",L"icudt52.dll"})paths.push_back(root/L"Support64"/n);
+    }else for(auto n:{L"icuuc52.dll",L"icuin52.dll",L"icudt52.dll"})paths.push_back(folder/n);
+    auto scratch=std::make_unique<BYTE[]>(256*1024);
     Reading total;
     for(auto& p:paths){
         if(Clock::now()>=end)return total;
-        if(!ordinary(p))continue;
-        auto relative=fs::canonical(p).lexically_relative(root);
-        if(relative.empty() || *relative.begin()==L"..")continue;
-        auto r=warm(p,L"",16*MiB-total.bytes,end,false);
+        auto r=warm(p,L"",16*MiB-total.bytes,end,false,scratch.get());
         total.bytes+=r.bytes;
         total.regions+=r.regions;
         if(!r.complete && r.bytes)return total;
