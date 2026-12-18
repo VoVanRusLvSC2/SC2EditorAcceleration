@@ -85,6 +85,12 @@ class Suite(unittest.TestCase):
             self.assertEqual(inspect(root)["difference_us"],6)
             events.write_text("0,grid17-confirm-us,11,12\n1,grid17-repeat-us,10,18\n")
             with self.assertRaisesRegex(ValueError,"unmatched"):inspect(root)
+            lines=("0,grid17-confirm-us,10,12\n1,grid17-repeat-us,10,18\n"
+                   "2,grid17-observed,1,7\n3,grid17-equal-primary-us,4,43\n4,grid17-notices,4,4\n")
+            events.write_text(lines)
+            self.assertEqual(inspect(root)["primary_repeats"],4)
+            events.write_text(lines.replace("notices,4,4","notices,4,3"))
+            with self.assertRaisesRegex(ValueError,"notifications"):inspect(root)
 
     def test_fallback(self):
         self.assertFalse(activation("Triggers","scene-eager,3344,0\ntrigger17-built,3344,3344"))

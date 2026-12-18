@@ -3,6 +3,47 @@
 // No deferred writes. During redraw suppression, remember successful literal
 // writes to subitems. Column zero can trigger LVN_ITEMCHANGING even on repeats.
 namespace grid16 {
+#ifdef SC2_GRID_AUDIT17
+// Observe the real parent path. Never synthesize, acknowledge or cancel a notification.
+struct PrimaryProbe {
+    HWND table;
+    int row;
+    unsigned changing=0,changed=0,other=0;
+    LPARAM expected=0;
+    unsigned different=0,order=0,reentrant=0;
+    LONGLONG parentTicks=0;
+};
+inline thread_local PrimaryProbe* running=nullptr;
+static LRESULT CALLBACK observePrimary(HWND h,UINT m,WPARAM wp,LPARAM lp,UINT_PTR key,DWORD_PTR){
+    if(m==WM_NCDESTROY)RemoveWindowSubclass(h,observePrimary,key);
+    if(m==WM_NOTIFY && lp && running){
+        const auto& hdr=*reinterpret_cast<const NMHDR*>(lp);
+        if(hdr.hwndFrom==running->table){
+            if((hdr.code==LVN_ITEMCHANGING || hdr.code==LVN_ITEMCHANGED) &&
+               reinterpret_cast<const NMLISTVIEW*>(lp)->iItem==running->row){
+                auto* trace=running;
+                auto& n=*reinterpret_cast<const NMLISTVIEW*>(lp);
+                unsigned diff=0;
+                if(n.iSubItem!=0)diff|=1;
+                if(n.uChanged!=LVIF_TEXT)diff|=2;
+                if(n.uOldState || n.uNewState)diff|=4;
+                if(n.ptAction.x || n.ptAction.y)diff|=8;
+                if(n.lParam!=trace->expected)diff|=16;
+                if(hdr.idFrom!=1025 || wp!=1025)diff|=32;
+                if((hdr.code==LVN_ITEMCHANGING)!=(trace->order++==0))diff|=64;
+                if(hdr.code==LVN_ITEMCHANGING)++trace->changing;else ++trace->changed;
+                LARGE_INTEGER start{},end{};QueryPerformanceCounter(&start);
+                auto result=DefSubclassProc(h,m,wp,lp);
+                QueryPerformanceCounter(&end);trace->parentTicks+=end.QuadPart-start.QuadPart;
+                if(result)diff|=128;
+                trace->different|=diff;
+                return result;
+            }else ++running->other;
+        }
+    }
+    return DefSubclassProc(h,m,wp,lp);
+}
+#endif
 struct Grid {
     WNDPROC original=nullptr;
     struct Cell { unsigned long long generation=0; std::wstring text; };
@@ -40,7 +81,11 @@ struct Grid {
             count=0;ticks=0;
         }
     };
-    Timer confirm,repeatWrite,primaryWrite;
+    Timer confirm,repeatWrite,primaryWrite,duplicatePrimary;
+    unsigned exactChanging=0,exactChanged=0,unexpected=0,other=0,requests=0;
+    bool observing=false;
+    Timer parentCalls;
+    unsigned diff=0,reentry=0;
 #endif
 #endif
     bool initial=false;
@@ -60,6 +105,16 @@ struct Grid {
         if(audit){
             confirm.report("grid17-confirm-us");
             repeatWrite.report("grid17-repeat-us");
+            if(primaryWrite.count){
+                catalog::sessionMark("grid17-observed",int(observing),requests);
+                catalog::sessionMark("grid17-notices",int(exactChanging),exactChanged);
+                catalog::sessionMark("grid17-notice-other",int(unexpected),other);
+                catalog::sessionMark("grid17-shape",int(diff),reentry);
+                parentCalls.report("grid17-parent-us");
+                diff=reentry=0;
+                exactChanging=exactChanged=unexpected=other=requests=0;
+            }
+            duplicatePrimary.report("grid17-equal-primary-us");
             primaryWrite.report("grid17-primary-us");
         }
 #endif
@@ -92,6 +147,9 @@ static constexpr wchar_t prop[]=L"SC2AcceleratorData16";
 static thread_local HWND recent=nullptr;
 static thread_local Grid* value=nullptr;
 static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
+#ifdef SC2_GRID_AUDIT17
+    if(running && running->table==h)++running->reentrant;
+#endif
     auto* p=h==recent?value:reinterpret_cast<Grid*>(GetPropW(h,prop));
     if(!p)return DefWindowProcW(h,m,wp,lp);
     recent=h;value=p;
@@ -122,6 +180,10 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
         return pass();
     }
     if(!p->blocked)return pass();
+#ifdef SC2_GRID_AUDIT17
+    if(p->audit && lp && (m==LVM_GETITEMTEXTW || m==LVM_GETITEMW) &&
+       !reinterpret_cast<const LVITEMW*>(lp)->iSubItem)++p->requests;
+#endif
 #ifdef SC2_V17
     // Native values only, valid within the current suppressed layout epoch.
     // Header notifications and all structural/scroll messages invalidate it.
@@ -188,9 +250,38 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
             auto version=++p->version;
 #ifdef SC2_GRID_AUDIT17
             if(!item.iSubItem && p->audit){
+                auto n=wcsnlen_s(item.pszText,512);
+                bool same=false;
+                if(n && n<512 && item.iItem>=0){
+                    wchar_t text[514]{};
+                    LVITEMW q{};q.pszText=text;q.cchTextMax=514;
+                    auto got=CallWindowProcW(original,h,LVM_GETITEMTEXTW,WPARAM(item.iItem),LPARAM(&q));
+                    if(recent!=h || value!=p || p->version!=version)return pass();
+                    same=got==LRESULT(n) && !wmemcmp(text,item.pszText,n);
+                }
+                PrimaryProbe trace{h,item.iItem};
+                if(same){
+                    LVITEMW data{};data.mask=LVIF_PARAM;data.iItem=item.iItem;
+                    auto ok=CallWindowProcW(original,h,LVM_GETITEMW,0,LPARAM(&data));
+                    if(recent!=h || value!=p || p->version!=version)return pass();
+                    if(!ok)trace.different|=256;
+                    trace.expected=data.lParam;
+                }
+                auto previous=running;running=&trace;
                 auto stamp=Grid::Timer::now();
                 auto result=pass();
-                if(recent==h && value==p)p->primaryWrite.finish(stamp);
+                running=previous;
+                if(recent==h && value==p){
+                    p->primaryWrite.finish(stamp);
+                    if(same){
+                        p->duplicatePrimary.finish(stamp);
+                        p->diff|=trace.different;p->reentry+=trace.reentrant;
+                        ++p->parentCalls.count;p->parentCalls.ticks+=trace.parentTicks;
+                        p->exactChanging+=trace.changing;p->exactChanged+=trace.changed;
+                        p->other+=trace.other;
+                        if(trace.changing!=1 || trace.changed!=1 || !result)++p->unexpected;
+                    }
+                }
                 return result;
             }
 #endif
@@ -270,6 +361,9 @@ static bool attach(HWND h,bool initial=false){
     auto* p=new(std::nothrow) Grid;
     if(!p)return false;
     p->initial=initial;
+#ifdef SC2_GRID_AUDIT17
+    if(p->audit)p->observing=SetWindowSubclass(GetParent(h),observePrimary,17025,0)!=FALSE;
+#endif
     if(!SetPropW(h,prop,p)){delete p;return false;}
     p->original=WNDPROC(SetWindowLongPtrW(h,GWLP_WNDPROC,LONG_PTR(grid)));
     if(!p->original){RemovePropW(h,prop);delete p;return false;}

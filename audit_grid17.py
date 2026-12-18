@@ -16,7 +16,9 @@ def inspect(folder):
     if not run["complete"] or not run["valid"] or not run["instrumented"]:
         raise ValueError("unscored diagnostics require a valid run")
     counts={}
+    events=[]
     for _,event,n,us in csv.reader((folder/"events.csv").read_text(encoding="utf8").splitlines()):
+        events.append((event,int(n),int(us)))
         if event=="visible17-mismatch":raise ValueError("geometry mismatch")
         if event not in ("grid17-confirm-us","grid17-repeat-us","grid17-primary-us"):continue
         a,b=counts.get(event,(0,0))
@@ -26,6 +28,19 @@ def inspect(folder):
     if m!=n or n<=0:raise ValueError("unmatched native operations")
     data=dict(scenario=run["scenario"],library=run["library"],cells=n,read_us=confirm,write_us=write,
               difference_us=write-confirm,column0=counts.get("grid17-primary-us"))
+    def total(label):
+        return tuple(sum(row[i] for row in events if row[0]==label) for i in (1,2))
+    if any(label=="grid17-observed" for label,_,_ in events):
+        duplicate,total_us=total("grid17-equal-primary-us")
+        changing,changed=total("grid17-notices")
+        deviations,others=total("grid17-notice-other")
+        if (not all(value==1 for label,value,_ in events if label=="grid17-observed")
+                or changing!=duplicate or changed!=duplicate or deviations or others):
+            raise ValueError("unverified first-column notifications")
+        data.update(primary_repeats=duplicate,repeat_primary_us=total_us,
+                    changing=changing,changed=changed,read_requests=total("grid17-observed")[1])
+        if any(label=="grid17-shape" for label,_,_ in events):
+            data.update(notification_shape=total("grid17-shape"),owner_us=total("grid17-parent-us")[1])
     (folder/"timing.json").write_text(json.dumps(data,indent=2),encoding="utf8")
     print(data)
     return data
