@@ -25,7 +25,7 @@ def table(path):
         return list(csv.DictReader(src))
 
 
-def verify(research, path):
+def verify(research, path, stages):
     spans = {int(x["rva"], 16): x for x in map(json.loads, path.read_text().splitlines())}
     groups = {}
     seen = set()
@@ -46,6 +46,25 @@ def verify(research, path):
             groups.setdefault(name,set()).update(range(start,end))
     if len(seen) != 102 or "0x18717ad" not in spans[0x2b283c0]["call_sites"]:
         raise ValueError("unexpected 98745 dataset")
+    # P959 includes a jump table after the first 461 bytes of dispatch.
+    # Check the whole span against the runtime image, count code bytes only.
+    extra = {int(x["rva"],16): x for x in map(json.loads, stages.read_text().splitlines())}
+    reference = json.loads((research/"hex959_98745.json").read_text(encoding="utf-8"))
+    rows = [r for r in table(research/"views959.csv") if r["build"] == "98745"]
+    if {r["name"] for r in rows} != {"dispatch","resume","stageThree","stageSeven"}:
+        raise ValueError("unexpected pipeline")
+    for r in rows:
+        base = int(r["rva"],16)
+        n = int(r["length"])
+        check = reference[r["rva"]]
+        if (extra[base]["span_sha256"] != r["sha256"] or not check.get("code") or
+                int(check["end"],16)!=base+n or int(extra[base]["end"],16)!=base+n):
+            raise ValueError("unverified dispatch")
+        if r["name"]=="dispatch":
+            if n!=528 or base!=0x186df10:
+                raise ValueError("wrong jump table")
+            n=461
+        groups.setdefault("pipeline",set()).update(range(base,base+n))
     return groups
 
 
@@ -77,8 +96,8 @@ def attribute(samples, stacks, groups):
     return bins
 
 
-def analyze(research, folder, export):
-    groups = verify(research, export)
+def analyze(research, folder, export, stages):
+    groups = verify(research, export, stages)
     reference = table(research/"samples945.csv")
     walk = {r["trace"]:r for r in table(research/"split110.csv")}
     lookup = {r["trace"]:r for r in table(research/"split111.csv")}
@@ -105,8 +124,9 @@ if __name__ == "__main__":
     p.add_argument("--research",type=Path,default=RESEARCH)
     p.add_argument("--folder",type=Path,default=P20)
     p.add_argument("--ida",type=Path,default=HOME/"startup958/results.jsonl")
+    p.add_argument("--stages",type=Path,default=HOME/"startup959/results.jsonl")
     args = p.parse_args()
-    rows = list(analyze(args.research,args.folder,args.ida))
+    rows = list(analyze(args.research,args.folder,args.ida,args.stages))
     with args.out.open("x",encoding="utf8",newline="") as out:
         writer=csv.DictWriter(out,fieldnames=rows[0],lineterminator="\n")
         writer.writeheader()
