@@ -38,7 +38,7 @@ def scheduling(pid,frame):
     finally:
         handle.Close()
 
-def verify_tree(h,select=None):
+def verify_tree(h,select=None,guard=lambda:None):
     native=ui.NativeTree(h)
     node=next(native.children(),None)
     if not node:raise ValueError("missing root")
@@ -48,10 +48,12 @@ def verify_tree(h,select=None):
         child=next(native.children(node),None)
         if not child:break
         if not ui.tree_message(h,0x1127,node,32)&32:
+            guard()
             ui.tree_message(h,0x1102,2,node)
             if not ui.tree_message(h,0x1127,node,32)&32:raise ValueError("not expandable")
         node=child
     if not all(labels):raise ValueError("empty path")
+    guard()
     if select is None:
         ui.tree_message(h,0x110B,9,node)
     else:

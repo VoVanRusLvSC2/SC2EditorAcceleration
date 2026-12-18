@@ -75,9 +75,9 @@ def validate(a,b):
     if len(a["samples"])!=len(b["samples"]):
         raise ValueError("missing action")
     for x,y in zip(a["samples"],b["samples"]):
+        if x.get("xml_before")!=y.get("xml_before"):
+            raise ValueError("different starting view")
         for key in ("name","check","evidence"):
-            if x.get("xml_before")!=y.get("xml_before"):
-                raise ValueError("different starting view")
             if not x[key] or x[key]!=y[key]:
                 raise ValueError(x["name"]+" different "+key)
         if x["name"]=="Terrain" and not any(i==1442 and count>0 for i,count in x["evidence"][1]):
@@ -180,7 +180,7 @@ small{overflow-wrap:anywhere}tr:last-child{font-weight:bold}</style>
                 report+=f'<td class="{cls}">{esc(v)}</td>'
             report+="</tr>"
         report+="</table>"
-    report+="""<p>Text включает запуск Toolkit и открытие карты до ответа окна. Расширение подключается позже.
+    report+="""<p>Text включает запуск и открытие карты. В изолированных сериях расширение подключается после Text.
 Сумма после Text складывает времена этапов одной сессии. Паузы стенда между этапами исключены.
 select-tree проверяет выбор узла, read-list читает подписи, data-action проверяет состояние списка,
 stable-controls проверяет стабильность элементов управления.
@@ -210,7 +210,7 @@ def verify():
     replay()
     for test,cells in (("test_grid16","0"),("test_grid16","1"),("test_scene15","0")):
         subprocess.run([BIN/(test+".exe")],env=dict(os.environ,SC2_V16_CELLS=cells,SC2_V17_ASSETS="1"),check=True)
-    subprocess.run([sys.executable,"-B","-X","utf8","-m","unittest","test_v17","test_v13","test_load16","test_data16","test_catalog_launch","test_opening_identity","test_jump16","test_evidence16"],check=True,cwd=ROOT)
+    subprocess.run([sys.executable,"-B","-X","utf8","-m","unittest","test_v17","test_suite17","test_v13","test_load16","test_data16","test_catalog_launch","test_opening_identity","test_jump16","test_evidence16"],check=True,cwd=ROOT)
     print("DLL",digest(DLL))
     return 0
 
@@ -277,11 +277,24 @@ def main():
     run.add_argument("--modules",nargs="*",choices=[k for k in FLAGS if k!="Text"])
     run.add_argument("--variant",default="original",help="original / v16 / "+ALL)
     run.add_argument("--pairs",type=int,choices=range(0,51),default=0)
+    run.add_argument("--suite",choices=["priority"])
+    run.add_argument("--cold",action="store_true")
+    run.add_argument("--primary",action="store_true")
+    gate=subs.add_parser("gate")
+    gate.add_argument("folder",type=Path,nargs="?")
     report=subs.add_parser("compare")
     report.add_argument("paths",type=Path,nargs="+")
     report.add_argument("--through",choices=tuple(FLAGS))
     report.add_argument("--out",type=Path,default=HOME/"report/manual")
     opts=parser.parse_args()
+    if opts.action=="gate":
+        from suite17 import gate
+        return gate(opts,validate,digest)
+    if opts.action=="baseline":
+        if opts.suite:
+            from suite17 import run as suite
+            return suite(opts,validate,digest)
+        if opts.primary or opts.cold:parser.error("--primary / --cold require --suite priority")
     if opts.action=="compare":return compare(opts.paths,opts.out,opts.through)
     if opts.action in ("baseline","profile"):return baseline(opts)
     return verify() if opts.action=="verify" else replay()

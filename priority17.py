@@ -12,7 +12,7 @@ SCENARIOS=("Data","Actors","Models","UI","Triggers")
 CATEGORIES=("Actors","Models")
 
 
-def first_use(pid,frames,source,scenario,record,folder,etw,check=lambda:None):
+def first_use(pid,frames,source,scenario,record,folder,etw,check=lambda:None,screen=None):
     if etw:
         import win32api,win32process,json
         process=win32api.OpenProcess(0x410,False,pid)
@@ -50,6 +50,7 @@ def first_use(pid,frames,source,scenario,record,folder,etw,check=lambda:None):
 
     def issue(h,cmd):
         owner(h)
+        if screen and gui.GetForegroundWindow()!=h:raise RuntimeError("lost foreground")
         if not cmd or not win.post(h,0x111,cmd,0):
             raise RuntimeError("no menu command")
 
@@ -60,7 +61,8 @@ def first_use(pid,frames,source,scenario,record,folder,etw,check=lambda:None):
         issue(source,menu_item(source,name))
         def ready():
             for h,t in frames():
-                if t.startswith(name+" - ") and responsive(h,t):
+                if t.startswith(name+" - ") and responsive(h,t) and (
+                        not screen or win.map_caption(t)=="seed.sc2map" or t==name+" - StarCraft II Editor"):
                     if name=="Data" and not category(h,"Units"):continue
                     owner(h)
                     return h
@@ -132,7 +134,7 @@ def first_use(pid,frames,source,scenario,record,folder,etw,check=lambda:None):
         was_xml=any(ui.control_id(k)==2029 and win.visible(k) for k in ui.children(h))
         if scenario in ("UI","Triggers"):
             tree=unique(h,18,"SysTreeView32")
-            evidence=verify_tree(tree)
+            evidence=verify_tree(tree,guard=check)
             caret=ui.tree_message(tree,0x110a,9)
             selected=ui.NativeTree(tree).label(caret)
             if not selected:raise ValueError("empty selected node")
@@ -142,6 +144,7 @@ def first_use(pid,frames,source,scenario,record,folder,etw,check=lambda:None):
         until(lambda:responsive(h,ui.caption(h)))
         controls=panel(h)
         evidence.append(controls)
+        frame=screen(h) if screen else None
         elapsed=clock()-start
         c.windll.kernel32.QueryPerformanceCounter(c.byref(qpc))
         cycles=data16.cycles(source)-begin
@@ -151,7 +154,11 @@ def first_use(pid,frames,source,scenario,record,folder,etw,check=lambda:None):
             raise ValueError("content changed after action")
         if scenario in ("Triggers","UI"):
             if ui.tree_message(tree,0x110a,9)!=caret:raise ValueError("tree selection lost")
+            if scenario=="UI" and not any(i==19 and visible and n for i,_,visible,n in controls):
+                raise ValueError("empty Layout document")
+            if scenario=="Triggers" and not {18,28,38}<=set(k[0] for k in controls):
+                raise ValueError("missing Trigger panels")
         elif sample(h,2025)!=evidence[2] or sample(h,1025)!=evidence[0]:
             raise ValueError("selection changed")
         record(scenario,elapsed,evidence,"priority-action",reply=round(reply,5),
-               xml_before=was_xml,qpc_start=begin_qpc,qpc_end=qpc.value,cycles=cycles,tid=win.get_pid(h,None),since_command=round(clock()-start,5))
+               presentation=frame,xml_before=was_xml,qpc_start=begin_qpc,qpc_end=qpc.value,cycles=cycles,tid=win.get_pid(h,None),since_command=round(clock()-start,5))
