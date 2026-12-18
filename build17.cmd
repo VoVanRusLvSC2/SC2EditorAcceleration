@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-if not defined SC2_V17_HOME set "SC2_V17_HOME=L:\SC2_Acceleration\P279"
+if not defined SC2_V17_HOME set "SC2_V17_HOME=L:\SC2_Acceleration\P279\stable"
 if not defined SC2_RESEARCH set "SC2_RESEARCH=E:\SK2\Decompilator Blizzards\IDA\SC2Editor-RecoveredCpp\Shared\Research"
 set "OUT=%SC2_V17_HOME%\bin"
 if not exist "%OUT%" mkdir "%OUT%" || exit /b 1
@@ -13,6 +13,8 @@ call "%VSROOT%\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
 set "FLAGS=/nologo /utf-8 /std:c++17 /EHsc /O2 /MT /W4 /WX /DUNICODE /D_UNICODE"
 if "%~1"=="tests" goto tests
 if "%~1"=="dll" goto catalog
+cl %FLAGS% trace17.cpp /Fo"%OUT%\trace17.obj" /Fe"%OUT%\trace17.exe" /link advapi32.lib || exit /b 1
+if "%~1"=="trace" exit /b 0
 cl %FLAGS% /I"%SC2_RESEARCH%" replay17.cpp /Fo"%OUT%\replay17.obj" /Fe"%OUT%\replay17.exe" || exit /b 1
 :catalog
 rc /nologo /d SC2_V17 /d CATALOG_DLL /fo "%OUT%\catalog17.res" versions.rc || exit /b 1

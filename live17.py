@@ -33,6 +33,9 @@ def menu_lines(menu, path=()):
 
 
 def run(args):
+    from priority17 import first_use, CATEGORIES as TARGETS
+    if args.scenario:
+        args.modules=["Data" if args.scenario in TARGETS else args.scenario]
     folder = args.folder.resolve()
     lab.directory = folder
     lab.toolkit.SDK = lab.ROOT/".work/sdk-lab15"
@@ -57,9 +60,9 @@ def run(args):
     with path.open('rb') as f:
         identity = hashlib.file_digest(f,'sha256').hexdigest()
     result = dict(variant=args.variant, editor=catalog_launch.SUPPORTED, map=path.name, digest=identity,
-                  modules=args.modules, desktop="isolated-vulkan", cache="OS unmanaged / new profile",
+                  modules=args.modules, desktop="isolated-"+args.backend, cache="OS unmanaged / new profile",
                   samples=[], complete=False, valid=False, actions=args.actions, reopen=args.reopen,
-                  browse_requested=args.browse)
+                  browse_requested=args.browse,scenario=args.scenario)
     def save():
         (folder/"run.json").write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding="utf8")
     bg = Background()
@@ -128,6 +131,9 @@ def run(args):
 
         base=wait("Text",started)
         with live16.scheduling(pid,base),lab.extension(pid,base,dll):
+            if args.scenario:
+                first_use(pid,frames,base,args.scenario,record,folder,args.etw)
+                return
             for name in args.modules:
                 if ui.pid_of(base)!=pid or any(t.startswith(name+" - ") for _,t in frames()):
                     raise ValueError("unexpected frame or already open "+name)
@@ -260,8 +266,8 @@ def run(args):
     try:
         from profile17 import profile
         result["instrumented"]=args.etw
-        with profile(folder.parent,args.etw):
-            lab.run(path, folder/'asset-test.dat' if dll else None)
+        with profile(folder.parent,args.etw and not args.scenario):
+            lab.run(path, folder/'asset-test.dat' if dll else None, backend=args.backend)
         result["complete"]=True
         trace=(folder/"trace.txt").read_text(encoding="utf8")
         result["valid"]=bg.valid and "closed True" in trace
@@ -289,6 +295,9 @@ if __name__=="__main__":
     p.add_argument("map",type=Path)
     p.add_argument("variant")
     p.add_argument("--dll",type=Path)
+    from priority17 import SCENARIOS
+    p.add_argument("--backend",choices=("legacy","vulkan"),default="vulkan")
+    p.add_argument("--scenario",choices=SCENARIOS)
     p.add_argument("--etw",action="store_true")
     p.add_argument("--browse",action="store_true")
     p.add_argument("--console",action="store_true")

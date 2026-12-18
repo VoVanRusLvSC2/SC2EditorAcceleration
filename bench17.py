@@ -12,6 +12,7 @@ import subprocess
 import sys
 import time
 from acceleration17 import HOME, DLL, FEATURES
+from priority17 import SCENARIOS
 from catalog_launch import SUPPORTED
 from direct_open import FLAGS
 from load16 import LIMIT
@@ -34,6 +35,7 @@ def validate(a,b):
     for key in ("editor","digest","desktop","modules","cache","actions"):
         if a[key]!=b[key]:
             raise ValueError("different "+key)
+    if a.get("scenario")!=b.get("scenario"):raise ValueError("different scenario")
     for r in (a,b):
         if r.get('instrumented'):
             raise ValueError('diagnostic recording')
@@ -43,6 +45,12 @@ def validate(a,b):
             raise ValueError("CPU")
         if any(not (0<s["seconds"]<3600 and s["process"]) for s in r["samples"]):
             raise ValueError("invalid measurement")
+        if r.get("scenario"):
+            name=r["scenario"]
+            expected=["Text"]+(["Data"] if name in ("Models","Actors") else [])+[name]
+            if (name not in SCENARIOS or [s["name"] for s in r["samples"]]!=expected
+                    or r["samples"][-1]["check"]!="priority-action"):
+                raise ValueError("wrong priority workflow")
         if r["actions"] and "Data" in r["modules"]:
             expected=["Actors","Effects","Abilities","Behaviors","Models","Weapons","Validators","Units",
                       "search","clear","fields","XML View","Table View"]
@@ -68,6 +76,8 @@ def validate(a,b):
         raise ValueError("missing action")
     for x,y in zip(a["samples"],b["samples"]):
         for key in ("name","check","evidence"):
+            if x.get("xml_before")!=y.get("xml_before"):
+                raise ValueError("different starting view")
             if not x[key] or x[key]!=y[key]:
                 raise ValueError(x["name"]+" different "+key)
         if x["name"]=="Terrain" and not any(i==1442 and count>0 for i,count in x["evidence"][1]):
@@ -154,14 +164,14 @@ th{background:#1d3454;color:white}td:first-child,th:first-child{text-align:left}
 .win{color:#087454;background:#e7f8f2}.loss{color:#973730;background:#fff0eb}
 small{overflow-wrap:anywhere}tr:last-child{font-weight:bold}</style>
 <header>SC2 EDITOR ACCELERATION · V17 / 98745</header><h1>Время до ответа редактора</h1>
-<p>Изолированный рабочий стол, Vulkan. Пробная серия. Включение в Auto заблокировано.
+<p>Пробная серия. Включение в Auto заблокировано.
 Первый кадр и задержка физического ввода не подтверждены. Отрицательная разница означает сокращение ожидания.
 Для малой выборки p95 практически равен максимуму.</p>"""
     esc=lambda x:html.escape(str(x))
     if through:
         report+=f'<p><b>Срез до {esc(through)} включительно.</b> Последующие этапы исключены во всех запусках.</p>'
     if rows:
-        report+=f"<p>{esc(basename(runs))} · {esc(key[0])} · {len(rows)} пар</p><small>DLL SHA-256 {esc(key[1])}</small>"
+        report+=f"<p>{esc(basename(runs))} · {esc(key[3])} · {esc(key[0])} · {len(rows)} пар</p><small>DLL SHA-256 {esc(key[1])}</small>"
         report+="<table><tr>"+"".join("<th>"+esc(h)+"</th>" for h in headers)+"</tr>"
         for row in data:
             report+="<tr>"
@@ -203,6 +213,8 @@ def verify():
 
 
 def baseline(opts):
+    if opts.scenario and (opts.actions or opts.reopen or opts.browse or opts.modules is not None):
+        raise ValueError("use one scenario per fresh process")
     if opts.variant=="v17+archive" and not opts.browse:
         raise ValueError("archive requires --browse")
     if opts.etw and opts.pairs:
@@ -223,6 +235,8 @@ def baseline(opts):
         folder=series/str(i+1)
         paths.append(folder)
         args=[sys.executable,"-X","utf8","-B",ROOT/"live17.py",folder,opts.map.resolve(),variant,"--dll",DLL]
+        args.extend(["--backend",opts.backend])
+        if opts.scenario:args.extend(["--scenario",opts.scenario])
         if opts.etw:args.append('--etw')
         if opts.actions:args.append("--actions")
         if opts.reopen:args.append("--reopen")
@@ -233,6 +247,9 @@ def baseline(opts):
         if status:
             print("Series stopped, run excluded",folder)
             return status
+    if opts.etw and opts.scenario:
+        from hot17 import report
+        report(paths[0])
     return compare(paths,series) if opts.pairs else 0
 
 
@@ -240,7 +257,15 @@ def main():
     parser=argparse.ArgumentParser()
     subs=parser.add_subparsers(dest="action",required=True)
     for key in ("verify","replay"):subs.add_parser(key)
+    diagnostic=subs.add_parser("profile")
+    diagnostic.add_argument("--scenario",choices=SCENARIOS,required=True)
+    diagnostic.add_argument("--map",type=Path,default=DUST)
+    diagnostic.add_argument("--backend",choices=("legacy","vulkan"),default="legacy")
+    diagnostic.add_argument("--variant",default="original")
+    diagnostic.set_defaults(actions=False,reopen=False,browse=False,modules=None,etw=True,pairs=0)
     run=subs.add_parser("baseline")
+    run.add_argument("--scenario",choices=SCENARIOS)
+    run.add_argument("--backend",choices=("legacy","vulkan"),default="legacy")
     run.add_argument("--map",type=Path,default=DUST)
     run.add_argument("--etw",action="store_true")
     run.add_argument("--actions",action="store_true")
@@ -255,7 +280,7 @@ def main():
     report.add_argument("--out",type=Path,default=HOME/"report/manual")
     opts=parser.parse_args()
     if opts.action=="compare":return compare(opts.paths,opts.out,opts.through)
-    if opts.action=="baseline":return baseline(opts)
+    if opts.action in ("baseline","profile"):return baseline(opts)
     return verify() if opts.action=="verify" else replay()
 
 

@@ -191,7 +191,7 @@ def worker_desktop(result):
         m.set_desk(original)
         m.close_desk(d)
 
-def run(origin=None, index_path=None):
+def run(origin=None, index_path=None, *, backend='vulkan'):
     if not toolkit.local_sdk():raise RuntimeError("Missing laboratory SDK")
     directory.mkdir(parents=True)
     if origin is None:origin=ROOT.parent/".work/fixtures/DustlineJunction.SC2Map"
@@ -211,8 +211,8 @@ def run(origin=None, index_path=None):
         os.environ.update(SC2_CATALOG_LOG=str(directory/"native.log"),SC2_LAB_CATALOG="1",SC2_ACCEL_CATALOG_HOST=str(exe),SC2_V13_MARKS=str(directory/"events.csv"))
     with toolkit.worker() as (call,session):
         started=clock()
-        result=call("/editor/start",dict(template=str(copy),render_backend="vulkan",startup_module="text",view_only=True))
-        assert result["renderBackend"]=="vulkan"
+        result=call("/editor/start",dict(template=str(copy),render_backend=backend,startup_module="text",view_only=True))
+        if result["renderBackend"]!=backend:raise RuntimeError("Renderer mismatch")
         note("launched",clock()-started)
         with worker_desktop(result) as desk:
             measure(result["pid"],desk,started)
