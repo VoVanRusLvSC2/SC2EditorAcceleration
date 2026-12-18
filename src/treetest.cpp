@@ -73,6 +73,8 @@ void bench(unsigned count,unsigned arm,int rep,const Words& labels){
     HWND h=t.h;
     const unsigned groups=layout?354:133;
     std::vector<HTREEITEM> nodes(count);
+    ULONG64 cycles0=0,cycles1=0;
+    require(QueryThreadCycleTime(GetCurrentThread(),&cycles0)!=FALSE,"Cycles before");
     auto start=Clock::now();
     SendMessageW(h,WM_SETREDRAW,FALSE,0);
     uint64_t sum=0;
@@ -109,15 +111,28 @@ void bench(unsigned count,unsigned arm,int rep,const Words& labels){
     require(visited+groups+1==count && TreeView_GetCount(h)==count,"Count");
     const unsigned hits=opening18::current.virtualRows;
     if(arm==2)require(hits>count/2,"Inactive insertion test");
+    auto navigate=ms(second);
+    auto redrawStart=Clock::now();
     SendMessageW(h,WM_SETREDRAW,TRUE,0);
+    auto redraw=ms(redrawStart);
+    auto rootStart=Clock::now();
     require(TreeView_Expand(h,nodes[0],TVE_EXPAND)!=FALSE,"Expand root");
+    auto rootExpand=ms(rootStart);
+    auto groupStart=Clock::now();
     auto parent=nodes[1+((count-1)%groups)];
     require(TreeView_Expand(h,parent,TVE_EXPAND)!=FALSE,"Expand group");
+    auto groupExpand=ms(groupStart);
+    auto selectStart=Clock::now();
     require(TreeView_SelectItem(h,nodes.back()) && TreeView_GetSelection(h)==nodes.back() &&
             t.text(nodes.back())==labels.back(),"Select");
+    auto selectTime=ms(selectStart);
     auto use=ms(second);auto total=ms(start);
+    require(QueryThreadCycleTime(GetCurrentThread(),&cycles1)!=FALSE,"Cycles after");
+    auto removeStart=Clock::now();
     require(!IsWindowVisible(h) && TreeView_DeleteAllItems(h) && t.removed==count && sum==t.released,"Delete notifications");
-    std::cout<<count<<","<<rep<<","<<arm<<","<<build<<","<<use<<","<<total<<","<<hits<<","<<t.removed<<"\n"<<std::flush;
+    std::cout<<count<<","<<rep<<","<<arm<<","<<build<<","<<use<<","<<total<<","<<hits<<","<<t.removed
+             <<","<<navigate<<","<<redraw<<","<<rootExpand<<","<<groupExpand<<","<<selectTime
+             <<","<<double(cycles1-cycles0)/1e6<<","<<ms(removeStart)<<"\n"<<std::flush;
 }
 }
 int main(int argc,char** argv){
@@ -129,14 +144,19 @@ int main(int argc,char** argv){
             SetEnvironmentVariableW(name,L"1");
         SetEnvironmentVariableW(L"SC2_V18_CAPTIONS",L"0");
         for(unsigned arm:{0u,1u,2u})verify(arm);
-        int pairs=argc==2?std::stoi(argv[1]):1;
+        const bool paired=argc==3 && std::string(argv[2])=="--paired";
+        require(argc<=2 || paired,"Usage: treetest018 [repetitions [--paired]]");
+        int pairs=argc>=2?std::stoi(argv[1]):1;
         require(pairs>=0 && pairs<=30,"Expected 0 to 30 repetitions");
-        std::cout<<"rows,series,arm,first_ms,second_ms,total_ms,hits,removed\n";
+        std::cout<<"rows,series,arm,first_ms,second_ms,total_ms,hits,removed,navigate_ms,redraw_ms,root_ms,group_ms,select_ms,thread_mcycles,delete_ms\n";
         for(unsigned n:{4263u,21896u}){
             Words labels;
             for(unsigned i=0;i<n;++i)labels.push_back(L"Ветка / "+std::to_wstring(i));
-            for(int i=0;i<pairs;++i)for(int k=0;k<3;++k)
-                bench(n,unsigned((i+(i%2?2:1)*k)%3),i+1,labels);
+            for(int i=0;i<pairs;++i)for(int k=0;k<(paired?2:3);++k){
+                // Keep heavy native control teardown out of the paired comparison.
+                auto arm=paired?1+(i+k)%2:(i+(i%2?2:1)*k)%3;
+                bench(n,unsigned(arm),i+1,labels);
+            }
         }
         return 0;
     }catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}
