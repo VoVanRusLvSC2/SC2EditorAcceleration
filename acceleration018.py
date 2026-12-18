@@ -15,6 +15,7 @@ DLL = HOME / "bin/SC2EditorCatalog018.dll"
 WIDTHS = (1, 2, 4, 8, 12)
 EXTRA = ("captions", "reserve", "data-snapshot", "tree-pages","tree-params")
 FEATURES = (*old.FEATURES, *EXTRA)
+LAUNCH_ONLY = ("startup-index",)
 BASE = ("layout-tree", "trigger-tree", "data-visible", "priority")
 PROMOTED = ()
 
@@ -59,29 +60,71 @@ def select(mode, features=(), workers=None):
     return (*BASE, "captions", "reserve", "data-snapshot", "data-index", "data-parallel"), (8 if mode == "Performance" else 12)
 
 
+def launch(cmd, module, features, workers, started, monitor=False):
+    if len(set(features)) != len(features):
+        raise ValueError("duplicate feature")
+    if not set(features) <= set(FEATURES + LAUNCH_ONLY):
+        raise ValueError("unknown feature")
+    if features:
+        confirmed()
+        if workers not in WIDTHS:
+            raise ValueError("invalid worker count")
+    path = Path(cmd[cmd.index("-loadfile")+1]) if "-loadfile" in cmd else None
+    inner = tuple(x for x in features if x not in LAUNCH_ONLY)
+    flags = settings(inner, workers) if inner else {}
+    direct = not inner or (path is not None and inner == ("map-open",))
+    if monitor:
+        folder = HOME/"observations"
+        folder.mkdir(parents=True,exist_ok=True)
+        stem = folder/(str(time.time_ns())+"-"+str(os.getpid()))
+        os.environ.update(SC2_ACCEL_LAUNCH_LOG=str(stem)+".jsonl", SC2_V13_MARKS=str(stem)+".csv")
+    os.environ["SC2_V13_REPORT"] = str(int(monitor))
+    log = catalog_launch.record
+    log("launcher18",features=features,workers=workers,started=started,direct=direct,module=module)
+    if direct:
+        # Keep even the optional archive module import off the process creation path.
+        process = subprocess.Popen(cmd,cwd=Path(cmd[0]).parent)
+        log("editor-created",pid=process.pid,hook=False)
+        if features:
+            from startup018 import Startup
+            tasks = Startup(log)
+            try:
+                tasks.start(path,module,features,workers)
+                if monitor:
+                    old.monitor(process.pid,started,log,identify=old.window_label)
+            finally:
+                tasks.close(timeout=0 if monitor else 2)
+        elif monitor:
+            old.monitor(process.pid,started,log,identify=old.window_label)
+        return
+    from startup018 import Startup
+    tasks = Startup(log)
+    try:
+        os.environ.update(flags)
+        catalog_launch.LIBRARY = DLL
+        with OpeningIdentity(cmd[0]) as identity:
+            tasks.start(path,module,features,workers)
+            with catalog_launch.start_editor(cmd,pending=identity,controls17=True) as pid:
+                old.monitor(pid,started,log,identify=old.window_label)
+    finally:
+        tasks.close()
+
+
 def main():
+    started = time.perf_counter()
     parser = argparse.ArgumentParser()
     parser.add_argument("map", type=Path, nargs="?")
     parser.add_argument("--module", choices=FLAGS, default="Text")
     parser.add_argument("--mode", choices=("Original","Auto","Experimental","Performance","Maximum"), default="Auto")
     parser.add_argument("--workers", type=int, choices=WIDTHS)
-    parser.add_argument("--enable", nargs="+", choices=FEATURES)
+    parser.add_argument("--enable", nargs="+", choices=(*FEATURES,*LAUNCH_ONLY))
+    parser.add_argument("--monitor", action="store_true")
     opts = parser.parse_args()
     features, workers = select(opts.mode, opts.enable or (), opts.workers)
     cmd = command(opts.map, opts.module) if opts.map else [
         (catalog_launch.GAME / "Support64/SC2Editor_x64.exe").resolve(strict=True), "-product", "SC2"]
-    if not features:
-        print("0.18 Preview. Штатный запуск без DLL.")
-        subprocess.Popen(cmd, cwd=Path(cmd[0]).parent)
-        return
-    confirmed()
-    flags = settings(features, workers)
-    catalog_launch.LIBRARY = DLL.resolve(strict=True)
-    os.environ.update(flags, SC2_V13_REPORT="0")
     print("0.18 Preview", opts.mode, workers, *features, flush=True)
-    with OpeningIdentity(cmd[0]) as identity:
-        with catalog_launch.start_editor(cmd, pending=identity, controls17=True) as pid:
-            old.monitor(pid, time.perf_counter(), catalog_launch.record, identify=old.window_label)
+    launch(cmd, opts.module, features, workers, started, opts.monitor)
 
 
 if __name__ == "__main__":

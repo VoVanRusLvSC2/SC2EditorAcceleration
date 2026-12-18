@@ -480,7 +480,7 @@ def compare(folders):
 
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument("action",choices=("run","review","replay","profile","suite","gate","compare"))
+    parser.add_argument("action",choices=("startup","run","review","replay","profile","suite","gate","compare"))
     parser.add_argument("folder",type=Path)
     parser.add_argument("--against",type=Path,nargs="+")
     parser.add_argument("--workers",type=int,choices=v18.WIDTHS,default=2)
@@ -495,6 +495,10 @@ def main():
     opts.folder=opts.folder.resolve()
     if not 1<=opts.pairs<=1000:
         parser.error("invalid sample count")
+    if opts.action=="startup":
+        from replay_startup018 import run as startup_replay
+        startup_replay(opts.folder,opts.pairs,DLL)
+        return 0
     if opts.action=="replay":
         replay(opts.folder,list(dict.fromkeys(opts.sweep or [opts.workers])),opts.pairs)
         return 0
