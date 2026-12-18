@@ -96,7 +96,7 @@ def content_digest(root,scenario,check):
     return result
 
 
-def trial(folder,path,variant,scenario):
+def trial(folder,path,variant,scenario,idle=None):
     if scenario not in SCENARIOS or editors():raise ValueError("occupied or invalid desktop")
     desk=win.thread_desk(win.kernel.GetCurrentThreadId())
     if desktop_name(desk)!="Default":raise RuntimeError("not primary")
@@ -112,7 +112,7 @@ def trial(folder,path,variant,scenario):
     if data["editor"]!=catalog_launch.SUPPORTED or digest(copy)!=data["digest"]:
         raise ValueError("unverified image or map")
     bg=Background()
-    initial=last_input()
+    initial=last_input() if idle is None else int(idle)
     def save():
         data["load"]=bg.samples
         (folder/"run.json").write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding="utf8")

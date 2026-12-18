@@ -134,6 +134,9 @@ def run(opts,validate,digest):
     settings(variant.split("+")[1:])
     if opts.primary and opts.backend!="legacy":raise ValueError("primary always uses the installed renderer")
     if opts.primary and opts.pairs<20:raise ValueError("use 20 or more primary pairs")
+    if opts.primary:
+        from foreground17 import last_input
+        idle=last_input()
     folder=HOME/"suites"/time.strftime("%Y%m%d-%H%M%S")
     folder.mkdir(parents=True)
     spec=dict(build=digest(DLL),variant=variant,primary=opts.primary,pairs=opts.pairs)
@@ -149,7 +152,10 @@ def run(opts,validate,digest):
                     d=folder/name/scenario/str(i)/side
                     args=[sys.executable,"-B","-X","utf8"]
                     if opts.primary:
-                        args.extend([ROOT/"foreground17.py",d,source,arm,scenario])
+                        if last_input()!=idle:
+                            print("Input detected between trials. Stopping.")
+                            return 2
+                        args.extend([ROOT/"foreground17.py",d,source,arm,scenario,str(idle)])
                     else:
                         args.extend([ROOT/"live17.py",d,source,arm,"--dll",DLL,
                                      "--scenario",scenario,"--backend",opts.backend])
