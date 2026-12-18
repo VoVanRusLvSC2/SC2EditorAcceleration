@@ -46,18 +46,24 @@ def verify(research, path, stages):
             groups.setdefault(name,set()).update(range(start,end))
     if len(seen) != 102 or "0x18717ad" not in spans[0x2b283c0]["call_sites"]:
         raise ValueError("unexpected 98745 dataset")
-    # P961 includes P959 and P960. Some PE ranges include trailing tables.
+    # P962 includes the earlier P959 to P961 handler chain. Some PE ranges include trailing tables.
     # Check the whole span against the runtime image, count code bytes only.
     extra = {int(x["rva"],16): x for x in map(json.loads, stages.read_text().splitlines())}
-    reference = json.loads((research/"hex961_98745.json").read_text(encoding="utf-8"))
-    rows = [r for r in table(research/"views961.csv") if r["build"] == "98745"]
+    reference = json.loads((research/"hex962_98745.json").read_text(encoding="utf-8"))
+    rows = [r for r in table(research/"views962.csv") if r["build"] == "98745"]
     names = {r["name"] for r in rows}
     initial = {"dispatch","resume","stageThree","stageSeven"}
-    if len(names)!=30 or not initial.union({"start","stageFive","sweep","mark","activate","deactivate"}) <= names:
+    slots = {"slotList","slotKind","lookupKind","initKinds","fourCC","option740","option750","option760","option770"}
+    if len(names)!=40 or not initial.union(slots,{"stackProbe"},{"start","stageFive","sweep","mark","activate","deactivate"}) <= names:
         raise ValueError("unexpected pipeline")
     for r in rows:
         base = int(r["rva"],16)
         n = int(r["length"])
+        if r["name"]=="stackProbe":
+            # Shared compiler helper, no causal attribution to this operation.
+            if base!=0x270af00 or n!=81 or extra[base]["span_sha256"]!=r["sha256"]:
+                raise ValueError("unverified compiler helper")
+            continue
         check = reference[r["rva"]]
         if (extra[base]["span_sha256"] != r["sha256"] or not check.get("code") or
                 int(check["end"],16)!=base+n or int(extra[base]["end"],16)!=base+n):
@@ -65,7 +71,7 @@ def verify(research, path, stages):
         low, high = map(lambda x:int(x,16),extra[base]["ida_extent"])
         if low != base or not low < high <= base+n:
             raise ValueError("wrong code extent")
-        group = ("pipeline" if r["name"] in initial else
+        group = ("slots" if r["name"] in slots else "pipeline" if r["name"] in initial else
                  "nodes" if r["name"] in {"mark","increment","bump","sweep","deactivate","activate"}
                  else "handlers")
         groups.setdefault(group,set()).update(range(base,high))
@@ -128,7 +134,7 @@ if __name__ == "__main__":
     p.add_argument("--research",type=Path,default=RESEARCH)
     p.add_argument("--folder",type=Path,default=P20)
     p.add_argument("--ida",type=Path,default=HOME/"startup958/results.jsonl")
-    p.add_argument("--stages",type=Path,default=HOME/"startup961/results.jsonl")
+    p.add_argument("--stages",type=Path,default=HOME/"startup962/results.jsonl")
     args = p.parse_args()
     rows = list(analyze(args.research,args.folder,args.ida,args.stages))
     with args.out.open("x",encoding="utf8",newline="") as out:
