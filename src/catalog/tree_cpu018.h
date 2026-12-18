@@ -83,6 +83,26 @@ void virtualParam(Link& link,Value& value,bool write) noexcept{
     else value=link.param;
 }
 
+// No native row exists yet. The same values must be used at realization.
+template<class Slot,class Item>
+void virtualIcons(Slot& slot,Item& item,bool write) noexcept{
+    if(write){
+        slot.image=item.iImage;slot.selected=item.iSelectedImage;slot.icons=true;
+    }else{
+        item.iImage=slot.image;item.iSelectedImage=slot.selected;
+    }
+}
+// Only a pure TVIF_TEXT assignment on a virtual module node is eligible.
+// Empty strings are real values. Reject callback sentinels in the caller.
+template<class Row,class MakeLabel>
+bool virtualText(Row& row,const wchar_t* text,MakeLabel make){
+    auto length=wcsnlen_s(text,511);
+    if(length>510 || !row.text)return false;
+    const std::wstring_view value(text,length);
+    if(*row.text!=value)row.text=make(value);
+    return true;
+}
+
 // Operation-local, bounded storage for a verified font/DPI and text epoch.
 // No persistent handles or renderer state. Keep negative outcomes uncached.
 struct TextMetrics {

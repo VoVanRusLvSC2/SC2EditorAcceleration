@@ -137,6 +137,28 @@ int main(){
         virtualParam(link,value,false);
         check(link.known && value==x);
     }
+    struct Slot { int image=0,selected=0;bool icons=false; } slot;
+    struct Item { int iImage=0,iSelectedImage=0; } item;
+    for(auto i:{0,1,-1,65536}){
+        item={i,i+7};
+        virtualIcons(slot,item,true);
+        item={};
+        virtualIcons(slot,item,false);
+        check(slot.icons && item.iImage==i && item.iSelectedImage==i+7);
+    }
+    CaptionPages pages;
+    struct Text {CaptionPages::Label text;} row{pages.make(L"node")};
+    auto old=row.text;
+    unsigned builds=0;
+    auto make=[&](std::wstring_view name){++builds;return pages.make(name);};
+    check(virtualText(row,L"node",make) && !builds && old==row.text);
+    check(virtualText(row,L"",make) && builds==1 && row.text->empty());
+    std::wstring longLabel(510,L'я');
+    check(virtualText(row,longLabel.c_str(),make) && *row.text==longLabel);
+    longLabel.push_back(L'Q');
+    check(!virtualText(row,longLabel.c_str(),make) && builds==2 && row.text->size()==510);
+    pages.reset();
+    check(*old==L"node" && row.text->size()==510);
     verifySlots();
     verifyMetrics();
     verifyPublish();

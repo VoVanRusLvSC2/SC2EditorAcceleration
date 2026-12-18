@@ -64,6 +64,22 @@ struct Scene15 {
 #endif
         return model->label(i,p,text);
     }
+#ifdef SC2_V18
+    bool writeVirtual(unsigned i,const wchar_t* text){
+        auto& row=model->rows[i];
+        auto prior=row.text;
+        if(!opening018::virtualText(row,text,[&](std::wstring_view value){
+            if(usePages && !lanes){
+                auto label=pages.make(value);
+                ++pageLabels;
+                return label;
+            }
+            return caption(i,row.parent,text);
+        }))return false;
+        if(row.text!=prior){model->dirty=true;model->matched=false;}
+        return true;
+    }
+#endif
     const void* internal=nullptr;
     // Validated edges of the last hierarchy. No UI handles or owner
     // pointers survive reset. Track the previous sibling by ordinal.

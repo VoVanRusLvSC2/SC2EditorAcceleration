@@ -8,7 +8,7 @@ struct Reads {
     std::shared_ptr<catalog::Scene15> tree;
     unsigned navigation=0,params=0,captions=0;
     bool direct=false;
-    unsigned firstReads=0,writes=0;
+    unsigned firstReads=0,writes=0,images=0,texts=0;
 };
 inline thread_local Reads current;
 static LRESULT CALLBACK route(HWND h,UINT m,WPARAM wp,LPARAM lp);
@@ -22,6 +22,8 @@ static void finish(bool destroy){
         catalog::sessionMark(r.tree->module==1?"layout18-read":"trigger18-read",int(r.navigation),r.params);
         if(r.direct)catalog::sessionMark(r.tree->module==1?"layout18-param":"trigger18-param",
                                         int(r.firstReads),r.writes);
+        if(r.images || r.texts)catalog::sessionMark(r.tree->module==1?"layout18-content":"trigger18-content",
+                                                int(r.images),r.texts);
         catalog::sessionMark("tree18-label",int(r.captions),restored);
     }
     // Never unlink a later subclass. Remain a transparent forwarder until destruction.
@@ -55,6 +57,22 @@ static LRESULT CALLBACK route(HWND h,UINT m,WPARAM wp,LPARAM lp){
             if(s->owns(item.hItem)){
                 auto i=s->index(item.hItem);
                 auto& link=s->model->links[i];
+                if(r.direct && !s->slots[i].actual){
+                    if(item.mask==(TVIF_IMAGE|TVIF_SELECTEDIMAGE)){
+                        opening018::virtualIcons(s->slots[i],item,m==TVM_SETITEMW);
+                        ++r.images;
+                        return TRUE;
+                    }
+                    if(m==TVM_SETITEMW && item.mask==TVIF_TEXT && catalog::validText(item.pszText)){
+                        // No native messages, state or height changes are handled here.
+                        try{
+                            if(s->writeVirtual(unsigned(i),item.pszText)){
+                                ++r.texts;
+                                return TRUE;
+                            }
+                        }catch(...){ /* let the normal tree path try */ }
+                    }
+                }
                 if(r.direct && item.mask==TVIF_PARAM && !s->slots[i].actual &&
                    (m==TVM_SETITEMW || !link.known)){
                     const bool write=m==TVM_SETITEMW;
