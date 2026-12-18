@@ -734,6 +734,7 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
             bool activated=false,localTree=false,hostReady=false;
             uint64_t directInserts=0,captionHits=0,displayQueued=0,displayReady=0;
             uint64_t avoided=0,categoryFonts=0,poolHits=0,peakWorkers=0;
+            uint64_t queuedLabels=0,stagedLabels=0,carriedLabels=0,prevHits=0,prevReads=0;
             if(loaded && fs::is_regular_file(marks)){
                 fs::copy_file(marks,dest/L"events.csv");
                 std::ifstream events(dest/L"events.csv");
@@ -754,6 +755,21 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
                         auto count=std::stoull(row.substr(end+1));
                         if(event=="data18-pool")poolHits+=count;
                         else peakWorkers=(std::max)(peakWorkers,count);
+                    }
+                    const bool queued=(!tree && event=="data18-queued") ||
+                        (scenario==L"UI" && event=="layout18-queued") ||
+                        (scenario==L"Triggers" && event=="trigger18-queued");
+                    const bool sibling=(scenario==L"UI" && event=="layout18-prev") ||
+                        (scenario==L"Triggers" && event=="trigger18-prev");
+                    if(queued || sibling || (!tree && event=="data18-carried")){
+                        const auto split=row.find(',',end+1);
+                        require(split!=row.npos,"Missing opening counter");
+                        const auto count=std::stoull(row.substr(end+1,split-end-1));
+                        const auto total=std::stoull(row.substr(split+1));
+                        require(count<=total,"Invalid opening counter");
+                        if(queued){queuedLabels+=count;stagedLabels+=total;}
+                        else if(sibling){prevHits+=count;prevReads+=total;}
+                        else carriedLabels+=count;
                     }
                     if(event=="data18-pool-fallback" || event=="captions18-fallback")
                         throw std::runtime_error("Worker index fallback");
@@ -793,6 +809,9 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
             if(plan.has(L"tree-local") && (scenario==L"UI" || scenario==L"Triggers"))
                 activated=activated && localTree;
             if(loaded && !hostReady)activated=false;
+            out<<"labels_queued,"<<queuedLabels<<"\nlabels_staged,"<<stagedLabels
+               <<"\nlabels_carried,"<<carriedLabels<<"\nprevious_hits,"<<prevHits
+               <<"\nprevious_reads,"<<prevReads<<'\n';
             out<<"pool_cell_hits,"<<poolHits<<"\npeak_index_workers,"<<peakWorkers<<'\n';
             out<<"remaining_virtual,"<<avoided<<"\ncategory_font_hits,"<<categoryFonts<<'\n';
             out<<"parallel_caption_hits,"<<captionHits<<"\ndisplay_queued_rows,"<<displayQueued
