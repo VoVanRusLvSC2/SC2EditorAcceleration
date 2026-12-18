@@ -2,6 +2,9 @@
 #define SC2_INDEX14
 #define SC2_SCENE15
 #include "catalog_controls.h"
+#ifdef SC2_V17
+#include "catalog_tree17.h"
+#endif
 #include <cassert>
 #include <thread>
 static int deleted=0;
@@ -135,6 +138,50 @@ static void check(){
         other.rows=update.rows;
         compare(update,other,&original);
     }
+    // Validate the default (null) insertion position against native comctl32.
+    auto reference=control(WC_TREEVIEW,80);
+    auto lazy=control(WC_TREEVIEW,18);
+    assert(SetEnvironmentVariableW(L"SC2_V17_LAYOUT_TREE",L"1"));
+    tree17::attach(lazy,true);
+    DWORD_PTR shadowData=0;
+    assert(GetWindowSubclass(lazy,catalog::treeProc,1,&shadowData));
+    auto module=reinterpret_cast<catalog::Tree*>(shadowData)->scene;
+    assert(module && module->module==1);
+    auto append=[](HWND t,HTREEITEM parent,int i,HTREEITEM after=nullptr){
+        TVINSERTSTRUCTW arg{};
+        arg.hParent=parent;arg.hInsertAfter=after;
+        std::wstring name=std::to_wstring(i);
+        arg.item.mask=TVIF_TEXT;
+        arg.item.pszText=name.data();
+        auto id=TreeView_InsertItem(t,&arg);
+        assert(id);
+        return id;
+    };
+    auto label=[](HWND t,HTREEITEM entry){
+        TVITEMW info{};wchar_t text[32]{};
+        info.mask=TVIF_TEXT;info.hItem=entry;info.pszText=text;info.cchTextMax=32;
+        assert(TreeView_GetItem(t,&info));return std::wstring(text);
+    };
+    for(int round=0;round<2;++round){
+        auto left=append(reference,TVI_ROOT,10);
+        auto right=append(lazy,TVI_ROOT,10);
+        for(int i=0;i<800;++i){append(reference,left,i%23);append(lazy,right,i%23);}
+        append(reference,left,1234,TVI_FIRST);append(lazy,right,1234,TVI_FIRST);
+        append(reference,left,3456,TreeView_GetChild(reference,left));
+        append(lazy,right,3456,TreeView_GetChild(lazy,right));
+        assert(TreeView_GetCount(lazy)==803 && module->created==1);
+        auto a=TreeView_GetChild(reference,left),b=TreeView_GetChild(lazy,right);
+        for(int i=0;i<802;++i){
+            assert(a && b && label(reference,a)==label(lazy,b));
+            assert(TreeView_GetParent(lazy,b)==right);
+            a=TreeView_GetNextSibling(reference,a);b=TreeView_GetNextSibling(lazy,b);
+        }
+        assert(!a && !b);
+        assert(TreeView_Expand(lazy,right,TVE_EXPAND));
+        assert(module->created==803);
+        assert(TreeView_DeleteAllItems(reference) && TreeView_DeleteAllItems(lazy));
+    }
+    DestroyWindow(reference);DestroyWindow(lazy);
     s->archive=true;
     auto archive=add(TVI_ROOT,1);
     HTREEITEM last=nullptr;

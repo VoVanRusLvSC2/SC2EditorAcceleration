@@ -3,6 +3,9 @@
 #include "catalog_jump16.h"
 #include "catalog_opening16.h"
 #include "catalog_links16.h"
+#ifdef SC2_V17
+#include "catalog_tree17.h"
+#endif
 namespace first16 {
 static thread_local HHOOK hook=nullptr;
 static thread_local HWND candidate=nullptr;
@@ -75,6 +78,10 @@ static LRESULT CALLBACK begin(int c,WPARAM wp,LPARAM lp){
                     catalog::sessionMark("opening16-profile",int(layout)+2*int(triggers),!x.hInsertAfter?0:x.hInsertAfter==TVI_LAST?1:2);
                     if(layout!=triggers && ((layout && catalog::feature(L"SC2_ACCEL_UI") && catalog::feature(L"SC2_V11_UI")) ||
                        (triggers && catalog::feature(L"SC2_ACCEL_TRIGGERS") && catalog::feature(L"SC2_V11_TRIGGERS")))){
+#ifdef SC2_V17
+                        if(tree17::enabled(layout))tree17::attach(m.hwnd,layout);
+                        else
+#endif
                         if(optedIn(L"SC2_V16_LINKS")){
                             if(links16::attach(m.hwnd))catalog::sessionMark("links16-attached",layout?1:2);
                         }else if(catalog::feature(L"SC2_V16_TREE") && opening16::attach(m.hwnd))
@@ -103,7 +110,11 @@ static bool control(HWND h,const CREATESTRUCTW& create){
            !catalog::feature(L"SC2_V11_DATA"))return false;
         if(catalog::feature(L"SC2_V16_CELLS"))created(h,id);
     }else{
-        if(!catalog::feature(L"SC2_V16_TREE") && !optedIn(L"SC2_V16_LINKS"))return false;
+        if(!catalog::feature(L"SC2_V16_TREE") && !optedIn(L"SC2_V16_LINKS")
+#ifdef SC2_V17
+            && !tree17::enabled(true) && !tree17::enabled(false)
+#endif
+            )return false;
         created(h,id);
     }
     return true;

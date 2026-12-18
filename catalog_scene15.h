@@ -16,6 +16,7 @@ struct Scene15 {
     bool flat=false,clearing=false;
 #ifdef SC2_V17
     bool archive=false;
+    unsigned module=0;
 #endif
     const void* internal=nullptr;
     // Validated edges of the last hierarchy. No UI handles or owner
@@ -75,14 +76,14 @@ struct Scene15 {
         internal=saved;
         return r;
     }
-    bool realize(unsigned i){
+    bool realize(unsigned i,HTREEITEM after=TVI_LAST){
         if(slots[i].actual)return true;
         auto p=model->rows[i].parent;
         auto generation=base;
         if(p && (!realize(p-1) || base!=generation))return false;
         TVINSERTSTRUCTW x{};
         x.hParent=p?slots[p-1].actual:TVI_ROOT;
-        x.hInsertAfter=TVI_LAST;
+        x.hInsertAfter=after;
         auto& item=x.item;
         item.mask=TVIF_TEXT|TVIF_PARAM|TVIF_CHILDREN;
         auto label=model->rows[i].text;
@@ -127,7 +128,16 @@ struct Scene15 {
     }
     bool flush(){
         if(flat)return true;
-        for(unsigned i=0;i<slots.size();++i)if(!realize(i))return false;
+        for(unsigned i=0;i<slots.size();++i){
+#ifdef SC2_V17
+            if(module && !slots[i].actual){
+                // Ordinal insertion order may differ from final sibling order.
+                if(!ensure(key(i)))return false;
+                continue;
+            }
+#endif
+            if(!realize(i))return false;
+        }
         flat=true;
         model->valid=false;
         sessionMark("scene-eager",created);
@@ -136,6 +146,13 @@ struct Scene15 {
     void submit(){
 #ifdef SC2_V17
         // The archive tree is not a Cutscene model. No shared on-disk index.
+        if(module){
+            if(!reported && !slots.empty()){
+                sessionMark(module==1?"layout17-built":"trigger17-built",unsigned(slots.size()),created);
+                reported=true;
+            }
+            return;
+        }
         if(archive){
             if(!reported && !slots.empty()){
                 sessionMark("archive17-built",unsigned(slots.size()),created);
@@ -168,8 +185,12 @@ struct Scene15 {
         appendRow(p,src.item.pszText);
         slots.emplace_back();
         if(!model->valid)return 0;
+        auto after=TVI_LAST;
+#ifdef SC2_V17
+        if(module && src.hInsertAfter)after=native(src.hInsertAfter);
+#endif
         if(!p || slots[p-1].open){
-            if(!realize(i)){
+            if(!realize(i,after)){
                 if(base+2*i==UINT_PTR(id) && slots.size()==i+1){
                     auto& edge=skeleton[i];
                     auto& group=p?model->links[p-1]:model->root;
@@ -189,6 +210,23 @@ struct Scene15 {
             update.cChildren=1;
             if(!call(TVM_SETITEMW,&update))flush();
         }
+#ifdef SC2_V17
+        if(module && src.hInsertAfter && src.hInsertAfter!=TVI_LAST){
+            auto& group=p?model->links[p-1].last:model->root.last;
+            auto& first=p?model->links[p-1].first:model->root.first;
+            auto prior=skeleton[i].previous;
+            if(prior){
+                auto last=key(prior-1);
+                if(last!=src.hInsertAfter){
+                    model->links[prior-1].next=nullptr;
+                    group=last;
+                    auto& target=src.hInsertAfter==TVI_FIRST?first:model->links[index(src.hInsertAfter)].next;
+                    model->links[i].next=target;
+                    target=id;
+                }
+            }
+        }
+#endif
         return LRESULT(id);
     }
     void release(unsigned i){
@@ -219,7 +257,7 @@ struct Scene15 {
             if(!slots.empty())skeleton.resize(slots.size());
             slots.clear();back.clear();created=shared=0;reported=false;
 #ifdef SC2_V17
-            if(archive)model->dirty=false;
+            if(archive || module)model->dirty=false;
 #endif
             model->reset();
             flat=false;
@@ -245,7 +283,14 @@ struct Scene15 {
         if(msg==TVM_INSERTITEMW || msg==TVM_INSERTITEMA){
             if(!lp || clearing)return 0;
             auto& src=*reinterpret_cast<TVINSERTSTRUCTW*>(lp);
-            if(!flat && model->valid && msg==TVM_INSERTITEMW && src.hInsertAfter==TVI_LAST &&
+            if(!flat && model->valid && msg==TVM_INSERTITEMW &&
+#ifdef SC2_V17
+               (src.hInsertAfter==TVI_LAST || (module && (!src.hInsertAfter || src.hInsertAfter==TVI_FIRST ||
+                    (owns(src.hInsertAfter) && model->rows[index(src.hInsertAfter)].parent==
+                        (owns(src.hParent)?unsigned(index(src.hParent))+1:0))))) &&
+#else
+               src.hInsertAfter==TVI_LAST &&
+#endif
                (!src.hParent || src.hParent==TVI_ROOT || owns(src.hParent)) && src.item.mask==TVIF_TEXT &&
                validText(src.item.pszText) && wcsnlen_s(src.item.pszText,511)<=510 && slots.size()<
 #ifdef SC2_V17
@@ -380,7 +425,7 @@ static LRESULT sceneNotify(std::shared_ptr<Scene15> s,HWND h,UINT msg,WPARAM wp,
             try{if(!s->children(s->logical(n.itemNew.hItem)))return TRUE;}
             catch(...){sessionMark("scene-failure",hdr.code);return TRUE;}
         }
-        [[fallthrough]];
+        a=&n.itemOld.hItem;b=&n.itemNew.hItem;break;
     case TVN_ASYNCDRAW:a=&reinterpret_cast<NMTVASYNCDRAW*>(lp)->hItem;break;
     case TVN_SINGLEEXPAND:
     case TVN_ITEMEXPANDEDW:case TVN_ITEMEXPANDEDA:

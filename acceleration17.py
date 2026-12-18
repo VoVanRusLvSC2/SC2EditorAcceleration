@@ -14,7 +14,7 @@ from session13 import monitor, warm_install, module_name
 
 HOME=Path(os.environ.get("SC2_V17_HOME",r"L:\SC2_Acceleration\P279"))
 DLL=HOME/"bin/SC2EditorCatalog17.dll"
-FEATURES=("assets","grid","links","jump","scene","priority","archive")
+FEATURES=("assets","grid","links","jump","scene","priority","archive","layout-index","trigger-index","layout-tree","trigger-tree")
 PROMOTED=()
 
 def window_label(title):
@@ -30,7 +30,9 @@ def settings(features,workers=2):
         raise ValueError("Invalid V17 experiment")
     def flag(name):return str(int(name in features))
     grid=str(int(bool(set(features)&{"grid","jump"})))
-    return dict(SC2_ACCEL_CATALOG="1",SC2_V17_WORKERS=str(workers),
+    return dict(SC2_V17_LAYOUT_INDEX=flag("layout-index"),SC2_V17_TRIGGER_INDEX=flag("trigger-index"),
+                SC2_V17_LAYOUT_TREE=flag("layout-tree"),SC2_V17_TRIGGER_TREE=flag("trigger-tree"),
+                SC2_ACCEL_CATALOG="1",SC2_V17_WORKERS=str(workers),
                 SC2_V17_BROWSE=flag("archive"),SC2_V17_ARCHIVE=flag("archive"),SC2_V17_ASSETS=flag("assets"),SC2_V16_GRID=grid,
                 SC2_V16_FIRST_GRID=flag("grid"),SC2_V16_LINKS=flag("links"),
                 SC2_V16_TREE="0",SC2_V16_CELLS="0",SC2_V16_COMMANDS=flag("priority"),
