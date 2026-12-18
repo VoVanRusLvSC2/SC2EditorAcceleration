@@ -73,11 +73,12 @@ int main(){
     rows[411].parent=399;
     run("edit",rows,&old,false,false);
     rows.erase(rows.begin()+600,rows.begin()+3000);
-    run("deleted",rows,&old,false,true);
+    run("deleted",rows,&old,false,false);
     for(unsigned i=0;i<rows.size();++i) {
         rows[i].parent=(i%21)?i:0;
         if(i%5==1)rows[i].text=rows[i-1].text;
     }
-    run("nested",rows,&old,false,true);
+    run("nested",rows,nullptr,false,true);
+    run("changed",rows,&old,false,false);
     run("unchanged",old.rows,&old,false,false);
 }

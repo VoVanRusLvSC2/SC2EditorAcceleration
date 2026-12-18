@@ -120,9 +120,10 @@ struct Index {
         auto cmp=[this](auto x,auto y){return less(x,y);};
         const auto size=fresh.size();
 #ifdef SC2_V18
-        if(accel17::option(L"SC2_V17_ASSETS") && accel17::option(L"SC2_V18_ASSET_GROUPS")){
+        // Only cold, full snapshots. Keep the existing merge and disk paths intact.
+        if(!old && order.empty() && size>=1024 && accel17::option(L"SC2_V17_ASSETS") &&
+           accel17::option(L"SC2_V18_ASSET_GROUPS")){
             // All paths have already been computed above.
-            if(!order.empty())return;
             if(!groupOrder(fresh))std::sort(fresh.begin(),fresh.end(),cmp);
         } else
 #endif
