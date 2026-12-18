@@ -73,6 +73,51 @@ def write(path,rows):
         writer.writerows(rows)
 
 
+def worker_replay(folder,pairs):
+    """Run the exact prefetch jobs, excluding process creation and editor latency."""
+    import session13
+    folder.mkdir(parents=True,exist_ok=False)
+    path=suite17.FIXTURES/"DangerZone.SC2Map"
+    exe=Path(command(path,"Text")[0])
+    def snapshot():
+        return {p:digest(p) for p in (exe,path,*(p for role in ("runtime","index")
+                for p in session13.installed_inputs(startup018.GAME,role)))}
+    before=snapshot()
+    if before[exe]!=SUPPORTED:
+        raise ValueError("unexpected editor")
+    rows=[]
+    for pair in range(1,pairs+1):
+        for lanes in ((1,2) if pair%2 else (2,1)):
+            for mode in ("install","map"):
+                events={}
+                def log(event,**fields):
+                    events[event]=fields
+                startup=startup018.Startup(log)
+                started=time.perf_counter_ns()
+                startup.start(path if mode=="map" else None,"Text",("map-open","startup-index"),lanes)
+                startup.close(timeout=3)
+                total=(time.perf_counter_ns()-started)/1e6
+                need={"startup18-index","startup18-runtime"}
+                if mode=="map":
+                    need.add("startup18-map")
+                if (any(j.is_alive() for j in startup.jobs) or set(events)!=need or
+                        any(e.get("status","complete")!="complete" or not e.get("bytes")
+                            for e in events.values())):
+                    raise ValueError("incomplete worker replay")
+                rows.append(dict(mode=mode,pair=pair,workers=lanes,ms=round(total,4),
+                    index=events["startup18-index"]["bytes"],runtime=events["startup18-runtime"]["bytes"],
+                    archive=events.get("startup18-map",{}).get("bytes",0)))
+    if snapshot()!=before:
+        raise ValueError("installation changed")
+    for mode in ("install","map"):
+        subset=[r for r in rows if r["mode"]==mode]
+        if len({(r["index"],r["runtime"],r["archive"]) for r in subset})!=1:
+            raise ValueError("inconsistent read volume")
+        for width in (1,2):
+            print(mode,width,statistics.median(r["ms"] for r in subset if r["workers"]==width))
+    write(folder/"workers.csv",rows)
+
+
 def run(folder,pairs,library):
     folder.mkdir(parents=True,exist_ok=False)
     inputs={k:suite17.FIXTURES/(k+".SC2Map") for k in suite17.MAPS}
