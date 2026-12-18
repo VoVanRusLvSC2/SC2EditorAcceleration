@@ -22,6 +22,10 @@ if "%~1"=="fixture" (
     %CC% src\fixture.cpp /Fo"%TEMP%\fixture.obj" /Fe"%OUT%\fixture\Support64\SC2Editor_x64.exe" %NATIVE_LINK% || exit /b 1
     exit /b 0
 )
+if "%~1"=="sorttest" (
+    %CC% src\sorttest.cpp /Fo"%TEMP%\sorttest.obj" /Fe"%OUT%\sorttest018.exe" %NATIVE_LINK% || exit /b 1
+    exit /b 0
+)
 if "%~1"=="treetest" (
     %CC% /DSC2_INDEX14 /DSC2_SCENE15 src\treetest.cpp /Fo"%TEMP%\treetest.obj" /Fe"%OUT%\treetest018.exe" %NATIVE_LINK% || exit /b 1
     exit /b 0
