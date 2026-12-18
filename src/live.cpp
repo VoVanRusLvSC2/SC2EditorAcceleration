@@ -1,6 +1,7 @@
 // Foreground laboratory only. No desktop switching, keystrokes or synthetic clicks.
 // A live trial owns the process and map copy it created. Intervention ends commands.
 #include "session.hpp"
+#include "compare.hpp"
 #include <tlhelp32.h>
 #include <oleacc.h>
 #include <dwmapi.h>
@@ -537,7 +538,7 @@ void verify(){
     std::cout<<"Self-test OK. No editor opened.\n";
 }
 }
-int wmain(int argc,wchar_t** argv){
+static int runOne(int argc,wchar_t** argv,DWORD expected){
     using namespace trial;
     std::ofstream out;
     try{
@@ -552,6 +553,7 @@ int wmain(int argc,wchar_t** argv){
         require(clearDesktop(),"Occupied desktop. No launch or input.");
         require(env(L"SC2_V18_STABLE_HOST")==L"1","Host stability not confirmed");
         auto stamp=input();
+        require(!expected || stamp==expected,"Intervention between trials");
         require(GetTickCount()-stamp>=15000,"Desktop in use");
         const W scenario=argv[3];
         require(scenario==L"Data" || scenario==L"Actors" || scenario==L"Models" || scenario==L"UI" ||
@@ -664,6 +666,116 @@ int wmain(int argc,wchar_t** argv){
         return 0;
     }catch(const std::exception& e){
         if(out.is_open())out<<"complete,0\nerror,"<<e.what()<<'\n';
+        std::cerr<<e.what()<<'\n';return 2;
+    }
+}
+
+namespace trial {
+struct TrialSpec {
+    W scenario;
+    int round;
+    bool candidate;
+};
+std::vector<TrialSpec> series(int pairs){
+    require(pairs>=1 && pairs<=20,"Choose 1 to 20 pairs");
+    std::vector<TrialSpec> result;
+    for(int r=0;r<pairs;++r){
+        int index=0;
+        for(auto scenario:{L"Data",L"Actors",L"Models",L"UI",L"Triggers"}){
+            bool first=(r+index++)%2!=0;
+            result.push_back({scenario,r+1,first});
+            result.push_back({scenario,r+1,!first});
+        }
+    }
+    return result;
+}
+void verifySuite(){
+    auto plan=series(20);
+    require(plan.size()==200,"Missing trials");
+    for(size_t i=0;i<plan.size();i+=2){
+        require(plan[i].scenario==plan[i+1].scenario && plan[i].candidate!=plan[i+1].candidate &&
+                plan[i].round==plan[i+1].round,"Broken pair");
+        if(i>=10)require(plan[i].scenario==plan[i-10].scenario && plan[i].candidate!=plan[i-10].candidate,"Order");
+    }
+}
+void ensureAvailable(DWORD stamp){
+    require(clearDesktop() && input()==stamp && GetTickCount()-stamp>=15000,"Desktop in use. No commands.");
+    auto a=Snapshot::now(GetCurrentProcess());
+    std::this_thread::sleep_for(850ms);
+    auto b=Snapshot::now(GetCurrentProcess());
+    require(b.all>a.all && double(b.busy-a.busy)/double(b.all-a.all)<=0.25,"External CPU >25% before launch");
+    require(input()==stamp && clearDesktop(),"Intervention before launch");
+}
+int suite(int argc,wchar_t** argv){
+    require(argc>=7,"live018 --suite MAP NEW_FOLDER PAIRS --mode Experimental [settings]");
+    const auto stamp=input();
+    W count=argv[4];
+    require(!count.empty() && count.size()<=2 && count.find_first_not_of(L"0123456789")==W::npos,"Invalid pairs");
+    const auto plan=series(std::stoi(count));
+    const auto map=fs::canonical(argv[2]),dest=fs::absolute(argv[3]);
+    require(ordinary(map) && local(map) && lower(map.extension().wstring())==L".sc2map" && local(dest),"Expected local fixture");
+    Words options(argv+5,argv+argc);
+    auto candidate=parse(options);
+    require(candidate.extension() && candidate.map.empty() && candidate.module==L"Text" &&
+            !candidate.metrics && !candidate.preview && env(L"SC2_V18_STABLE_HOST")==L"1","Expected enabled candidate");
+    ensureAvailable(stamp);
+    require(fs::create_directories(dest),"Output directory already exists");
+    std::ofstream summary(dest/L"summary.csv");
+    require(bool(summary),"Cannot write summary");
+    summary<<"scenario,round,first,original_ms,candidate_ms,original_workflow_ms,candidate_workflow_ms,ratio,status\n";
+    auto asciiName=[](const W& text){
+        std::string result;
+        for(auto c:text){require(c<128,"Unknown scenario");result.push_back(char(c));}
+        return result;
+    };
+    std::map<W,Words> accepted;
+    bool excluded=false,worse=false;
+    for(auto& step:plan){
+        auto path=dest/(step.scenario+L"-"+std::to_wstring(step.round));
+        auto folder=path/(step.candidate?L"candidate":L"original");
+        Words args={argv[0],L"--primary",map.wstring(),step.scenario,folder.wstring()};
+        if(step.candidate)args.insert(args.end(),options.begin(),options.end());
+        else args.insert(args.end(),{L"--mode",L"Original"});
+        std::vector<wchar_t*> raw;
+        for(auto& a:args)raw.push_back(a.data());
+        ensureAvailable(stamp);
+        require(runOne(int(raw.size()),raw.data(),stamp)==0,"Interrupted trial. Stopped.");
+        require(input()==stamp,"User input after run. Stopped.");
+        if(!fs::exists(path/L"original"/L"trial.csv") || !fs::exists(path/L"candidate"/L"trial.csv"))continue;
+        auto a=pilot::read(path/L"original"),b=pilot::read(path/L"candidate");
+        auto key=asciiName(step.scenario);
+        auto x=pilot::number(a,"action_ms"),y=pilot::number(b,"action_ms");
+        require(x>0 && y>0,"Invalid action time");
+        summary<<key<<','<<step.round<<','<<(step.candidate?"original":"candidate")<<','<<x<<','<<y
+               <<','<<pilot::number(a,"workflow_ms")<<','<<pilot::number(b,"workflow_ms")<<',';
+        try{
+            pilot::same(a,b);
+            require(b.at("extension_ready")=="1","DLL not confirmed");
+        }catch(...){summary<<",mismatch_or_missing_extension\n"<<std::flush;throw;}
+        try{pilot::validate(a);pilot::validate(b);}
+        catch(const std::exception& e){
+            summary<<",excluded "<<e.what()<<'\n'<<std::flush;
+            excluded=true;continue;
+        }
+        auto& folders=accepted[step.scenario];
+        folders.push_back((path/L"original").wstring());
+        folders.push_back((path/L"candidate").wstring());
+        summary<<x/y<<",pilot\n"<<std::flush;
+        std::cout<<key<<" "<<step.round<<" "<<x<<" -> "<<y<<" ms\n"<<std::flush;
+    }
+    for(auto& entry:accepted){
+        std::cout<<asciiName(entry.first)<<'\n';
+        if(pilot::compare(entry.second)!=0)worse=true;
+    }
+    return excluded?5:worse?4:0;
+}
+}
+int wmain(int argc,wchar_t** argv){
+    try{
+        if(argc==2 && app::W(argv[1])==L"--verify"){trial::verifySuite();std::cout<<"Suite order verified.\n";}
+        if(argc>1 && app::W(argv[1])==L"--suite")return trial::suite(argc,argv);
+        return runOne(argc,argv,0);
+    }catch(const std::exception& e){
         std::cerr<<e.what()<<'\n';return 2;
     }
 }
