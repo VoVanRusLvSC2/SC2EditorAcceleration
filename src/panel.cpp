@@ -21,11 +21,23 @@ void dropdown(HWND parent,int id,int x,int w,const Words& labels,int selected){
 int choice(HWND h,int id){return int(SendDlgItemMessageW(h,id,CB_GETCURSEL,0,0));}
 Preflight preparation;
 bool checking=false;
-void refresh(HWND h){
+void prepareForSelection(HWND h){
     auto mode=choice(h,Mode);
-    if(!checking && mode>=2 && env(L"SC2_V18_STABLE_HOST")==L"1")
+    bool needsModule=mode==3 || mode==4;
+    if(mode==2){
+        Plan p;
+        if(GetWindowTextLengthW(GetDlgItem(h,Map)))p.map=L"selected";
+        for(unsigned i=0;i<std::size(features);++i)
+            if(IsDlgButtonChecked(h,Feature0+i)==BST_CHECKED)p.selected.insert(features[i].name);
+        needsModule=p.extension();
+    }
+    if(!checking && needsModule && env(L"SC2_V18_STABLE_HOST")==L"1")
         preparation.start(editor());
     else preparation.cancel();
+}
+void refresh(HWND h){
+    auto mode=choice(h,Mode);
+    prepareForSelection(h);
     for(unsigned i=0;i<std::size(features);++i)EnableWindow(GetDlgItem(h,Feature0+i),mode==2);
     EnableWindow(GetDlgItem(h,Workers),mode==2);
     const wchar_t* notes[]={L"Сейчас Auto запускает штатный редактор. Испытания ускорений продолжаются.",
@@ -113,6 +125,9 @@ LRESULT CALLBACK window(HWND h,UINT message,WPARAM wp,LPARAM lp){
         case WM_CREATE:initialize(h);return 0;
         case WM_COMMAND:
             if(LOWORD(wp)==Browse)browse(h);
+            if((LOWORD(wp)==Map && HIWORD(wp)==EN_CHANGE) ||
+               (LOWORD(wp)>=Feature0 && LOWORD(wp)<Feature0+std::size(features) && HIWORD(wp)==BN_CLICKED))
+                prepareForSelection(h);
             if(LOWORD(wp)==Mode && HIWORD(wp)==CBN_SELCHANGE)refresh(h);
             if(LOWORD(wp)==Launch || LOWORD(wp)==IDOK)submit(h);
             if(LOWORD(wp)==IDCANCEL)DestroyWindow(h);
