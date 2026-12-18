@@ -81,7 +81,9 @@ static void trace(HWND h, const char* event, size_t count=0, size_t detail=0) {
 static void sessionMark(const char* event,int id,size_t count=0) noexcept {
     static thread_local unsigned emitted=0;
     if(emitted>=256) return;
-    static thread_local FILE* file=[] {
+    // A module may live on a second UI thread. One CRT stream serializes
+    // complete rows and avoids a second exclusive open rejecting its markers.
+    static FILE* file=[] {
         wchar_t name[1024]{};
         auto n=GetEnvironmentVariableW(L"SC2_V13_MARKS",name,_countof(name));
         return n && n<_countof(name) ? _wfsopen(name,L"a",_SH_DENYWR) : nullptr;

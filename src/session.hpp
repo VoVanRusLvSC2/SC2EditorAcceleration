@@ -37,8 +37,9 @@ struct Report {
     void event(const char* type,const std::string& extra={}){
         if(out.is_open())out<<"{\"event\":\""<<type<<"\",\"sinceLaunchMs\":"<<ms(start)<<extra<<"}\n"<<std::flush;
     }
-    void observe(HANDLE process,DWORD pid){
-        if(!out.is_open()){WaitForSingleObject(process,INFINITE);return;}
+    void observe(HANDLE process,DWORD pid,const std::function<bool(HWND)>& bindFrame){
+        bool bound=!bindFrame;
+        if(!out.is_open() && bound){WaitForSingleObject(process,INFINITE);return;}
         std::set<W> seen;
         W current;
         HWND previous=nullptr;
@@ -52,6 +53,14 @@ struct Report {
             auto caption=title(h);
             auto name=label(caption);
             if(name.empty())continue;
+            if(!bound){
+                bound=bindFrame(h);
+                if(bound)event("module-owner-bound");
+                if(!out.is_open()){
+                    if(bound){WaitForSingleObject(process,INFINITE);return;}
+                    continue;
+                }
+            }
             // label returns an ASCII identifier from our closed module list.
             std::string ascii;
             for(auto c:name)ascii+=char(c);
@@ -115,7 +124,39 @@ struct Registration{
     HHOOK hook=nullptr;
     ~Registration(){if(hook)UnhookWindowsHookEx(hook);}
 };
-using TrialObserver=std::function<void(HANDLE,DWORD,DWORD,bool,const W&)>;
+// Bind at most one module owner in addition to the launch thread. Some
+// editors defer queue creation or hand their first frame to a GUI thread.
+// Keep the thread object alive and re-check process ownership at registration.
+struct FrameBinding {
+    HANDLE child;
+    DWORD pid;
+    DWORD launch;
+    HMODULE library;
+    HOOKPROC layout;
+    HOOKPROC commands;
+    Handle owner;
+    Registration windows,menu;
+    FrameBinding(HANDLE process,DWORD id,DWORD registered,HMODULE dll,HOOKPROC target,HOOKPROC dispatch)
+        :child(process),pid(id),launch(registered),library(dll),layout(target),commands(dispatch){}
+    bool bind(HWND frame){
+        DWORD id=0;
+        auto tid=GetWindowThreadProcessId(frame,&id);
+        if(!tid || !pid || id!=pid || !layout || !library || GetProcessId(child)!=pid ||
+           WaitForSingleObject(child,0)!=WAIT_TIMEOUT || GetAncestor(frame,GA_ROOT)!=frame ||
+           label(title(frame)).empty())return false;
+        if(tid==launch)return true;
+        if(owner)return GetThreadId(owner.value)==tid && WaitForSingleObject(owner.value,0)==WAIT_TIMEOUT;
+        Handle thread(OpenThread(THREAD_QUERY_LIMITED_INFORMATION|SYNCHRONIZE,FALSE,tid));
+        if(!thread || GetProcessIdOfThread(thread.value)!=pid || WaitForSingleObject(thread.value,0)!=WAIT_TIMEOUT ||
+           GetWindowThreadProcessId(frame,&id)!=tid || id!=pid)return false;
+        windows.hook=SetWindowsHookExW(WH_CBT,layout,library,tid);
+        if(!windows.hook)return false;
+        if(commands)menu.hook=SetWindowsHookExW(WH_GETMESSAGE,commands,library,tid);
+        owner.value=thread.value;thread.value=nullptr;
+        return true;
+    }
+};
+using TrialObserver=std::function<void(HANDLE,DWORD,DWORD,FrameBinding*,const W&)>;
 inline int run(const Plan& plan,Time start,Preflight* panel=nullptr,const TrialObserver& trial={}){
     auto command=plan.command();
     const Path exe=command[0];
@@ -217,7 +258,9 @@ inline int run(const Plan& plan,Time start,Preflight* panel=nullptr,const TrialO
             report.event(commandWatch.hook?"command-hook":"command-hook-unavailable");
         }
     }
-    if(trial)trial(host.value,process.dwProcessId,process.dwThreadId,layout.hook!=nullptr,report.marks);
+    FrameBinding binding(host.value,process.dwProcessId,layout.hook?process.dwThreadId:0,
+                         extension?extension->h:nullptr,callback,commands);
+    if(trial)trial(host.value,process.dwProcessId,process.dwThreadId,callback?&binding:nullptr,report.marks);
     startup.finish();
     for(auto i:startup.jobs){
         auto& r=startup.results[i];
@@ -226,7 +269,11 @@ inline int run(const Plan& plan,Time start,Preflight* panel=nullptr,const TrialO
             ",\"lane\":"+std::to_string(t.lane)+",\"queuedMs\":"+std::to_string(t.queued)+
             ",\"workMs\":"+std::to_string(t.work)+",\"bytes\":"+std::to_string(r.bytes)+",\"complete\":"+(r.complete?"true":"false"));
     }
-    if(!trial && (layout.hook || plan.monitor))report.observe(host.value,process.dwProcessId);
+    if(!trial && (callback || plan.monitor)){
+        std::function<bool(HWND)> bind;
+        if(callback)bind=[&](HWND h){return binding.bind(h);};
+        report.observe(host.value,process.dwProcessId,bind);
+    }
     return 0;
 }
 }

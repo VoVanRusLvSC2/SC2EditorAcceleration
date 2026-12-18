@@ -403,9 +403,9 @@ struct Foreground {
         auto path=name.substr(at+4,end-at-4);
         return lower(Path(path.substr(0,path.find(L" > "))).filename().wstring())==L"seed.sc2map";
     }
-    void execute(HANDLE child,DWORD id,Time start,bool loaded){
+    void execute(HANDLE child,DWORD id,Time start,FrameBinding* binding){
         process=child;pid=id;previous=Snapshot::now(child);sampled=Clock::now();
-        log<<"pid,"<<pid<<"\nextension,"<<loaded<<'\n'<<std::flush;
+        log<<"pid,"<<pid<<"\nextension,"<<bool(binding)<<'\n'<<std::flush;
         log<<"observer_ms,"<<ms(start)<<'\n';
         Cost::capture(process,nullptr,pid).emit(log,"observer");
         bool sawWindow=false,sawSeed=false;
@@ -425,6 +425,11 @@ struct Foreground {
             return frameReady(L"Text") && !children().empty();
         },180,false);
         source=frame;
+        if(binding){
+            target(source);
+            require(binding->bind(source),"No registration on Text thread");
+            log<<"binding_on_frame,"<<bool(binding->owner)<<'\n';
+        }
         log<<"text_on_launch_thread,"<<(GetWindowThreadProcessId(frame,nullptr)==launchThread)<<'\n';
         paint();
         log<<"text_ms,"<<ms(start)<<'\n'<<std::flush;
@@ -581,10 +586,11 @@ int wmain(int argc,wchar_t** argv){
         GetSystemTimePreciseAsFileTime(&utc);
         out<<"start_utc,"<<Snapshot::number(utc)<<'\n'<<std::flush;
         auto begin=Clock::now();
-        run(plan,begin,nullptr,[&](HANDLE child,DWORD pid,DWORD tid,bool loaded,const W& marks){
+        run(plan,begin,nullptr,[&](HANDLE child,DWORD pid,DWORD tid,FrameBinding* binding,const W& marks){
+            bool loaded=binding!=nullptr;
             test.launchThread=tid;
             require(loaded==plan.extension(),"Missing extension");
-            try{test.execute(child,pid,begin,loaded);}
+            try{test.execute(child,pid,begin,binding);}
             catch(...){
                 if(!test.closing && test.source && input()==stamp && belongs(GetForegroundWindow(),pid)){
                     try{test.closeOwned();}catch(...){}
@@ -633,6 +639,7 @@ int wmain(int argc,wchar_t** argv){
                 activated=activated && directInserts!=0;
             if(plan.has(L"tree-local") && (scenario==L"UI" || scenario==L"Triggers"))
                 activated=activated && localTree;
+            if(loaded && !hostReady)activated=false;
             out<<"parallel_caption_hits,"<<captionHits<<"\ndisplay_queued_rows,"<<displayQueued
                <<"\ndisplay_ready_rows,"<<displayReady<<'\n';
             out<<"extension_ready,"<<hostReady<<'\n';
