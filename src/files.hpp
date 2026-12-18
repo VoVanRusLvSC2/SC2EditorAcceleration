@@ -426,6 +426,13 @@ struct Startup {
             }catch(...){break;}
         }
     }
+    // A ready future synchronizes the lane's result and timing writes.
+    // The launcher can start observing the frame even with reads in flight.
+    bool ready()const{
+        for(auto& worker:lanes)
+            if(worker.valid() && worker.wait_for(0ms)!=std::future_status::ready)return false;
+        return true;
+    }
     void finish(){for(auto& worker:lanes)if(worker.valid())worker.wait();}
     ~Startup(){finish();}
 };

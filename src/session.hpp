@@ -37,8 +37,27 @@ struct Report {
     void event(const char* type,const std::string& extra={}){
         if(out.is_open())out<<"{\"event\":\""<<type<<"\",\"sinceLaunchMs\":"<<ms(start)<<extra<<"}\n"<<std::flush;
     }
-    void observe(HANDLE process,DWORD pid,const std::function<bool(HWND)>& bindFrame){
+    bool startupProgress(const Startup& startup){
+        if(!out.is_open() || startup.jobs.empty())return true;
+        if(!startup.ready())return false;
+        for(auto i:startup.jobs){
+            const auto& r=startup.results[i];
+            const auto& t=startup.times[i];
+            // Publication can follow a poll. Include the actual completion
+            // relative to the launcher, independent of observer cadence.
+            const auto end=std::chrono::duration<double,std::milli>(startup.began-start).count()+t.queued+t.work;
+            event(i==0?"startup18-map":i==1?"startup18-index":"startup18-runtime",
+                  ",\"lane\":"+std::to_string(t.lane)+",\"queuedMs\":"+std::to_string(t.queued)+
+                  ",\"workMs\":"+std::to_string(t.work)+",\"finishedMs\":"+std::to_string(t.lane?end:0)+
+                  ",\"bytes\":"+std::to_string(r.bytes)+",\"regions\":"+std::to_string(r.regions)+
+                  ",\"matched\":"+std::to_string(r.matched)+",\"selected\":"+std::to_string(r.selected)+
+                  ",\"complete\":"+(r.complete?"true":"false"));
+        }
+        return true;
+    }
+    void observe(HANDLE process,DWORD pid,const std::function<bool(HWND)>& bindFrame,Startup& startup){
         bool bound=!bindFrame;
+        bool recorded=startupProgress(startup);
         if(!out.is_open() && bound){WaitForSingleObject(process,INFINITE);return;}
         std::set<W> seen;
         W current;
@@ -46,6 +65,7 @@ struct Report {
         bool replied=false;
         Time began{};
         while(WaitForSingleObject(process,replied?200:90)==WAIT_TIMEOUT){
+            if(!recorded)recorded=startupProgress(startup);
             HWND h=GetForegroundWindow();
             DWORD owner=0;
             auto tid=GetWindowThreadProcessId(h,&owner);
@@ -81,6 +101,7 @@ struct Report {
                 seen.insert(name);replied=true;
             }
         }
+        if(!recorded){startup.finish();startupProgress(startup);}
         if(seen.empty())summary<<"Ответов распознанных окон не зафиксировано.\n";
         event("session-ended");
     }
@@ -167,7 +188,7 @@ inline int run(const Plan& plan,Time start,Preflight* panel=nullptr,const TrialO
     report.event("launcher18",",\"workers\":"+std::to_string(plan.workers));
     Startup startup(plan);
     bool extended=plan.extension();
-    if(!plan.preview || plan.preload)startup.start();
+    if(plan.preview && plan.preload)startup.start();
     std::error_code ec;
     bool haveModule=extended && fs::is_regular_file(library(),ec);
     if(plan.preview){
@@ -205,8 +226,11 @@ inline int run(const Plan& plan,Time start,Preflight* panel=nullptr,const TrialO
                        launchFile?block.data():nullptr,exe.parent_path().c_str(),&si,&process))
         throw std::runtime_error("Cannot start SC2 Editor");
     Handle host(process.hProcess),thread(process.hThread);
+    // Launch the requested document first. Optional storage work overlaps
+    // process initialization, without delaying CreateProcess or frame binding.
     report.event("editor-created",",\"pid\":"+std::to_string(process.dwProcessId)+
                  ",\"createMs\":"+std::to_string(ms(creation)));
+    startup.start();
     std::unique_ptr<Library> extension;
     HOOKPROC callback=nullptr,commands=nullptr;
     if(extended){
@@ -261,18 +285,13 @@ inline int run(const Plan& plan,Time start,Preflight* panel=nullptr,const TrialO
     FrameBinding binding(host.value,process.dwProcessId,layout.hook?process.dwThreadId:0,
                          extension?extension->h:nullptr,callback,commands);
     if(trial)trial(host.value,process.dwProcessId,process.dwThreadId,callback?&binding:nullptr,report.marks);
-    startup.finish();
-    for(auto i:startup.jobs){
-        auto& r=startup.results[i];
-        const auto& t=startup.times[i];
-        report.event(i==0?"startup18-map":i==1?"startup18-index":"startup18-runtime",
-            ",\"lane\":"+std::to_string(t.lane)+",\"queuedMs\":"+std::to_string(t.queued)+
-            ",\"workMs\":"+std::to_string(t.work)+",\"bytes\":"+std::to_string(r.bytes)+",\"complete\":"+(r.complete?"true":"false"));
-    }
     if(!trial && (callback || plan.monitor)){
         std::function<bool(HWND)> bind;
         if(callback)bind=[&](HWND h){return binding.bind(h);};
-        report.observe(host.value,process.dwProcessId,bind);
+        report.observe(host.value,process.dwProcessId,bind,startup);
+    }else{
+        startup.finish();
+        report.startupProgress(startup);
     }
     return 0;
 }

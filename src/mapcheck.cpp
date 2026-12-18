@@ -3,6 +3,20 @@
 using namespace app;
 namespace {
 void check(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
+void startupPoll(){
+    Plan p;
+    Startup tasks(p);
+    check(tasks.ready(),"idle");
+    std::promise<void> pending,other;
+    tasks.lanes[0]=pending.get_future();
+    tasks.lanes[2]=other.get_future();
+    check(!tasks.ready(),"pending");
+    other.set_value();
+    check(!tasks.ready(),"first worker outstanding");
+    pending.set_value();
+    check(tasks.ready(),"results published");
+    tasks.finish();
+}
 void manifest(){
     std::string data="b.TXT\r\nA/Units.Xml\nA\\units.xml\r\nx.SC2Layout\nm.MP3\nlast.XML";
     std::vector<std::string> names;
@@ -52,6 +66,6 @@ void ranges(){
 }
 }
 int main(){
-    try{manifest();ranges();std::cout<<"OK offline map checks\n";return 0;}
+    try{startupPoll();manifest();ranges();std::cout<<"OK offline map checks\n";return 0;}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }
