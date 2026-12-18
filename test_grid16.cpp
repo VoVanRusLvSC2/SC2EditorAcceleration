@@ -9,6 +9,24 @@
 #include <cassert>
 #include <thread>
 static int changed=0,changing=0;
+#ifdef SC2_GRID_AUDIT17
+static bool veto=false;
+static HWND subject=nullptr;
+static unsigned renamed=0;
+static void CALLBACK countName(HWINEVENTHOOK,DWORD,HWND h,LONG object,LONG child,DWORD,DWORD){
+    if(h==subject && object==OBJID_CLIENT && child==1)++renamed;
+}
+static void drainEvents(){
+    DWORD start=GetTickCount();
+    do{
+        MSG msg{};
+        while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)){
+            TranslateMessage(&msg);DispatchMessageW(&msg);
+        }
+        Sleep(1);
+    }while(GetTickCount()-start<25);
+}
+#endif
 static LRESULT CALLBACK owner(HWND h,UINT m,WPARAM wp,LPARAM lp,UINT_PTR,DWORD_PTR){
     if(m==WM_COMMAND && !lp && wp==88)
         assert(GetThreadPriority(GetCurrentThread())==THREAD_PRIORITY_ABOVE_NORMAL);
@@ -16,6 +34,9 @@ static LRESULT CALLBACK owner(HWND h,UINT m,WPARAM wp,LPARAM lp,UINT_PTR,DWORD_P
         auto n=reinterpret_cast<NMHDR*>(lp);
         if(n->code==LVN_ITEMCHANGED)++changed;
         if(n->code==LVN_ITEMCHANGING)++changing;
+#ifdef SC2_GRID_AUDIT17
+        if(veto && n->code==LVN_ITEMCHANGING && n->hwndFrom==subject)return TRUE;
+#endif
     }
     return DefSubclassProc(h,m,wp,lp);
 }
@@ -112,6 +133,42 @@ static void check(){
     }
     assert(!cache->initial && cache->skipped==(cache->cells?2u:0u));
     if(!cache->cells)assert(!cache->pages[0]);
+#ifdef SC2_GRID_AUDIT17
+    {
+        subject=h;
+        auto hook=SetWinEventHook(EVENT_OBJECT_NAMECHANGE,EVENT_OBJECT_NAMECHANGE,nullptr,countName,
+                                  GetCurrentProcessId(),GetCurrentThreadId(),WINEVENT_OUTOFCONTEXT);
+        assert(hook);
+        cache->audit=cache->trial=true;
+        cache->observing=SetWindowSubclass(root,grid16::observePrimary,17025,0)!=FALSE;
+        assert(cache->observing);
+        wchar_t value[]=L"Marine";
+        item.iSubItem=0;item.pszText=value;
+        changing=changed=0;
+        for(int i=0;i<65;++i)assert(ListView_SetItem(h,&item));
+        drainEvents();
+        assert(changing==65 && changed==65 && renamed==65);
+        fprintf(stderr,"qual=%u reused=%u diff=%u unexpected=%u reentry=%u msg=%u trial=%d owner=%u\n",
+            cache->qualified,cache->reusedPrimary,cache->diff,cache->unexpected,cache->reentry,
+            cache->nestedCode,int(cache->trial),cache->ownerNested);
+        assert(cache->qualified==64 && cache->reusedPrimary==1 && !cache->diff && !cache->unexpected);
+        assert(ListView_SetItem(h,&item));
+        veto=true;
+        assert(!ListView_SetItem(h,&item));
+        veto=false;
+        drainEvents();
+        assert(changing==67 && changed==66 && renamed==66 && !cache->trial);
+        wchar_t other[]=L"Морпех";item.pszText=other;
+        assert(ListView_SetItem(h,&item));
+        wchar_t actual[20]{};
+        ListView_GetItemText(h,0,0,actual,20);
+        assert(!wcscmp(actual,other));
+        assert(UnhookWinEvent(hook));
+        cache->audit=false;
+        item.iSubItem=2;
+        subject=nullptr;
+    }
+#endif
     assert(!ListView_GetItemState(h,0,LVIS_SELECTED));
     ListView_SetItemState(h,0,LVIS_SELECTED,LVIS_SELECTED);
     assert(ListView_GetItemState(h,0,LVIS_SELECTED)==LVIS_SELECTED);

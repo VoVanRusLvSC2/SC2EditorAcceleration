@@ -4,7 +4,8 @@
 // writes to subitems. Column zero can trigger LVN_ITEMCHANGING even on repeats.
 namespace grid16 {
 #ifdef SC2_GRID_AUDIT17
-// Observe the real parent path. Never synthesize, acknowledge or cancel a notification.
+// Observe the parent path without changing its result. Only the private lab
+// arm below can replace an already confirmed duplicate.
 struct PrimaryProbe {
     HWND table;
     int row;
@@ -90,6 +91,9 @@ struct Grid {
     bool observing=false;
     Timer parentCalls,nestedCalls;
     UINT nestedCode=0,ownerNested=0;
+    bool trial=enabled(L"SC2_V17_PRIMARY_TRIAL");
+    unsigned qualified=0,reusedPrimary=0;
+    Timer reuseTime,controlTime,probeTime;
     unsigned diff=0,reentry=0;
 #endif
 #endif
@@ -118,6 +122,13 @@ struct Grid {
                 parentCalls.report("grid17-parent-us");
                 catalog::sessionMark("grid17-nested",int(nestedCode),ownerNested);
                 nestedCalls.report("grid17-nested-us");
+                if(trial || reusedPrimary){
+                    catalog::sessionMark("grid17-primary-trial",int(reusedPrimary),qualified);
+                    reuseTime.report("grid17-reused-us");
+                    controlTime.report("grid17-control-us");
+                    probeTime.report("grid17-probe-us");
+                }
+                qualified=reusedPrimary=0;
                 nestedCode=ownerNested=0;
                 diff=reentry=0;
                 exactChanging=exactChanged=unexpected=other=requests=0;
@@ -154,6 +165,31 @@ struct Grid {
 static constexpr wchar_t prop[]=L"SC2AcceleratorData16";
 static thread_local HWND recent=nullptr;
 static thread_local Grid* value=nullptr;
+#ifdef SC2_GRID_AUDIT17
+// Isolated lab only. No replacement in the distribution DLL. Preserve the
+// veto, both notices and the name-change event for a confirmed unchanged
+// literal. Do not model undocumented internal messages of the control.
+static LRESULT repeatLiteral(HWND h,HWND parent,Grid* p,int row,LPARAM param){
+    NMLISTVIEW n{};
+    n.hdr={h,1025,LVN_ITEMCHANGING};
+    n.iItem=row;n.uChanged=LVIF_TEXT;n.lParam=param;
+    auto version=p->version;
+    auto veto=SendMessageW(parent,WM_NOTIFY,1025,LPARAM(&n));
+    if(recent!=h || value!=p)return FALSE;
+    if(veto || p->version!=version || GetParent(h)!=parent){
+        p->trial=false;
+        return FALSE;
+    }
+    n={};n.hdr={h,1025,LVN_ITEMCHANGED};
+    n.iItem=row;n.uChanged=LVIF_TEXT;n.lParam=param;
+    SendMessageW(parent,WM_NOTIFY,1025,LPARAM(&n));
+    if(recent==h && value==p){
+        if(p->version!=version)p->trial=false;
+        NotifyWinEvent(EVENT_OBJECT_NAMECHANGE,h,OBJID_CLIENT,row+1);
+    }
+    return TRUE;
+}
+#endif
 static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
 #ifdef SC2_GRID_AUDIT17
     auto* nested=(running && running->table==h)?running:nullptr;
@@ -269,6 +305,7 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
             auto version=++p->version;
 #ifdef SC2_GRID_AUDIT17
             if(!item.iSubItem && p->audit){
+                auto begin=Grid::Timer::now();
                 auto n=wcsnlen_s(item.pszText,512);
                 bool same=false;
                 if(n && n<512 && item.iItem>=0){
@@ -286,14 +323,41 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
                     if(!ok)trace.different|=256;
                     trace.expected=data.lParam;
                 }
+                auto parent=GetParent(h);
+                bool eligible=same && p->trial && p->qualified>=64 && !running && !trace.different &&
+                    p->observing && parent && GetWindowThreadProcessId(parent,nullptr)==GetCurrentThreadId();
+                // Alternate native and experimental rows after the 64 native sentinels.
+                bool reuse=eligible && !((p->qualified+p->reusedPrimary)%2) &&
+                    parent && GetDlgCtrlID(h)==1025 && IsWindowUnicode(h) &&
+                    !(GetWindowLongW(h,GWL_STYLE)&(LVS_OWNERDATA|LVS_SORTASCENDING|LVS_SORTDESCENDING));
+                if(reuse){
+                    // Reject callback text, mutable row identities and stale positions.
+                    wchar_t literal[514]{};
+                    LVITEMW q{};q.iItem=item.iItem;q.mask=LVIF_TEXT|LVIF_PARAM|LVIF_NORECOMPUTE;
+                    q.pszText=literal;q.cchTextMax=514;
+                    auto ok=CallWindowProcW(original,h,LVM_GETITEMW,0,LPARAM(&q));
+                    if(recent!=h || value!=p || p->version!=version)return pass();
+                    reuse=ok && q.pszText==literal && q.lParam==trace.expected &&
+                        !wmemcmp(literal,item.pszText,n+1);
+                }
+                if(p->trial && !same)p->probeTime.finish(begin);
                 auto previous=running;running=&trace;
                 auto stamp=Grid::Timer::now();
-                auto result=pass();
+                auto result=reuse?repeatLiteral(h,parent,p,item.iItem,trace.expected):pass();
                 running=previous;
                 if(recent==h && value==p){
                     p->primaryWrite.finish(stamp);
                     if(same){
                         p->duplicatePrimary.finish(stamp);
+                        if(reuse){++p->reusedPrimary;p->reuseTime.finish(begin);}
+                        else if(eligible)p->controlTime.finish(stamp);
+                        if(p->trial){
+                            if(!p->observing || !result || trace.different || trace.other ||
+                               trace.changing!=1 || trace.changed!=1 || trace.ownerNested ||
+                               (trace.reentrant && (reuse || trace.reentrant!=1 || trace.nested!=4289)))
+                                p->trial=false;
+                            else if(!reuse)++p->qualified;
+                        }
                         if(trace.reentrant){
                             if(!p->reentry)p->nestedCode=trace.nested;
                             else if(p->nestedCode!=trace.nested)p->nestedCode=UINT_MAX;
