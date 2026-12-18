@@ -96,6 +96,27 @@ static void check(){
     assert(ListView_GetItemRect(h,0,&first,LVIR_BOUNDS));
     assert(ListView_GetItemRect(h,0,&second,LVIR_BOUNDS));
     assert(EqualRect(&first,&second) && cache->rects==1);
+#ifdef SC2_V17
+    cache->geometry=true;
+    for(bool audit:{true,false}){
+        cache->audit=audit;
+        for(int width:{81,113}){
+            assert(ListView_SetColumnWidth(h,1,width));
+            assert(ListView_GetColumnWidth(h,1)==width);
+            assert(ListView_GetColumnWidth(h,1)==width);
+        }
+        for(int j=1;j<=32;++j){
+            LVITEMW row{};row.iItem=j;row.mask=LVIF_PARAM;
+            assert(ListView_InsertItem(h,&row)==j);
+        }
+        assert(ListView_GetItemRect(h,31,&first,LVIR_BOUNDS));
+        assert(ListView_GetItemRect(h,30,&second,LVIR_BOUNDS));
+        assert(ListView_GetItemRect(h,31,&second,LVIR_BOUNDS));
+        assert(EqualRect(&first,&second) && cache->repeated && cache->widthHits && !cache->mismatches);
+        for(int j=32;j>0;--j)assert(ListView_DeleteItem(h,j));
+        assert(!ListView_GetItemRect(h,31,&first,LVIR_BOUNDS));
+    }
+#endif
     wchar_t replacement[]=L"Марин";
     ListView_SetItemText(h,0,2,replacement);
     wchar_t initial[]=L"Marine";

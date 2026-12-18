@@ -10,6 +10,19 @@ struct Grid {
     std::unique_ptr<Page> pages[128];
     unsigned long long generation=1,version=0;
     bool cells=catalog::feature(L"SC2_V16_CELLS");
+#ifdef SC2_V17
+    static bool enabled(const wchar_t* name){
+        wchar_t value[2]{};
+        return GetEnvironmentVariableW(name,value,2)==1 && *value==L'1';
+    }
+    bool geometry=enabled(L"SC2_V17_DATA_VISIBLE"),audit=enabled(L"SC2_V17_DATA_AUDIT");
+    struct Bounds { unsigned long long epoch{}; WPARAM index{}; RECT area{}; };
+    struct Width { unsigned long long epoch{}; LRESULT pixels{}; };
+    Bounds outside[64]{};
+    Width widths[32]{};
+    RECT viewport{};
+    unsigned repeated=0,widthHits=0,mismatches=0;
+#endif
     bool initial=false;
     bool empty=false,rectValid=false,blocked=false;
     unsigned checked=0;
@@ -22,6 +35,13 @@ struct Grid {
         empty=rectValid=false;
     }
     void report(){
+#ifdef SC2_V17
+        if(repeated || widthHits || mismatches){
+            catalog::sessionMark("visible17-hits",int(widthHits),repeated);
+            if(mismatches)catalog::sessionMark("visible17-mismatch",int(mismatches),0);
+            repeated=widthHits=mismatches=0;
+        }
+#endif
         if(skipped || states || rects){
             catalog::sessionMark(initial?"grid16-first":"grid16-repeat",int(skipped),states);
             catalog::sessionMark(initial?"grid16-first-rect":"grid16-rect",int(rects),checked);
@@ -66,12 +86,34 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
     if(m==WM_SETREDRAW){
         p->report();
         p->blocked=!wp;
+#ifdef SC2_V17
+        if(!wp && p->geometry && !GetClientRect(h,&p->viewport))p->geometry=false;
+#endif
         p->invalidate();
         if(wp && p->initial)p->endInitial();
         else if(wp && p->cells)for(auto& page:p->pages)page.reset();
         return pass();
     }
     if(!p->blocked)return pass();
+#ifdef SC2_V17
+    // Native values only, valid within the current suppressed layout epoch.
+    // Header notifications and all structural/scroll messages invalidate it.
+    if(p->geometry && m==LVM_GETCOLUMNWIDTH && wp<32 && !lp){
+        auto& width=p->widths[wp];
+        auto epoch=p->generation;
+        auto hit=width.epoch==epoch;
+        if(hit && !p->audit){++p->widthHits;return width.pixels;}
+        auto native=pass();
+        if(recent==h && value==p && epoch==p->generation){
+            if(hit){
+                ++p->widthHits;
+                if(native!=width.pixels){++p->mismatches;p->geometry=false;}
+            }
+            if(native>0)width={epoch,native};
+        }
+        return native;
+    }
+#endif
     if(m==LVM_GETITEMSTATE && lp==LVIS_SELECTED){
         if(!p->empty){
             auto version=p->version;
@@ -85,12 +127,28 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
     if(m==LVM_GETITEMRECT && lp){
         auto r=reinterpret_cast<RECT*>(lp);
         if(r->left==LVIR_BOUNDS){
+#ifdef SC2_V17
+            auto& past=p->outside[wp%64];
+            bool known=p->geometry && past.epoch==p->generation && past.index==wp;
+            if(known && !p->audit){
+                *r=past.area;++p->repeated;return TRUE;
+            }
+            if(!known)
+#endif
             if(p->rectValid && p->row==wp){
                 *r=p->rect;++p->rects;return TRUE;
             }
             auto version=p->version;
             auto result=pass();
             if(result && recent==h && value==p && p->version==version){
+#ifdef SC2_V17
+                if(known){
+                    ++p->repeated;
+                    if(!EqualRect(&past.area,r)){++p->mismatches;p->geometry=false;}
+                }
+                if(p->geometry && (r->bottom<=p->viewport.top || r->top>=p->viewport.bottom))
+                    past={p->generation,wp,*r};
+#endif
                 p->rectValid=true;p->rect=*r;p->row=wp;
             }
             return result;
