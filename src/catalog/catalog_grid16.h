@@ -54,20 +54,17 @@ static LRESULT CALLBACK observePrimary(HWND h,UINT m,WPARAM wp,LPARAM lp,UINT_PT
 #endif
 struct Grid {
     WNDPROC original=nullptr;
+#ifdef SC2_V18
+    using Cell=opening018::RowCell;
+    using Page=opening018::RowBand;
+#else
     struct Cell {
         unsigned long long generation=0;
         std::wstring text;
-#ifdef SC2_V18
-        opening018::Captions::Label label;
-#endif
-        bool matches(std::wstring_view key)const{
-#ifdef SC2_V18
-            if(label)return key==*label;
-#endif
-            return key==text;
-        }
+        bool matches(std::wstring_view key)const{return key==text;}
     };
     struct Page { Cell cells[128][6]; };
+#endif
     std::unique_ptr<Page> pages[128];
     unsigned long long generation=1,version=0;
     bool cells=catalog::feature(L"SC2_V16_CELLS");
@@ -245,11 +242,16 @@ struct Grid {
         invalidate();
         for(auto& page:pages)page.reset();
     }
-    Cell* slot(const LVITEMW& i){
+    Cell* slot(const LVITEMW& i,bool create=true){
         if(unsigned(i.iItem)>=16384 || i.iSubItem<=0 || i.iSubItem>6)return nullptr;
         auto& page=pages[i.iItem/128];
+        if(!page && !create)return nullptr;
         if(!page)page=std::make_unique<Page>();
+#ifdef SC2_V18
+        return page->slot(i.iItem%128,i.iSubItem,create);
+#else
         return &page->cells[i.iItem%128][i.iSubItem-1];
+#endif
     }
 };
 static constexpr wchar_t prop[]=L"SC2AcceleratorData16";
@@ -574,10 +576,12 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
             if((!p->cells && !p->initial) || !item.iSubItem)return pass();
             Grid::Cell* cell=nullptr;
             try{
-                cell=p->slot(item);
+                if(unsigned(item.iItem)>=16384 || unsigned(item.iSubItem)>6)return pass();
+                auto n=wcsnlen_s(item.pszText,129);
+                cell=p->slot(item,n<=128);
                 if(cell){
-                    auto n=wcsnlen_s(item.pszText,129);
-                    if(n<=128 && cell->generation && cell->matches(std::wstring_view(item.pszText,n))){
+                    const bool same=n<=128 && cell->generation && cell->matches(std::wstring_view(item.pszText,n));
+                    if(same){
                         if(cell->generation==p->generation){
                             ++p->skipped;
                             return TRUE;
@@ -624,14 +628,19 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
                     cell->generation=0;
                     if(n<=128){
 #ifdef SC2_V18
-                        cell->label.reset();
-                        if(p->labels && n){
-                            try{cell->label=p->labels->get({item.pszText,n});}
-                            catch(...){p->labels.reset();catalog::sessionMark("data18-pool-fallback",0);}
+                        // A stale position cannot suppress a write. Its exact
+                        // text can still be retained across the native call.
+                        if(!same){
+                            Grid::Cell::Label shared;
+                            if(p->labels && n){
+                                try{shared=p->labels->get({item.pszText,n});}
+                                catch(...){p->labels.reset();catalog::sessionMark("data18-pool-fallback",0);}
+                            }
+                            cell->assign({item.pszText,n},std::move(shared));
                         }
-                        if(!cell->label)
+#else
+                        cell->text.assign(item.pszText,n);
 #endif
-                            cell->text.assign(item.pszText,n);
                     }else cell=nullptr;
                 }
             }catch(const std::bad_alloc&){p->invalidate();cell=nullptr;}

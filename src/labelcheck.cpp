@@ -3,6 +3,7 @@
 #define NOMINMAX
 #include <windows.h>
 #include "catalog/captions018.h"
+#include "catalog/row_cells018.h"
 #include <iostream>
 
 namespace {
@@ -12,6 +13,33 @@ void check(bool ok,const char* why){
 }
 auto make(const wchar_t* s){return std::make_shared<const std::wstring>(s);}
 
+void cells(){
+    RowBand band;
+    check(!band.slot(0,0,true) && !band.slot(128,1,true) && !band.slot(0,7,true),"grid bounds");
+    check(!band.slot(0,1,false),"lazy band");
+    auto* a=band.slot(127,1,true);
+    check(a && !a->matches(L"") && !a->generation,"new cell");
+    a->assign(L"",{});
+    check(a->matches(L"") && !band.slot(127,2,false),"empty or unused");
+    auto source=make(L"Actors");
+    std::weak_ptr<const std::wstring> life=source;
+    a->assign(*source,source);
+    source.reset();
+    auto* b=band.slot(127,6,true);
+    check(a==band.slot(127,1,false) && b!=a && !life.expired(),"stable pooled cell");
+    check(a->matches(L"Actors") && !a->matches(L"actors") && !b->matches(L"Actors"),"exact match");
+    std::wstring longText(128,L'X');
+    a->assign(longText,{});
+    check(life.expired() && a->matches(longText) && !a->matches(longText+L"X"),"owned fallback");
+    a->assign(L"Models",{});
+    check(a->matches(L"Models") && !band.slot(0,1,false)->matches(L"Models"),"independent rows");
+    struct OldCell {unsigned long long generation;std::wstring text;RowCell::Label shared;};
+    const auto oldBytes=128*6*sizeof(OldCell);
+    const auto one=sizeof(RowBand)+128*sizeof(RowCell);
+    const auto full=sizeof(RowBand)+128*6*sizeof(RowCell);
+    check(full<oldBytes && one*5<oldBytes,"band size");
+    std::cout<<"grid band: old="<<oldBytes<<" one="<<one<<" full="<<full<<'\n';
+}
 void directory(){
     CaptionDirectory d;
     auto first=make(L"Модель");
@@ -76,6 +104,6 @@ void functional(){
 }
 }
 int main(){
-    try{directory();functional();std::cout<<"OK offline functional checks\n";return 0;}
+    try{cells();directory();functional();std::cout<<"OK offline functional checks\n";return 0;}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }
