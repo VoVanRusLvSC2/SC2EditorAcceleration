@@ -75,6 +75,14 @@ public:
     }
 };
 
+// The same logical record is consumed by Scene15::realize and ::release.
+// Caller has validated the generation, exact mask, and virtual-only state.
+template<class Link,class Value>
+void virtualParam(Link& link,Value& value,bool write) noexcept{
+    if(write){link.param=value;link.known=true;}
+    else value=link.param;
+}
+
 // Operation-local, bounded storage for a verified font/DPI and text epoch.
 // No persistent handles or renderer state. Keep negative outcomes uncached.
 struct TextMetrics {

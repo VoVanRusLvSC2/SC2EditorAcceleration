@@ -304,6 +304,8 @@ def activated(name,log,features,ticks=None):
         return False
     if name in ("UI","Triggers"):
         prefix="trigger" if name=="Triggers" else "layout"
+        if "tree-params" in features and not positive(prefix+"18-param",True):
+            return False
         if "tree-pages" in features and not positive(prefix+"18-pages"):
             return False
         if "captions" in features and not positive(prefix+"18-captions"):

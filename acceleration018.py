@@ -13,7 +13,7 @@ from opening_identity import OpeningIdentity
 HOME = Path(os.environ.get("SC2_V18_HOME", r"L:\SC2_Acceleration\P279\0.18\cpu"))
 DLL = HOME / "bin/SC2EditorCatalog018.dll"
 WIDTHS = (1, 2, 4, 8, 12)
-EXTRA = ("captions", "reserve", "data-snapshot", "tree-pages")
+EXTRA = ("captions", "reserve", "data-snapshot", "tree-pages","tree-params")
 FEATURES = (*old.FEATURES, *EXTRA)
 BASE = ("layout-tree", "trigger-tree", "data-visible", "priority")
 PROMOTED = ()
@@ -29,12 +29,13 @@ def settings(features, workers, metrics=False):
         raise ValueError("invalid experiment")
     if "data-snapshot" in features and not {"data-visible","data-parallel"}<=set(features):
         raise ValueError("data-snapshot needs data-visible and data-parallel")
-    if set(features).intersection(("captions","reserve","tree-pages")) and not set(features).intersection(("layout-tree", "trigger-tree")):
+    if set(features).intersection(("captions","reserve","tree-pages","tree-params")) and not set(features).intersection(("layout-tree", "trigger-tree")):
         raise ValueError("tree optimizations require a module tree")
     if workers == 12:
         confirmed()
     flags = old.settings([x for x in features if x not in EXTRA])
-    flags.update(SC2_V18_TREE_PAGES=str(int("tree-pages" in features)),
+    flags.update(SC2_V18_TREE_PARAMS=str(int("tree-params" in features)),
+                 SC2_V18_TREE_PAGES=str(int("tree-pages" in features)),
                  SC2_V17_WORKERS=str(workers), SC2_V18_READS="1", SC2_V18_FONT="1",
                  SC2_V18_METRICS=str(int(metrics)), SC2_V18_CAPTIONS=str(int("captions" in features)),
                  SC2_V18_SNAPSHOT=str(int("data-snapshot" in features)),

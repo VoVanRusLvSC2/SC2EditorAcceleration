@@ -163,6 +163,10 @@ static void check(){
     auto reference=control(WC_TREEVIEW,80);
     auto lazy=control(WC_TREEVIEW,18);
     assert(SetEnvironmentVariableW(L"SC2_V17_LAYOUT_TREE",L"1"));
+#ifdef SC2_V18
+    assert(SetEnvironmentVariableW(L"SC2_V18_TREE_PARAMS",L"1"));
+    assert(SetEnvironmentVariableW(L"SC2_V18_TREE_PAGES",L"1"));
+#endif
     tree17::attach(lazy,true);
     DWORD_PTR shadowData=0;
     assert(GetWindowSubclass(lazy,catalog::treeProc,1,&shadowData));
@@ -197,6 +201,19 @@ static void check(){
         append(lazy,right,9999,right);
         assert(TreeView_GetCount(lazy)==804 && module->created==1);
         auto a=TreeView_GetChild(reference,left),b=TreeView_GetChild(lazy,right);
+#ifdef SC2_V18
+        auto parameter=[](HWND t,HTREEITEM id,bool write){
+            TVITEMW info{};info.hItem=id;info.mask=TVIF_PARAM;
+            info.lParam=write?LPARAM(0x100000123LL):-1;
+            if(write)assert(TreeView_SetItem(t,&info));
+            assert(TreeView_GetItem(t,&info));
+            return info.lParam;
+        };
+        auto first=b;
+        assert(parameter(reference,a,false)==parameter(lazy,b,false));
+        assert(parameter(reference,a,true)==parameter(lazy,b,true));
+        if(!round)assert(opening18::current.firstReads && opening18::current.writes && module->pageLabels);
+#endif
         for(int i=0;i<803;++i){
             assert(a && b && label(reference,a)==label(lazy,b));
             assert(TreeView_GetParent(lazy,b)==right);
@@ -212,6 +229,9 @@ static void check(){
 #endif
         assert(TreeView_Expand(lazy,right,TVE_EXPAND));
         assert(module->created==804);
+#ifdef SC2_V18
+        assert(parameter(lazy,module->native(first),false)==LPARAM(0x100000123LL));
+#endif
         assert(TreeView_DeleteAllItems(reference) && TreeView_DeleteAllItems(lazy));
     }
     module->module=2;

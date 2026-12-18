@@ -46,6 +46,17 @@ class Experiments(unittest.TestCase):
             self.assertTrue(b.activated(scenario, log, features, (10,12)))
             self.assertFalse(b.activated(scenario, log+"12,pages18-fallback,1,0", features))
 
+    def test_virtual_parameters(self):
+        with self.assertRaises(ValueError):
+            app.settings(["tree-params"], 2)
+        flags=app.settings(*app.select("Performance"))
+        self.assertEqual(flags["SC2_V18_TREE_PARAMS"],"0")
+        features=["layout-tree","tree-params"]
+        self.assertEqual(app.settings(features,2)["SC2_V18_TREE_PARAMS"],"1")
+        log="10,layout17-built,5,1\n11,layout18-read,1,1\n"
+        self.assertFalse(b.activated("UI",log,features))
+        self.assertTrue(b.activated("UI",log+"11,layout18-param,0,1",features))
+
     def test_load_and_p95(self):
         # One outlier in 20 doesn't move the nearest-rank p95.
         self.assertFalse(b.distribution([(3, 1)]*19 + [(3, 7)])["slower"])

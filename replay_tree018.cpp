@@ -126,6 +126,17 @@ static double labels(const std::vector<std::wstring>& strings){
     return us;
 }
 int main(){
+    struct Link {std::intptr_t param=0; bool known=false;} link;
+    std::intptr_t value=-1;
+    virtualParam(link,value,false);
+    check(value==0 && !link.known);
+    for(auto x:{0LL,-1LL,0x100000123LL}){
+        value=x;
+        virtualParam(link,value,true);
+        value=77;
+        virtualParam(link,value,false);
+        check(link.known && value==x);
+    }
     verifySlots();
     verifyMetrics();
     verifyPublish();

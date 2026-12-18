@@ -465,6 +465,12 @@ struct Scene15 {
                 }
 #endif
                 if(item.mask==TVIF_PARAM){
+#ifdef SC2_V18
+                    if(!slot.actual){
+                        opening018::virtualParam(link,item.lParam,write);
+                        return TRUE;
+                    }
+#endif
                     if(write){link.param=item.lParam;link.known=true;}
                     else if(link.known){item.lParam=link.param;return TRUE;}
                     if(!slot.actual){item.lParam=link.param;return TRUE;}
