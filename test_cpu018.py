@@ -32,6 +32,14 @@ class Experiments(unittest.TestCase):
             with self.assertRaises(ValueError):
                 app.settings(features, 2)
 
+    def test_asset_grouping_requires_scheduled_paths(self):
+        with self.assertRaises(ValueError):
+            app.settings(["scene", "asset-groups"], 2)
+        for features in (["assets"], app.select("Performance")[0]):
+            self.assertEqual(app.settings(features, 2)["SC2_V18_ASSET_GROUPS"], "0")
+        flags = app.settings(["assets","asset-groups","scene-reuse"], 2)
+        self.assertEqual((flags["SC2_V18_ASSET_GROUPS"],flags["SC2_V17_ASSETS"]),("1","1"))
+
     def test_pages_only_for_explicit_module_and_action(self):
         self.assertEqual(app.settings(*app.select("Performance"))["SC2_V18_TREE_PAGES"], "0")
         with self.assertRaises(ValueError):

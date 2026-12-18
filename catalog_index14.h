@@ -101,6 +101,9 @@ struct Live {
     void poll(){
         if(task.valid() && task.wait_for(std::chrono::seconds(0))==std::future_status::ready) {
             try{previous=task.get();}catch(...){previous.reset();dirty=true;}
+#ifdef SC2_V18
+            if(previous && previous->groups)sessionMark("assets18-groups",previous->groups,unsigned(previous->rows.size()));
+#endif
             if(previous)sessionMark("index-ready",unsigned(previous->rows.size()),unsigned(previous->changed));
         }
     }

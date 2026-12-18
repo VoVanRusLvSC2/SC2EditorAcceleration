@@ -20,6 +20,46 @@ struct Index {
         if(*x.text!=*y.text)return *x.text<*y.text;
         return a<b;
     }
+#ifdef SC2_V18
+    unsigned groups=0;
+    // Parent is a 1-based ordinal, or zero at the root. Preserve the tie-break
+    // on the source row even for equal strings from different snapshots.
+    void sortSiblings(std::vector<unsigned>::iterator first,std::vector<unsigned>::iterator last){
+        auto cmp=[this](unsigned a,unsigned b){
+            auto diff=rows[a].text->compare(*rows[b].text);
+            return diff<0 || (!diff && a<b);
+        };
+        if(last-first>1 && !std::is_sorted(first,last,cmp))std::sort(first,last,cmp);
+    }
+    bool groupOrder(std::vector<unsigned>& fresh) {
+        if(fresh.size()<1024 || fresh.size()*4<rows.size())return false;
+        std::vector<unsigned> ends(rows.size());
+        for(auto i:fresh)++ends[rows[i].parent];
+        unsigned count=0,total=0;
+        for(auto& n:ends) {
+            count+=n!=0;
+            auto size=n;
+            n=total;
+            total+=size;
+        }
+        if(count==1){
+            sortSiblings(fresh.begin(),fresh.end());
+            groups=1;
+            return true;
+        }
+        std::vector<unsigned> sorted(total);
+        for(auto i:fresh)sorted[ends[rows[i].parent]++]=i;
+        auto first=sorted.begin();
+        for(auto end:ends) {
+            auto last=sorted.begin()+end;
+            sortSiblings(first,last);
+            first=last;
+        }
+        sorted.swap(fresh);
+        groups=count;
+        return true;
+    }
+#endif
     void build(const Index* old) {
         paths.resize(rows.size());
         std::vector<unsigned> fresh,origin(rows.size());
@@ -79,6 +119,13 @@ struct Index {
         };
         auto cmp=[this](auto x,auto y){return less(x,y);};
         const auto size=fresh.size();
+#ifdef SC2_V18
+        if(accel17::option(L"SC2_V17_ASSETS") && accel17::option(L"SC2_V18_ASSET_GROUPS")){
+            // All paths have already been computed above.
+            if(!order.empty())return;
+            if(!groupOrder(fresh))std::sort(fresh.begin(),fresh.end(),cmp);
+        } else
+#endif
         if(size>=1024
 #ifdef SC2_V17
             && !accel17::option(L"SC2_V17_ASSETS")

@@ -13,7 +13,7 @@ from opening_identity import OpeningIdentity
 HOME = Path(os.environ.get("SC2_V18_HOME", r"L:\SC2_Acceleration\P279\0.18\cpu"))
 DLL = HOME / "bin/SC2EditorCatalog018.dll"
 WIDTHS = (1, 2, 4, 8, 12)
-EXTRA = ("captions", "reserve", "data-snapshot", "tree-pages","tree-params")
+EXTRA = ("captions", "reserve", "data-snapshot", "tree-pages","tree-params","asset-groups")
 FEATURES = (*old.FEATURES, *EXTRA)
 LAUNCH_ONLY = ("startup-index",)
 BASE = ("layout-tree", "trigger-tree", "data-visible", "priority")
@@ -28,6 +28,8 @@ def confirmed():
 def settings(features, workers, metrics=False):
     if workers not in WIDTHS or not set(features) <= set(FEATURES) or len(set(features)) != len(features):
         raise ValueError("invalid experiment")
+    if "asset-groups" in features and "assets" not in features:
+        raise ValueError("asset-groups needs assets")
     if "data-snapshot" in features and not {"data-visible","data-parallel"}<=set(features):
         raise ValueError("data-snapshot needs data-visible and data-parallel")
     if set(features).intersection(("captions","reserve","tree-pages","tree-params")) and not set(features).intersection(("layout-tree", "trigger-tree")):
@@ -35,7 +37,8 @@ def settings(features, workers, metrics=False):
     if workers == 12:
         confirmed()
     flags = old.settings([x for x in features if x not in EXTRA])
-    flags.update(SC2_V18_TREE_PARAMS=str(int("tree-params" in features)),
+    flags.update(SC2_V18_ASSET_GROUPS=str(int("asset-groups" in features)),
+                 SC2_V18_TREE_PARAMS=str(int("tree-params" in features)),
                  SC2_V18_TREE_PAGES=str(int("tree-pages" in features)),
                  SC2_V17_WORKERS=str(workers), SC2_V18_READS="1", SC2_V18_FONT="1",
                  SC2_V18_METRICS=str(int(metrics)), SC2_V18_CAPTIONS=str(int("captions" in features)),
