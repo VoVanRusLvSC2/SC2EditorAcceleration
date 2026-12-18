@@ -22,6 +22,10 @@ if "%~1"=="fixture" (
     %CC% src\fixture.cpp /Fo"%TEMP%\fixture.obj" /Fe"%OUT%\fixture\Support64\SC2Editor_x64.exe" %NATIVE_LINK% || exit /b 1
     exit /b 0
 )
+if "%~1"=="live" (
+    %CC% src\live.cpp /Fo"%TEMP%\live.obj" /Fe"%OUT%\live018.exe" %NATIVE_LINK% ole32.lib oleaut32.lib oleacc.lib uuid.lib dwmapi.lib || exit /b 1
+    exit /b 0
+)
 if "%~1"=="trace" (
     %CC% src\catalog\trace17.cpp /Fo"%TEMP%\trace17.obj" /Fe"%OUT%\trace17.exe" /link /Brepro advapi32.lib || exit /b 1
     exit /b 0

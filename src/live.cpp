@@ -1,0 +1,430 @@
+// Foreground laboratory only. No desktop switching, keystrokes or synthetic clicks.
+// A live trial owns the process and map copy it created. Intervention ends commands.
+#include "session.hpp"
+#include <tlhelp32.h>
+#include <oleacc.h>
+#include <dwmapi.h>
+#include <iomanip>
+#include <functional>
+namespace trial {
+using namespace app;
+DWORD input(){
+    LASTINPUTINFO v{sizeof(LASTINPUTINFO),0};
+    require(GetLastInputInfo(&v)!=0,"No input timestamp");
+    return v.dwTime;
+}
+bool clearDesktop(){
+    wchar_t name[128]{};
+    DWORD n=0;
+    if(!GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()),UOI_NAME,name,sizeof(name),&n) ||
+       _wcsicmp(name,L"Default"))return false;
+    auto desk=OpenInputDesktop(0,FALSE,DESKTOP_READOBJECTS);
+    if(!desk)return false;
+    bool active=GetUserObjectInformationW(desk,UOI_NAME,name,sizeof(name),&n) && !_wcsicmp(name,L"Default");
+    CloseDesktop(desk);
+    if(!active)return false;
+    Handle snapshot(CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS,0));
+    PROCESSENTRY32W e{};e.dwSize=sizeof(e);
+    if(!snapshot || !Process32FirstW(snapshot.value,&e))return false;
+    do{
+        if(!_wcsicmp(e.szExeFile,L"SC2Editor_x64.exe") || !_wcsicmp(e.szExeFile,L"SC2Editor.exe"))return false;
+    }while(Process32NextW(snapshot.value,&e));
+    return GetLastError()==ERROR_NO_MORE_FILES;
+}
+bool belongs(HWND h,DWORD pid){
+    DWORD owner=0;
+    return h && IsWindow(h) && GetWindowThreadProcessId(h,&owner) && owner==pid;
+}
+W kind(HWND h){
+    wchar_t cls[128]{};GetClassNameW(h,cls,128);return cls;
+}
+W clean(W s){
+    auto tab=s.find(L'\t');
+    if(tab!=s.npos)s.resize(tab);
+    s.erase(std::remove(s.begin(),s.end(),L'&'),s.end());
+    auto begin=s.find_first_not_of(L' ');
+    return begin==s.npos?W():s.substr(begin,s.find_last_not_of(L' ')-begin+1);
+}
+bool equal(const W& name,const W& key){
+    if(name==key)return true;
+    for(auto& m:modules)if(key==m.name && name==m.alias)return true;
+    if(key==L"Units")return name==L"Юниты" || name==L"Боевые единицы";
+    if(key==L"Actors")return name==L"Актёры" || name==L"Актеры" || name==L"Акторы" || name==L"Действующие лица";
+    if(key==L"Models")return name==L"Модели";
+    if(key==L"Table View")return name==L"Таблица" || name==L"Табличный вид";
+    return false;
+}
+void scan(HMENU menu,const W& key,int depth,bool module,std::vector<UINT>& ids){
+    if(!menu || depth>10)return;
+    for(int i=0;i<GetMenuItemCount(menu);++i){
+        wchar_t text[256]{};
+        if(!GetMenuStringW(menu,UINT(i),text,256,MF_BYPOSITION))continue;
+        W name=clean(text);
+        auto sub=GetSubMenu(menu,i);
+        if(sub){
+            if(module && (depth!=0 || (name!=L"Modules" && name!=L"Module" && name!=L"Модули" && name!=L"Модуль")))continue;
+            scan(sub,key,depth+1,module,ids);
+        }else if((!module || depth==1) && equal(name,key) &&
+                !(GetMenuState(menu,UINT(i),MF_BYPOSITION)&(MF_DISABLED|MF_GRAYED))){
+            auto id=GetMenuItemID(menu,i);
+            if(id && id<65535)ids.push_back(id);
+        }
+    }
+}
+struct Accessible {
+    IAccessible* obj=nullptr;
+    explicit Accessible(HWND h){
+        require(SUCCEEDED(AccessibleObjectFromWindow(h,DWORD(OBJID_CLIENT),IID_IAccessible,reinterpret_cast<void**>(&obj))) && obj,
+                "No accessible control");
+    }
+    Accessible(const Accessible&)=delete;
+    ~Accessible(){if(obj)obj->Release();}
+    static VARIANT child(LONG i){VARIANT c{};c.vt=VT_I4;c.lVal=i;return c;}
+    W text(LONG i){
+        require(i>0,"Invalid child");
+        BSTR b=nullptr;
+        HRESULT hr=obj->get_accName(child(i),&b);
+        W value=b?W(b,SysStringLen(b)):W();
+        SysFreeString(b);
+        require(SUCCEEDED(hr) && !value.empty(),"Missing item label");
+        return value;
+    }
+};
+std::string checksum(const W& value){
+    Hash h;
+    BYTE bytes[32]{};
+    require(value.size()<=1000000 && BCryptOpenAlgorithmProvider(&h.alg,BCRYPT_SHA256_ALGORITHM,nullptr,0)>=0 &&
+        BCryptHash(h.alg,nullptr,0,reinterpret_cast<PUCHAR>(const_cast<wchar_t*>(value.data())),
+                   ULONG(value.size()*sizeof(wchar_t)),bytes,32)>=0,"Sample digest failed");
+    std::ostringstream result;
+    for(auto v:bytes)result<<std::hex<<std::setw(2)<<std::setfill('0')<<unsigned(v);
+    return result.str();
+}
+std::string fileHash(const Path& file){
+    Handle guard(readLock(file));require(bool(guard),"Cannot lock input");
+    return digest(guard.value);
+}
+struct Snapshot {
+    uint64_t all,busy,process;
+    static uint64_t number(FILETIME f){return (uint64_t(f.dwHighDateTime)<<32)|f.dwLowDateTime;}
+    static Snapshot now(HANDLE process){
+        FILETIME i{},k{},u{},a{},b{},c{},d{};
+        require(GetSystemTimes(&i,&k,&u) && GetProcessTimes(process,&a,&b,&c,&d),"Cannot measure CPU");
+        auto total=number(k)+number(u);
+        return {total,total-number(i),number(c)+number(d)};
+    }
+};
+struct Foreground {
+    DWORD stamp;
+    HANDLE process=nullptr;
+    DWORD pid=0;
+    HWND frame=nullptr;
+    W scenario;
+    std::ofstream& log;
+    Snapshot previous{};
+    double peak=0;
+    Time sampled{};
+    void guard(bool focus=true){
+        require(stamp==input(),"User input, stopped");
+        require(process && WaitForSingleObject(process,0)==WAIT_TIMEOUT,"Editor exited");
+        if(focus && GetForegroundWindow())require(belongs(GetForegroundWindow(),pid),"Lost foreground");
+        if(Clock::now()-sampled>=500ms){
+            auto a=Snapshot::now(process);
+            auto total=a.all-previous.all;
+            if(total){
+                auto busy=double(a.busy-previous.busy)-double(a.process-previous.process);
+                peak=std::max(peak,100.0*busy/double(total));
+            }
+            sampled=Clock::now();previous=a;
+        }
+    }
+    void target(HWND h){
+        guard();
+        require(belongs(h,pid) && GetAncestor(h,GA_ROOT)==frame && GetForegroundWindow()==frame &&
+                IsWindowVisible(h) && IsWindowEnabled(h),"Wrong target or intervention");
+    }
+    template<class F> void until(F predicate,int seconds,bool focus=true){
+        auto deadline=Clock::now()+std::chrono::seconds(seconds);
+        do{
+            guard(focus);
+            if(predicate())return;
+            std::this_thread::sleep_for(25ms);
+        }while(Clock::now()<deadline);
+        throw std::runtime_error("Readiness timeout");
+    }
+    LRESULT msg(HWND h,UINT id,WPARAM wp=0,LPARAM lp=0){
+        target(h);
+        DWORD_PTR reply=0;
+        require(SendMessageTimeoutW(h,id,wp,lp,SMTO_ABORTIFHUNG|SMTO_ERRORONEXIT,2000,&reply)!=0,"Control timeout");
+        return LRESULT(reply);
+    }
+    HWND source=nullptr;
+    bool confirmed(const W& t,const W& m)const{
+        if(label(t)!=m)return false;
+        if(document(t))return true;
+        return m!=L"Text" && belongs(source,pid) && document(title(source)) &&
+            t.substr(t.find(L" - "))==L" - StarCraft II Editor";
+    }
+    bool frameReady(const W& module){
+        auto h=GetForegroundWindow();
+        if(!belongs(h,pid) || !IsWindowVisible(h) || !IsWindowEnabled(h) || IsIconic(h))return false;
+        auto t=title(h);
+        if(!confirmed(t,module))return false;
+        DWORD_PTR reply=0;
+        if(!SendMessageTimeoutW(h,WM_NULL,0,0,SMTO_ABORTIFHUNG|SMTO_ERRORONEXIT,100,&reply))return false;
+        frame=h;return true;
+    }
+    std::vector<HWND> children(){
+        struct State{DWORD pid;std::vector<HWND> handles;bool failed=false;};
+        State state{pid,{},false};
+        EnumChildWindows(frame,[](HWND h,LPARAM arg)->BOOL{
+            auto& s=*reinterpret_cast<State*>(arg);
+            if(belongs(h,s.pid) && IsWindowVisible(h)){
+                try{s.handles.push_back(h);}catch(...){s.failed=true;return FALSE;}
+            }
+            return TRUE;
+        },LPARAM(&state));
+        require(!state.failed,"Enumeration failed");
+        return state.handles;
+    }
+    HWND control(int id,const W& cls){
+        HWND found=nullptr;
+        for(auto h:children())if(GetDlgCtrlID(h)==id && (cls.empty() || cls==kind(h))){
+            require(!found,"Ambiguous control");found=h;
+        }
+        return found;
+    }
+    void issue(const W& key,bool module){
+        target(frame);
+        std::vector<UINT> choices;
+        scan(GetMenu(frame),key,0,module,choices);
+        log<<"menu_matches,"<<choices.size()<<'\n'<<std::flush;
+        require(choices.size()==1,"No unique menu command");
+        target(frame);
+        require(PostMessageW(frame,WM_COMMAND,choices[0],0)!=FALSE,"Cannot post command");
+    }
+    bool category(const W& name){
+        for(auto h:children())if(kind(h)==L"Static"){
+            auto s=title(h);auto colon=s.find(L':');
+            if(colon!=s.npos && equal(clean(s.substr(0,colon)),name))return true;
+        }
+        return false;
+    }
+    void paint(){
+        target(frame);
+        msg(frame,WM_NULL);
+        require(DwmFlush()==S_OK,"No composition checkpoint");
+        target(frame);
+    }
+    W listSample(HWND h){
+        auto count=msg(h,LVM_GETITEMCOUNT);
+        require(count>0 && count<=500000,"Invalid list count");
+        W out=std::to_wstring(count);
+        Accessible access(h);
+        for(auto i:{1,int(count/2+1),int(count)}){
+            target(h);
+            auto value=access.text(i);
+            out+=L"|"+std::to_wstring(value.size())+L":"+value;
+        }
+        require(count==msg(h,LVM_GETITEMCOUNT),"Rows changed");
+        return out;
+    }
+    W data(bool select){
+        auto table=control(1025,WC_LISTVIEWW);
+        require(msg(control(18,L"Edit"),WM_GETTEXTLENGTH)==0,"Nonempty filter");
+        if(control(2029,L"")){
+            require(select,"XML restored during validation");
+            issue(L"Table View",false);
+            until([&]{return control(2025,WC_LISTVIEWW)!=nullptr;},15);
+            table=control(1025,WC_LISTVIEWW);
+        }
+        auto rows=listSample(table);
+        if(select){
+            Accessible access(table);
+            target(table);
+            require(SUCCEEDED(access.obj->accSelect(SELFLAG_TAKESELECTION,Accessible::child(1))),"Selection failed");
+        }
+        auto ready=[&]{
+            auto fields=control(2025,WC_LISTVIEWW);
+            return fields && msg(table,LVM_GETSELECTEDCOUNT)==1 &&
+                msg(table,LVM_GETNEXTITEM,WPARAM(-1),LVNI_SELECTED)==0 && msg(fields,LVM_GETITEMCOUNT)>0;
+        };
+        if(select)until(ready,12);
+        require(ready(),"No selected object or fields");
+        return rows+L"/"+listSample(control(2025,WC_LISTVIEWW));
+    }
+    W tree(bool select){
+        auto h=control(18,WC_TREEVIEWW);
+        target(h);
+        Accessible access(h);
+        auto node=msg(h,TVM_GETNEXTITEM,TVGN_ROOT);
+        W path;
+        for(int depth=0;depth<5;++depth){
+            require(node!=0,"Missing root");
+            auto id=msg(h,TVM_MAPHTREEITEMTOACCID,WPARAM(node));
+            auto name=access.text(LONG(id));
+            path+=std::to_wstring(name.size())+L":"+name;
+            auto next=msg(h,TVM_GETNEXTITEM,TVGN_CHILD,node);
+            if(!next || depth==4)break;
+            if(select && !(msg(h,TVM_GETITEMSTATE,WPARAM(node),TVIS_EXPANDED)&TVIS_EXPANDED))
+                msg(h,TVM_EXPAND,TVE_EXPAND,node);
+            require((msg(h,TVM_GETITEMSTATE,WPARAM(node),TVIS_EXPANDED)&TVIS_EXPANDED)!=0,"Branch did not open");
+            node=next;
+        }
+        if(select)msg(h,TVM_SELECTITEM,TVGN_CARET,node);
+        require(msg(h,TVM_GETNEXTITEM,TVGN_CARET)==node,"Tree selection lost");
+        path+=L"/"+std::to_wstring(msg(h,TVM_GETCOUNT));
+        if(scenario==L"UI"){
+            auto doc=control(19,L"Scintilla");
+            require(doc && msg(doc,2006)>0,"Empty Layout document");
+            path+=L"/"+std::to_wstring(msg(doc,2006));
+        }else{
+            for(auto id:{28,38}){
+                auto other=control(id,WC_TREEVIEWW);
+                require(other!=nullptr,"Missing trigger panel");
+                path+=L"/"+std::to_wstring(msg(other,TVM_GETCOUNT));
+            }
+        }
+        return path;
+    }
+    void closeOwned(){
+        for(int i=0;i<3;++i){
+            if(WaitForSingleObject(process,300)!=WAIT_TIMEOUT)return;
+            guard();
+            frame=GetForegroundWindow();
+            auto t=title(frame),app=label(t);
+            require((app==L"Text" || app==L"Data" || app==L"UI" || app==L"Triggers") &&
+                    confirmed(t,app) && t.find(L'*')==W::npos,"Unexpected window, leaving open");
+            target(frame);
+            require(PostMessageW(frame,WM_CLOSE,0,0)!=FALSE,"Cannot request close");
+            auto deadline=Clock::now()+12s;
+            while(belongs(frame,pid)){
+                require(input()==stamp && Clock::now()<deadline,"Close interrupted, leaving open");
+                if(WaitForSingleObject(process,100)!=WAIT_TIMEOUT)return;
+            }
+        }
+        require(WaitForSingleObject(process,2000)==WAIT_OBJECT_0,"Still open after close");
+    }
+    static bool document(const W& name){
+        auto at=name.find(L" - [");
+        if(at==W::npos)return false;
+        auto end=name.find(L"] - StarCraft II Editor",at+4);
+        if(end==W::npos)return false;
+        auto path=name.substr(at+4,end-at-4);
+        return lower(Path(path.substr(0,path.find(L" > "))).filename().wstring())==L"seed.sc2map";
+    }
+    void execute(HANDLE child,DWORD id,Time start,bool loaded){
+        process=child;pid=id;previous=Snapshot::now(child);sampled=Clock::now();
+        log<<"pid,"<<pid<<"\nextension,"<<loaded<<'\n'<<std::flush;
+        until([&]{return frameReady(L"Text") && !children().empty();},180,false);
+        source=frame;
+        paint();
+        log<<"text_ms,"<<ms(start)<<'\n'<<std::flush;
+        const bool categoryTest=scenario==L"Actors" || scenario==L"Models";
+        const bool hierarchy=scenario==L"UI" || scenario==L"Triggers";
+        const W module=categoryTest?L"Data":scenario;
+        for(auto h=GetTopWindow(nullptr);h;h=GetWindow(h,GW_HWNDNEXT))
+            require(!belongs(h,pid) || label(title(h))!=module,"Already open");
+        auto open=Clock::now();
+        issue(module,true);
+        until([&]{return frameReady(module) && (hierarchy?control(18,WC_TREEVIEWW)!=nullptr:
+                           category(L"Units") && control(1025,WC_LISTVIEWW)!=nullptr);},120);
+        if(categoryTest){
+            auto initial=checksum(listSample(control(1025,WC_LISTVIEWW)));
+            paint();
+            log<<"data_before_ms,"<<ms(open)<<"\ninitial_sha256,"<<initial<<'\n'<<std::flush;
+            open=Clock::now();
+            issue(scenario,false);
+            until([&]{return frameReady(module) && category(scenario);},120);
+        }
+        const auto response=ms(open);
+        W evidence=hierarchy?tree(true):data(true);
+        paint();
+        const auto action=ms(open);
+        const auto total=ms(start);
+        std::this_thread::sleep_for(200ms);
+        guard();
+        require(frameReady(module) && evidence==(hierarchy?tree(false):data(false)),"Unstable content");
+        log<<"reply_ms,"<<response<<"\naction_ms,"<<action<<"\nworkflow_ms,"<<total
+           <<"\nsample_sha256,"<<checksum(evidence)<<"\nload_peak_pct,"<<peak
+           <<"\nload_ok,"<<(peak<=25.0)<<'\n'<<std::flush;
+        closeOwned();
+    }
+};
+void verify(){
+    require(Foreground::document(L"Text - [C:\\maps\\Seed.SC2Map] - StarCraft II Editor"),"Seed detection failed");
+    require(!Foreground::document(L"Data - [otherSeed.SC2Map] - StarCraft II Editor"),"Wrong document accepted");
+    require(clean(L"&Data\tF7")==L"Data" && equal(L"Модели",L"Models"),"Command normalization");
+    auto bar=CreateMenu(),sub=CreatePopupMenu();
+    require(bar && sub,"Failed to make test menu");
+    AppendMenuW(bar,MF_POPUP,UINT_PTR(sub),L"&Модули");
+    AppendMenuW(sub,MF_STRING,100,L"Данные\tF7");
+    AppendMenuW(sub,MF_STRING|MF_DISABLED,101,L"Data");
+    AppendMenuW(bar,MF_STRING,102,L"Data");
+    std::vector<UINT> ids;
+    scan(bar,L"Data",0,true,ids);
+    require(ids==std::vector<UINT>{100},"Wrong command selected");
+    AppendMenuW(sub,MF_STRING,103,L"Data");
+    ids.clear();scan(bar,L"Data",0,true,ids);
+    require(ids.size()==2,"Ambiguous menu was not detected");
+    DestroyMenu(bar);
+    require(checksum(L"abc")!=checksum(L"abc!"),"Sample hash");
+    std::cout<<"Self-test OK. No editor opened.\n";
+}
+}
+int wmain(int argc,wchar_t** argv){
+    using namespace trial;
+    std::ofstream out;
+    try{
+        if(argc==2 && W(argv[1])==L"--verify"){verify();return 0;}
+        if(argc==2 && W(argv[1])==L"--status"){
+            bool available=clearDesktop();
+            std::cout<<(available?"No editor on Default":"Occupied or unavailable desktop")<<"\n";
+            std::cout<<"Idle seconds "<<(GetTickCount()-input())/1000<<"\n";
+            return available?0:3;
+        }
+        require(argc>=6 && W(argv[1])==L"--primary","live018 --primary MAP TARGET DEST --mode Original|Experimental [options]");
+        require(clearDesktop(),"Occupied desktop. No launch or input.");
+        require(env(L"SC2_V18_STABLE_HOST")==L"1","Host stability not confirmed");
+        auto stamp=input();
+        require(GetTickCount()-stamp>=15000,"Desktop in use");
+        const W scenario=argv[3];
+        require(scenario==L"Data" || scenario==L"Actors" || scenario==L"Models" || scenario==L"UI" ||
+                scenario==L"Triggers","Choose Data, Actors, Models, UI or Triggers");
+        auto original=fs::canonical(argv[2]);
+        require(lower(original.extension().wstring())==L".sc2map" && ordinary(original) && local(original),"Invalid fixture");
+        auto plan=parse(Words(argv+5,argv+argc));
+        require(plan.map.empty() && plan.module==L"Text" && !plan.preview && plan.workers<=8 &&
+                (plan.mode==L"Original" || plan.mode==L"Experimental" || plan.mode==L"Performance"),"Unsupported candidate");
+        auto dest=fs::absolute(argv[4]);
+        require(local(dest),"Local output required");
+        require(fs::create_directories(dest),"Output directory already exists");
+        out.open(dest/L"trial.csv");
+        require(bool(out),"No output log");
+        auto sha=fileHash(original);
+        auto ascii=[](const W& s){std::string value;for(auto c:s)value+=char(c);return value;};
+        out<<"key,value\nmap_sha256,"<<sha<<"\nscenario,"<<ascii(scenario)<<"\n";
+        plan.map=dest/L"Seed.SC2Map";
+        plan.monitor=true;
+        require(fs::copy_file(original,plan.map) && fileHash(plan.map)==sha,"Fixture mismatch");
+        require(Identity(editor()).valid,"Unverified editor");
+        if(plan.extension())out<<"dll_sha256,"<<fileHash(library())<<'\n';
+        out<<"mode,"<<ascii(plan.mode)<<"\nworkers,"<<plan.workers<<'\n'<<std::flush;
+        require(SUCCEEDED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED)),"No accessibility");
+        Foreground test{stamp,nullptr,0,nullptr,scenario,out};
+        require(clearDesktop() && input()==stamp,"New editor or input during setup");
+        auto begin=Clock::now();
+        run(plan,begin,nullptr,[&](HANDLE child,DWORD pid,bool loaded,const W& marks){
+            require(loaded==plan.extension(),"Missing extension");
+            test.execute(child,pid,begin,loaded);
+            if(loaded && fs::is_regular_file(marks))fs::copy_file(marks,dest/L"events.csv");
+        });
+        CoUninitialize();
+        require(fileHash(original)==sha && fileHash(plan.map)==sha,"Map changed");
+        out<<"unchanged,1\ncomplete,1\ngate_eligible,0\n";
+        return 0;
+    }catch(const std::exception& e){
+        if(out.is_open())out<<"complete,0\nerror,"<<e.what()<<'\n';
+        std::cerr<<e.what()<<'\n';return 2;
+    }
+}
