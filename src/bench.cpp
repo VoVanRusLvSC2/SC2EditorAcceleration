@@ -145,6 +145,18 @@ void verify(const Path& root){
     try{pilot::validate(local);}catch(const std::invalid_argument&){inactive=true;}
     check(inactive,"Local observer not active");
     local["local_tree"]="1";pilot::validate(local);
+    auto warnings=local;
+    warnings["ui_messages"]="1";warnings["ui_message_count"]="3";warnings["ui_message_sha256"]=std::string(64,'a');
+    pilot::validate(warnings);
+    pilot::same(warnings,warnings);
+    bool different=false;
+    try{pilot::same(local,warnings);}catch(const std::invalid_argument&){different=true;}
+    check(different,"Missing editor warnings accepted");
+    auto changed=warnings;
+    changed["ui_message_sha256"]=std::string(64,'b');
+    different=false;
+    try{pilot::same(changed,warnings);}catch(const std::invalid_argument&){different=true;}
+    check(different,"Different editor warnings accepted");
     auto diagnostic=parse({L"--mode",L"Experimental",L"--metrics",L"--enable",L"data-visible"});
     check(diagnostic.monitor && diagnostic.flags().at(L"SC2_V18_METRICS")==L"1","No metrics");
     check(parse({L"--mode",L"Performance"}).flags().at(L"SC2_V18_METRICS")==L"0","Metrics by default");

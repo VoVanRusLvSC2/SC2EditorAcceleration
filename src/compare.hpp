@@ -28,6 +28,12 @@ inline double number(const Log& r,const char* key){
 }
 inline void validate(const Log& r){
     require(!r.count("diagnostic") || r.at("diagnostic")=="0","Diagnostic timings excluded");
+    if(r.count("ui_messages")){
+        auto warnings=r.at("ui_messages");
+        require((warnings=="0" && !r.count("ui_message_count") && !r.count("ui_message_sha256")) ||
+                (warnings=="1" && r.at("scenario")=="UI" && number(r,"ui_message_count")>0 &&
+                 r.at("ui_message_sha256").size()==64),"Invalid UI warning evidence");
+    }
     require(r.at("complete")=="1" && r.at("unchanged")=="1","Unconfirmed map");
     require(r.at("editor_sha256")==supported && r.at("map_sha256").size()==64 &&
             r.at("sample_sha256").size()==64,"Missing content check");
@@ -55,6 +61,8 @@ inline void validate(const Log& r){
 inline void same(const Log& a,const Log& b){
     for(auto key:{"scenario","map_sha256","sample_sha256","editor_sha256"})
         require(a.at(key)==b.at(key),"Different document, scenario or result");
+    for(auto key:{"ui_messages","ui_message_count","ui_message_sha256"})
+        require(a.count(key)==b.count(key) && (!a.count(key) || a.at(key)==b.at(key)),"Different editor warnings");
     if(a.at("scenario")=="Models" || a.at("scenario")=="Actors")
         require(a.at("initial_sha256")==b.at("initial_sha256"),"Units mismatch");
 }

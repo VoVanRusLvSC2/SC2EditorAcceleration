@@ -171,8 +171,11 @@ struct Foreground {
             sampled=Clock::now();previous=a;
         }
     }
+    bool messages=false;
     void target(HWND h){
         guard();
+        if(!messages && !closing && scenario==L"UI" && frame!=GetForegroundWindow() &&
+           belongs(frame,pid) && confirmed(title(frame),L"UI"))layoutMessages();
         require(belongs(h,pid) && GetAncestor(h,GA_ROOT)==frame && GetForegroundWindow()==frame &&
                 IsWindowVisible(h) && IsWindowEnabled(h),"Wrong target or intervention");
     }
@@ -321,7 +324,55 @@ struct Foreground {
         }
         return path;
     }
+    static W normalizeUI(const W& text){
+        W normalized;
+        std::wistringstream lines(text);
+        W line;
+        while(std::getline(lines,line)){
+            if(!line.empty() && line.back()==L'\r')line.pop_back();
+            if(line.empty())continue;
+            auto split=line.find(L"] UI: ");
+            require(line.front()==L'[' && split!=W::npos && split>=10 && split<40 &&
+                    line.find(L']')==split && line.substr(1,split-1).find_first_not_of(L"0123456789/ :APM.")==W::npos,
+                    "Unexpected Messages content");
+            normalized+=line.substr(split+2)+L"\n";
+        }
+        require(!normalized.empty(),"Empty Messages");
+        return normalized;
+    }
+    bool layoutMessages(){
+        auto h=GetForegroundWindow();
+        if(scenario!=L"UI" || !belongs(h,pid) || title(h)!=L"Messages - StarCraft II Editor")return false;
+        auto layout=frame;
+        require(belongs(layout,pid) && confirmed(title(layout),L"UI") && IsWindowEnabled(layout),"Unexpected modal");
+        messages=true;
+        frame=h;target(h);
+        auto controls=children();
+        require(controls.size()==1 && kind(controls.front())==L"RichEdit20W","Unexpected Messages panel");
+        auto text=controls.front();
+        auto read=[&]{
+            auto length=msg(text,WM_GETTEXTLENGTH);
+            require(length>0 && length<400000,"Unexpected Messages length");
+            W content(size_t(length)+2,L'\0');
+            auto actual=msg(text,WM_GETTEXT,content.size(),LPARAM(content.data()));
+            require(actual>0 && size_t(actual)<content.size()-1,"Incomplete Messages");
+            content.resize(size_t(actual));
+            return normalizeUI(content);
+        };
+        auto lines=read();
+        std::this_thread::sleep_for(50ms);
+        require(lines==read(),"Messages changing");
+        log<<"ui_message_count,"<<std::count(lines.begin(),lines.end(),L'\n')
+           <<"\nui_message_sha256,"<<checksum(lines)<<'\n'<<std::flush;
+        target(h);
+        require(PostMessageW(h,WM_CLOSE,0,0)!=FALSE,"Cannot close Messages");
+        frame=layout;
+        until([&]{return GetForegroundWindow()==layout && frameReady(L"UI");},6);
+        return true;
+    }
+    bool closing=false;
     void closeOwned(){
+        closing=true;
         for(int i=0;i<3;++i){
             if(WaitForSingleObject(process,300)!=WAIT_TIMEOUT)return;
             guard();
@@ -331,6 +382,10 @@ struct Foreground {
                     confirmed(t,app) && t.find(L'*')==W::npos,"Unexpected window, leaving open");
             target(frame);
             require(PostMessageW(frame,WM_CLOSE,0,0)!=FALSE,"Cannot request close");
+            if(frame==source){
+                require(WaitForSingleObject(process,20000)==WAIT_OBJECT_0,"Still open after Text close");
+                return;
+            }
             auto deadline=Clock::now()+12s;
             while(belongs(frame,pid)){
                 require(input()==stamp && Clock::now()<deadline,"Close interrupted, leaving open");
@@ -380,8 +435,23 @@ struct Foreground {
         auto open=Clock::now();
         actionBegin=GetTickCount64();
         issue(module,true);
-        until([&]{return frameReady(module) && (hierarchy?control(18,WC_TREEVIEWW)!=nullptr:
-                           category(L"Units") && control(1025,WC_LISTVIEWW)!=nullptr);},120);
+        until([&]{
+            // The editor can present its modeless layout log before the first
+            // responsive UI frame. Only accept a single owned, enabled UI window.
+            auto active=GetForegroundWindow();
+            if(scenario==L"UI" && !messages && belongs(active,pid) && title(active)==L"Messages - StarCraft II Editor"){
+                HWND layout=nullptr;
+                for(auto h=GetTopWindow(nullptr);h;h=GetWindow(h,GW_HWNDNEXT)){
+                    if(!belongs(h,pid) || !IsWindowVisible(h) || !confirmed(title(h),L"UI"))continue;
+                    require(!layout,"Ambiguous layout window");layout=h;
+                }
+                if(!layout || !IsWindowEnabled(layout))return false;
+                frame=layout;
+                layoutMessages();
+            }
+            return frameReady(module) && (hierarchy?control(18,WC_TREEVIEWW)!=nullptr:
+                           category(L"Units") && control(1025,WC_LISTVIEWW)!=nullptr);
+        },120);
         if(categoryTest){
             auto initial=checksum(listSample(control(1025,WC_LISTVIEWW)));
             paint();
@@ -394,16 +464,28 @@ struct Foreground {
         }
         const auto response=ms(open);
         W evidence=hierarchy?tree(true):data(true);
-        auto selected=ms(open);
-        paint();
-        actionEnd=GetTickCount64();
-        const auto action=ms(open);
-        const auto total=ms(start);
+        double selected=0,action=0,total=0;
+        for(int attempt=0;;++attempt){
+            selected=ms(open);
+            paint();
+            actionEnd=GetTickCount64();
+            action=ms(open);
+            total=ms(start);
+            std::this_thread::sleep_for(200ms);
+            guard();
+            if(!messages && layoutMessages()){
+                evidence=tree(false);
+                continue;
+            }
+            require(frameReady(module),"Lost module during validation");
+            auto check=hierarchy?tree(false):data(false);
+            if(check==evidence)break;
+            require(attempt<5,"Unstable content");
+            evidence=std::move(check);
+        }
+        log<<"ui_messages,"<<messages<<'\n';
         log<<"selection_checkpoint_ms,"<<selected<<"\ncomposition_ms,"<<action-selected<<'\n';
         Cost::capture(process,frame,pid).emit(log,"action");
-        std::this_thread::sleep_for(200ms);
-        guard();
-        require(frameReady(module) && evidence==(hierarchy?tree(false):data(false)),"Unstable content");
         log<<"reply_ms,"<<response<<"\naction_ms,"<<action<<"\nworkflow_ms,"<<total
            <<"\nsample_sha256,"<<checksum(evidence)<<"\nload_peak_pct,"<<peak
            <<"\nload_ok,"<<(peak<=25.0)<<'\n'<<std::flush;
@@ -411,6 +493,11 @@ struct Foreground {
     }
 };
 void verify(){
+    require(Foreground::normalizeUI(L"[12/18/2026 11:14:00 PM] UI: File [a]\r\n")==L"UI: File [a]\n","UI timestamp");
+    bool refused=false;
+    try{Foreground::normalizeUI(L"[12/18/2026 11:14:00 PM] Other: warning");}
+    catch(const std::invalid_argument&){refused=true;}
+    require(refused,"Unrelated notification accepted");
     auto snapshot=Cost::capture(GetCurrentProcess(),nullptr,GetCurrentProcessId());
     require(snapshot.cpu>=0 && !snapshot.threadOK && snapshot.ioOK,"Process telemetry");
     HWND probe=CreateWindowW(L"STATIC",L"",WS_POPUP,0,0,1,1,nullptr,nullptr,nullptr,nullptr);
@@ -493,7 +580,13 @@ int wmain(int argc,wchar_t** argv){
         auto begin=Clock::now();
         run(plan,begin,nullptr,[&](HANDLE child,DWORD pid,bool loaded,const W& marks){
             require(loaded==plan.extension(),"Missing extension");
-            test.execute(child,pid,begin,loaded);
+            try{test.execute(child,pid,begin,loaded);}
+            catch(...){
+                if(!test.closing && test.source && input()==stamp && belongs(GetForegroundWindow(),pid)){
+                    try{test.closeOwned();}catch(...){}
+                }
+                throw;
+            }
             bool activated=false,localTree=false;
             uint64_t directInserts=0;
             if(loaded && fs::is_regular_file(marks)){
