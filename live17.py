@@ -34,6 +34,11 @@ def menu_lines(menu, path=()):
 
 def run(args):
     from priority17 import first_use, CATEGORIES as TARGETS
+    if getattr(args,"workflow018",False):
+        if args.scenario or args.open_map or args.actions or args.etw or args.reopen or args.browse or args.console:
+            raise ValueError("use a dedicated workflow")
+        if sorted(args.modules)!=["Data","Triggers","UI"]:
+            raise ValueError("expected one opening of each priority window")
     if args.scenario:
         args.modules=["Data" if args.scenario in TARGETS else args.scenario]
     if args.open_map:
@@ -46,7 +51,7 @@ def run(args):
     lab.toolkit.CACHE = folder.parent/"toolkit"
     lab.release = True
     dll = None
-    if args.variant.startswith("v17"):
+    if args.variant.startswith(("v17","v018+")):
         dll = args.dll.resolve(strict=True)
         catalog_launch.LIBRARY = dll
     os.environ.update(SC2_LAB_COMMANDS="1",SC2_LAB_NORMAL="1")
@@ -59,6 +64,10 @@ def run(args):
             os.environ["SC2_V17_BROWSE"]="1"
         else:
             os.environ.update(settings(features))
+    if args.variant.startswith("v018+"):
+        if not getattr(args,"workflow018",False) or dll.name!="SC2EditorCatalog018.dll":
+            raise ValueError("use the dedicated 0.18 workflow")
+        os.environ.update(SC2_V18_READS="1",SC2_V18_FONT="1")
     sys.argv = ["live17",folder.name,"assets" if dll or args.variant=="v16" else "plain"]
     path = args.map.resolve(strict=True)
     with path.open('rb') as f:
@@ -71,7 +80,10 @@ def run(args):
         (folder/"run.json").write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding="utf8")
     bg = Background()
     bg.before()
-    if bg.failure or bg.samples[0]>LIMIT:
+    diagnostic=getattr(args,"pressure018",False)
+    if diagnostic and not getattr(args,"workflow018",False):
+        raise ValueError("pressure data requires the dedicated workflow")
+    if bg.failure or bg.samples[0]>(75 if diagnostic else LIMIT):
         folder.mkdir(parents=True)
         result.update(load=bg.samples,error="background CPU")
         save()
@@ -137,6 +149,10 @@ def run(args):
         with live16.scheduling(pid,base),lab.extension(pid,base,dll):
             if args.scenario:
                 first_use(pid,frames,base,args.scenario,record,folder,args.etw)
+                return
+            if getattr(args,"workflow018",False):
+                for name in args.modules:
+                    base=first_use(pid,frames,base,name,record,folder,False)
                 return
             for name in args.modules:
                 if ui.pid_of(base)!=pid or any(t.startswith(name+" - ") for _,t in frames()):
@@ -272,7 +288,7 @@ def run(args):
     lab.measure=measure
     try:
         from profile17 import profile
-        result["instrumented"]=args.etw or os.getenv("SC2_V17_DATA_AUDIT")=="1"
+        result["instrumented"]=diagnostic or args.etw or os.getenv("SC2_V17_DATA_AUDIT")=="1"
         with profile(folder.parent,args.etw and not args.scenario):
             lab.run(path, folder/'asset-test.dat' if dll else None, backend=args.backend,expose_worker=bool(args.open_map))
         result["complete"]=True
@@ -287,6 +303,9 @@ def run(args):
                 events=(folder/"events.csv").read_text(encoding="utf8")
                 result["archive_verified"]=("archive17-built," in events and "scene-failure" not in events)
                 result["valid"] &= result["archive_verified"]
+        if diagnostic:
+            result["pressure_only"]=True
+            result["valid"]=False
     except Exception as exc:
         result["error"]=str(exc)
         raise
@@ -309,6 +328,8 @@ if __name__=="__main__":
     p.add_argument("--browse",action="store_true")
     p.add_argument("--open-map",type=Path)
     p.add_argument("--console",action="store_true")
+    p.add_argument("--workflow018",action="store_true")
+    p.add_argument("--pressure018",action="store_true")
     p.add_argument("--actions",action="store_true")
     p.add_argument("--reopen",action="store_true")
     p.add_argument("--modules",nargs="*",choices=tuple(FLAGS),default=DEFAULT)

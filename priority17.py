@@ -162,3 +162,4 @@ def first_use(pid,frames,source,scenario,record,folder,etw,check=lambda:None,scr
             raise ValueError("selection changed")
         record(scenario,elapsed,evidence,"priority-action",reply=round(reply,5),
                presentation=frame,xml_before=was_xml,qpc_start=begin_qpc,qpc_end=qpc.value,cycles=cycles,tid=win.get_pid(h,None),since_command=round(clock()-start,5))
+        return h
