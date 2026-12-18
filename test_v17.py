@@ -116,6 +116,20 @@ class Guard(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"missing Browse"):
             bench.validate(a,dict(b,browse_requested=True))
 
+    def test_second_archive(self):
+        a,b=example()
+        for r in (a,b):
+            r["modules"]=["Triggers"]
+            r["samples"][-1]["name"]="Triggers"
+            r["samples"].append(dict(name="File/Open",command=25,cycles=55,process={"pid":1},
+                                     check="active-map",evidence=["f"*64,4263],seconds=2.))
+            r["load"].append(1.)
+        bench.validate(a,b)
+        b["samples"][-1]["evidence"][0]="e"*64
+        with self.assertRaisesRegex(ValueError,"evidence"):bench.validate(a,b)
+        b["samples"][-1]["command"]=0
+        with self.assertRaisesRegex(ValueError,"second document"):bench.validate(a,b)
+
     def test_p95(self):
         self.assertEqual(bench.percentile(list(range(20,0,-1))),19)
 
@@ -126,6 +140,8 @@ class Guard(unittest.TestCase):
             self.assertEqual(cfg["SC2_V17_ASSETS"],str(int(flag=="assets")))
             self.assertEqual(cfg["SC2_V17_JUMP"],str(int(flag in ("jump","data-index","data-parallel"))))
             self.assertEqual(cfg["SC2_V16_LINKS"],str(int(flag=="links")))
+            self.assertEqual(cfg["SC2_V17_MAP_OPEN"],str(int(flag=="map-open")))
+            self.assertEqual(cfg["SC2_SCENE15"],str(int(flag in ("scene","scene-reuse"))))
             self.assertEqual(cfg["SC2_V17_DATA_VISIBLE"],str(int(flag=="data-visible")))
             self.assertEqual(cfg["SC2_V16_CELLS"],str(int(flag=="data-labels")))
             self.assertEqual(cfg["SC2_V16_FIRST_GRID"],str(int(flag in ("grid","data-visible","data-labels"))))

@@ -4,6 +4,7 @@
 #include "catalog_first16.h"
 #ifdef SC2_V17
 #include "catalog_browse17.h"
+#include "catalog_map17.h"
 #endif
 #include <cassert>
 #include <thread>
@@ -41,6 +42,28 @@ static void check(){
     for(int id:{71,85,88,454,607})assert(AppendMenuW(sub,MF_STRING,id,L"Module"));
     assert(AppendMenuW(menu,MF_POPUP,UINT_PTR(sub),L"Modules"));
     assert(SetMenu(root,menu));
+#ifdef SC2_V17
+    {
+        assert(SetEnvironmentVariableW(L"SC2_V17_MAP_OPEN",L"1"));
+        auto dialog=CreateWindowW(L"STATIC",L"Open Document",WS_POPUP,0,0,300,200,nullptr,nullptr,nullptr,nullptr);
+        assert(dialog && !map17::dialog(dialog));
+        auto ok=CreateWindowW(L"Button",L"",WS_CHILD,0,0,10,10,dialog,HMENU(11),nullptr,nullptr);
+        assert(ok && CreateWindowW(L"Button",L"",WS_CHILD,0,0,10,10,dialog,HMENU(15),nullptr,nullptr));
+        auto list=CreateWindowW(WC_LISTVIEW,L"",WS_CHILD,0,0,10,10,dialog,HMENU(19),nullptr,nullptr);
+        assert(list && map17::dialog(dialog));
+        LVITEMW row{};row.mask=LVIF_PARAM;
+        assert(ListView_InsertItem(list,&row)==0);
+        ListView_SetItemState(list,0,LVIS_SELECTED,LVIS_SELECTED);
+        assert(ListView_GetSelectedCount(list)==1);
+        map17::attach(dialog);
+        DWORD_PTR ref{};
+        assert(GetWindowSubclass(dialog,map17::route,1719,&ref));
+        SendMessageW(dialog,WM_COMMAND,11,LPARAM(ok));
+        assert(GetThreadPriority(GetCurrentThread())==previousPriority);
+        assert(SetWindowTextW(dialog,L"Save As") && !map17::dialog(dialog));
+        assert(DestroyWindow(dialog));
+    }
+#endif
     testFirstCreation(root);
     command16::attach(root);
     DWORD_PTR tag=0;

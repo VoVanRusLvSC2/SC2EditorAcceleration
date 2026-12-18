@@ -17,6 +17,9 @@ struct Scene15 {
 #ifdef SC2_V17
     bool archive=false;
     unsigned module=0;
+    bool recycle=accel17::option(L"SC2_V17_SCENE_REUSE");
+    assets14::Rows recycled;
+    unsigned moved=0;
 #endif
     const void* internal=nullptr;
     // Validated edges of the last hierarchy. No UI handles or owner
@@ -47,6 +50,15 @@ struct Scene15 {
             else skeleton[i]=std::move(edge);
         }
         auto& edge=skeleton[i];
+#ifdef SC2_V17
+        // Previous rows contain only an ordinal and immutable text. Handle,
+        // param, icon, selection, and notification state are always rebuilt.
+        if(recycle && !module && !archive && i<recycled.size() &&
+           recycled[i].parent==p && recycled[i].text==edge.initial){
+            m.rows.push_back(std::move(recycled[i]));
+            ++moved;
+        }else
+#endif
         m.rows.push_back({edge.parent,edge.initial});
         m.handles.push_back(id);
         m.depth.push_back(edge.depth);
@@ -117,7 +129,7 @@ struct Scene15 {
         slots[p].open=true;
         if(created>start
 #ifdef SC2_V17
-           && (!module || created-start>=32 || reported)
+           && (!module || created-start>=32 || (reported && created<200))
 #endif
            )sessionMark("scene-children",created-start,created);
         return true;
@@ -168,6 +180,9 @@ struct Scene15 {
         if(!reported && !slots.empty()){
             reported=true;
             sessionMark("scene-topology",unsigned(slots.size()),shared);
+#ifdef SC2_V17
+            if(recycle)sessionMark("scene17-reused",int(moved),created);
+#endif
         }
         if(model->dirty){
             auto filter=GetDlgItem(GetAncestor(h,GA_ROOT),40);
@@ -262,6 +277,12 @@ struct Scene15 {
             slots.clear();back.clear();created=shared=0;reported=false;
 #ifdef SC2_V17
             if(archive || module)model->dirty=false;
+            if(recycle && !archive && !module){
+                moved=0;
+                recycled.clear();
+                if(!flat && model->valid && !model->dirty && model->rows.size()<=50000)
+                    recycled.swap(model->rows);
+            }
 #endif
             model->reset();
             flat=false;
@@ -363,6 +384,18 @@ struct Scene15 {
                 auto& slot=slots[i];
                 auto& link=model->links[i];
                 bool write=msg==TVM_SETITEMW;
+#ifdef SC2_V17
+                // Switching documents updates TVIS_SELECTED. Materialize only
+                // the referenced group and preserve the original notifications.
+                if(module==2 && write && item.mask==TVIF_STATE && item.stateMask==TVIS_SELECTED){
+                    auto before=base;
+                    if(!ensure(id) || before!=base || !native(id))return FALSE;
+                    TVITEMW change{};
+                    change.mask=TVIF_STATE;change.hItem=native(id);
+                    change.state=item.state;change.stateMask=item.stateMask;
+                    return DefSubclassProc(h,msg,wp,LPARAM(&change));
+                }
+#endif
                 if(item.mask==TVIF_PARAM){
                     if(write){link.param=item.lParam;link.known=true;}
                     else if(link.known){item.lParam=link.param;return TRUE;}

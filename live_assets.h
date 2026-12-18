@@ -3,6 +3,7 @@
 #include "catalog_first16.h"
 #ifdef SC2_V17
 #include "catalog_browse17.h"
+#include "catalog_map17.h"
 #endif
 #endif
 // Experimental Cutscenes profile. Install the existing asset table cache at the first tree insertion,
@@ -42,6 +43,9 @@ static LRESULT CALLBACK onRow(int code,WPARAM wp,LPARAM lp) {
 }
 }
 extern "C" __declspec(dllexport) LRESULT CALLBACK EditorLayoutTest(int code,WPARAM wp,LPARAM lp) {
+#if defined(SC2_GRID16) && defined(SC2_V17)
+    if(code==HCBT_ACTIVATE && wp && ready())map17::attach(HWND(wp));
+#endif
     if(code==HCBT_CREATEWND && wp && lp && ready()) {
         auto event=reinterpret_cast<const CBT_CREATEWNDW*>(lp);
         if(event->lpcs && (event->lpcs->style&WS_CHILD)) {
@@ -49,6 +53,7 @@ extern "C" __declspec(dllexport) LRESULT CALLBACK EditorLayoutTest(int code,WPAR
 #ifdef SC2_INDEX14
 #ifdef SC2_GRID16
 #ifdef SC2_V17
+            if(id==11 || id==15 || id==19)map17::attach(event->lpcs->hwndParent);
             browse17::sibling(event->lpcs->hwndParent,id);
 #endif
             if(first16::control(HWND(wp),*event->lpcs))return CallNextHookEx(nullptr,code,wp,lp);

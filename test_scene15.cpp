@@ -50,6 +50,9 @@ static void check(){
     DWORD_PTR data=0;assert(GetWindowSubclass(tree,catalog::treeProc,1,&data));
     auto s=reinterpret_cast<catalog::Tree*>(data)->scene;
     assert(s);
+#ifdef SC2_V17
+    s->recycle=true;
+#endif
     auto add=[&](HTREEITEM p,int id){
         auto name=L"Имя "+std::to_wstring(id);
         TVINSERTSTRUCTW x{};x.hParent=p;x.hInsertAfter=TVI_LAST;x.item.mask=TVIF_TEXT;x.item.pszText=name.data();
@@ -68,6 +71,9 @@ static void check(){
         assert(TreeView_GetNextSibling(tree,folder)==other && TreeView_GetParent(tree,leaf)==folder);
         assert(SendMessageW(tree,WM_APP+10,0,0)==1);
         assert(s->shared==(round?1004u:0u));
+#ifdef SC2_V17
+        assert(s->moved==(round?1004u:0u));
+#endif
         if(round%2)assert(SendMessageW(tree,WM_APP+11,0,LPARAM(s->native(top))));
         else assert(TreeView_Expand(tree,top,TVE_EXPAND));
         assert(s->created==3);
@@ -208,6 +214,15 @@ static void check(){
     RECT lr{},rr{};
     assert(TreeView_GetItemRect(lazy,leaf,&lr,FALSE) && TreeView_GetItemRect(reference,stockLeaf,&rr,FALSE));
     assert(lr.bottom-lr.top==rr.bottom-rr.top);
+    TVITEMW state{};state.mask=TVIF_STATE;state.stateMask=TVIS_SELECTED;
+    for(UINT value:{UINT(TVIS_SELECTED),0u}){
+        state.state=value;state.hItem=stockLeaf;
+        auto expected=TreeView_SetItem(reference,&state);
+        state.hItem=leaf;
+        assert(TreeView_SetItem(lazy,&state)==expected && state.hItem==leaf && !module->flat);
+        assert(TreeView_GetItemState(lazy,leaf,TVIS_SELECTED)==TreeView_GetItemState(reference,stockLeaf,TVIS_SELECTED));
+        assert(module->created==3);
+    }
     assert(TreeView_DeleteAllItems(reference) && TreeView_DeleteAllItems(lazy));
     DestroyWindow(reference);DestroyWindow(lazy);
     s->archive=true;

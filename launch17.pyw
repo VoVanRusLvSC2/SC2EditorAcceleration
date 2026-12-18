@@ -15,7 +15,7 @@ def main():
     window=tk.Tk()
     window.title("SC2 Editor Acceleration  ·  V17")
     window.resizable(False,False)
-    box=ttk.Frame(window,padding=24)
+    box=ttk.Frame(window,padding=16 if candidate else 24)
     box.pack(fill="both",expand=True)
     ttk.Label(box,text="SC2 Editor Acceleration",font=("Segoe UI",18,"bold")).grid(row=0,column=0,columnspan=3,sticky="w")
     ttk.Label(box,text="V17   /   5.0.17.98745   /   Исследовательская сборка",foreground="#58657b").grid(row=1,column=0,columnspan=3,sticky="w",pady=(0,22))
@@ -41,7 +41,7 @@ def main():
         window.title("SC2 Editor Acceleration  ·  V17 Preview  ·  CPU")
         captions+=("UI · сверка индекса","Triggers · сверка индекса","UI · отложенные ветви",
                    "Triggers · отложенные ветви","Data Jump · индекс","Data Jump · потоки",
-                   "Data · подписи ячеек","Data · размеры строк")
+                   "Data · подписи ячеек","Data · размеры строк","Открытие карты","Cutscenes · повтор каталога")
         assert len(captions)==len(FEATURES)
     for i,(name,caption) in enumerate(zip(FEATURES,captions)):
         selected[name]=tk.BooleanVar(value=name==("layout-tree" if candidate else "archive"))
