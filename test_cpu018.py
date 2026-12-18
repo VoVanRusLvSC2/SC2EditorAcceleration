@@ -32,6 +32,20 @@ class Experiments(unittest.TestCase):
             with self.assertRaises(ValueError):
                 app.settings(features, 2)
 
+    def test_pages_only_for_explicit_module_and_action(self):
+        self.assertEqual(app.settings(*app.select("Performance"))["SC2_V18_TREE_PAGES"], "0")
+        with self.assertRaises(ValueError):
+            app.settings(["tree-pages"], 2)
+        for scenario, module in (("UI", "layout"), ("Triggers", "trigger")):
+            features = [module+"-tree", "tree-pages"]
+            self.assertEqual(app.settings(features, 2)["SC2_V18_TREE_PAGES"], "1")
+            log = f"10,{module}17-built,5,1\n11,{module}18-read,1,1\n"
+            self.assertFalse(b.activated(scenario, log, features))
+            log += f"12,{module}18-pages,3,0\n"
+            self.assertFalse(b.activated(scenario, log, features, (10,11)))
+            self.assertTrue(b.activated(scenario, log, features, (10,12)))
+            self.assertFalse(b.activated(scenario, log+"12,pages18-fallback,1,0", features))
+
     def test_load_and_p95(self):
         # One outlier in 20 doesn't move the nearest-rank p95.
         self.assertFalse(b.distribution([(3, 1)]*19 + [(3, 7)])["slower"])

@@ -17,6 +17,7 @@
 #include "background17.h"
 #ifdef SC2_V18
 #include "captions018.h"
+#include "tree_cpu018.h"
 #include "display018.h"
 #include "phase018.h"
 #endif

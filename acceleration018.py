@@ -13,7 +13,7 @@ from opening_identity import OpeningIdentity
 HOME = Path(os.environ.get("SC2_V18_HOME", r"L:\SC2_Acceleration\P279\0.18\cpu"))
 DLL = HOME / "bin/SC2EditorCatalog018.dll"
 WIDTHS = (1, 2, 4, 8, 12)
-EXTRA = ("captions", "reserve", "data-snapshot")
+EXTRA = ("captions", "reserve", "data-snapshot", "tree-pages")
 FEATURES = (*old.FEATURES, *EXTRA)
 BASE = ("layout-tree", "trigger-tree", "data-visible", "priority")
 PROMOTED = ()
@@ -29,12 +29,13 @@ def settings(features, workers, metrics=False):
         raise ValueError("invalid experiment")
     if "data-snapshot" in features and not {"data-visible","data-parallel"}<=set(features):
         raise ValueError("data-snapshot needs data-visible and data-parallel")
-    if set(features).intersection(("captions","reserve")) and not set(features).intersection(("layout-tree", "trigger-tree")):
-        raise ValueError("captions and reserve require a module tree")
+    if set(features).intersection(("captions","reserve","tree-pages")) and not set(features).intersection(("layout-tree", "trigger-tree")):
+        raise ValueError("tree optimizations require a module tree")
     if workers == 12:
         confirmed()
     flags = old.settings([x for x in features if x not in EXTRA])
-    flags.update(SC2_V17_WORKERS=str(workers), SC2_V18_READS="1", SC2_V18_FONT="1",
+    flags.update(SC2_V18_TREE_PAGES=str(int("tree-pages" in features)),
+                 SC2_V17_WORKERS=str(workers), SC2_V18_READS="1", SC2_V18_FONT="1",
                  SC2_V18_METRICS=str(int(metrics)), SC2_V18_CAPTIONS=str(int("captions" in features)),
                  SC2_V18_SNAPSHOT=str(int("data-snapshot" in features)),
                  SC2_V18_RESERVE=str(int("reserve" in features)), SC2_V17_DATA_AUDIT="0")
@@ -54,7 +55,7 @@ def select(mode, features=(), workers=None):
         return PROMOTED, 2 if PROMOTED else 0
     if mode not in ("Performance", "Maximum"):
         raise ValueError("unknown mode")
-    return (*BASE, *EXTRA, "data-index", "data-parallel"), (8 if mode == "Performance" else 12)
+    return (*BASE, "captions", "reserve", "data-snapshot", "data-index", "data-parallel"), (8 if mode == "Performance" else 12)
 
 
 def main():

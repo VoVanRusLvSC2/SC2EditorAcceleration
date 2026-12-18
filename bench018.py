@@ -290,7 +290,7 @@ def score(groups):
 
 def activated(name,log,features,ticks=None):
     from foreground17 import activation
-    if not activation(name,log) or any(t in log for t in ("captions18-fallback","phase18-","grid17-confirm-us","tree17-insert-fallback")):
+    if not activation(name,log) or any(t in log for t in ("captions18-fallback","pages18-fallback","phase18-","grid17-confirm-us","tree17-insert-fallback")):
         return False
     if ticks is not None:
         start,end=ticks
@@ -304,6 +304,8 @@ def activated(name,log,features,ticks=None):
         return False
     if name in ("UI","Triggers"):
         prefix="trigger" if name=="Triggers" else "layout"
+        if "tree-pages" in features and not positive(prefix+"18-pages"):
+            return False
         if "captions" in features and not positive(prefix+"18-captions"):
             return False
         return positive(prefix+"18-read",True)

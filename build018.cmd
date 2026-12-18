@@ -4,6 +4,7 @@ cd /d "%~dp0"
 if not defined SC2_V18_HOME set "SC2_V18_HOME=L:\SC2_Acceleration\P279\0.18\cpu"
 set "SC2_V17_HOME=%SC2_V18_HOME%"
 call build17.cmd cpu018 || exit /b 1
+call build17.cmd trees018 || exit /b 1
 if "%~1"=="cpu" exit /b 0
 call build17.cmd opening018 || exit /b 1
 if not "%~1"=="graphics" exit /b 0

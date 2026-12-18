@@ -23,9 +23,13 @@ struct Scene15 {
 #endif
 #ifdef SC2_V18
     opening018::Captions captions;
+    opening018::CaptionPages pages;
+    bool usePages=false;
+    unsigned pageLabels=0;
     accel17::Pool* lanes=nullptr;
     opening018::Phase phase;
     void beginModule(){
+        usePages=accel17::option(L"SC2_V18_TREE_PAGES");
         if(accel17::option(L"SC2_V18_CAPTIONS")){
             lanes=accel17::runtime();
             if(lanes)accel17::samplePressure(*lanes);
@@ -44,10 +48,18 @@ struct Scene15 {
         if(lanes){
             try{
                 if(auto match=captions.find(text))return match;
-                auto label=model->label(i,p,text);
+                auto label=usePages?pages.make(text):model->label(i,p,text);
+                if(usePages)++pageLabels;
                 captions.add(*lanes,label);
                 return label;
             }catch(...){lanes=nullptr;captions.clear();sessionMark("captions18-fallback",int(module));}
+        }
+        if(usePages){
+            try{
+                auto label=pages.make(text);
+                ++pageLabels;
+                return label;
+            }catch(...){usePages=false;sessionMark("pages18-fallback",int(module));}
         }
 #endif
         return model->label(i,p,text);
@@ -196,6 +208,8 @@ struct Scene15 {
         if(module){
             if(!reported && !slots.empty()){
 #ifdef SC2_V18
+                if(usePages)sessionMark(module==1?"layout18-pages":"trigger18-pages",int(pageLabels));
+                usePages=false;pages.reset();
                 if(lanes)sessionMark(module==1?"layout18-captions":"trigger18-captions",int(captions.hits),captions.submitted);
                 phase.end(sessionMark);
 #endif
@@ -311,7 +325,7 @@ struct Scene15 {
         auto result=DefSubclassProc(h,msg,wp,lp);
         if(result){
 #ifdef SC2_V18
-            captions.clear();
+            captions.clear();usePages=false;pages.reset();pageLabels=0;
 #endif
             base+=2*(slots.size()+1);
             if(!slots.empty())skeleton.resize(slots.size());
