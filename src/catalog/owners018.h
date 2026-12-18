@@ -28,8 +28,11 @@ private:
         Input(accel17::Ticket e,Phase p,Owners&& v):epoch(e),phase(p),ids(std::move(v)){}
     };
     std::shared_ptr<const Input> input;
-    std::vector<Block> blocks;
-    OwnerIndex(std::shared_ptr<const Input> snapshot,std::vector<Block>&& tables):
+    // Pool::blocks sizes its result vector on the submitting thread. Keep
+    // this vector pointer-sized and initialize each table on its worker.
+    using Table=std::unique_ptr<const Block>;
+    std::vector<Table> blocks;
+    OwnerIndex(std::shared_ptr<const Input> snapshot,std::vector<Table>&& tables):
         input(std::move(snapshot)),blocks(std::move(tables)){}
 public:
     // The second snapshot may only be taken after all first-phase callbacks.
@@ -38,18 +41,18 @@ public:
         if(!epoch.owner || epoch.stale() || ids.empty() || ids.size()>500000)return {};
         auto data=std::make_shared<const Input>(epoch,phase,std::move(ids));
         return pool.blocks(epoch,true,data->ids.size(),width,[data](size_t begin,size_t end){
-            Block block;
+            auto block=std::make_unique<Block>();
             // Reverse insertion preserves source order for collisions and duplicates.
             for(auto i=end;i>begin;){
                 --i;
                 auto id=data->ids[i];
                 if(!id)continue;
-                auto& head=block.heads[Block::bucket(*id)];
-                block.next[i-begin]=head;
+                auto& head=block->heads[Block::bucket(*id)];
+                block->next[i-begin]=head;
                 head=uint16_t(i-begin+1);
             }
-            return block;
-        },[data](std::vector<Block> tables)->Ready{
+            return Table(std::move(block));
+        },[data](std::vector<Table> tables)->Ready{
             return Ready(new OwnerIndex(data,std::move(tables)));
         });
     }
@@ -73,7 +76,8 @@ public:
            current.value!=data.epoch.value || data.epoch.stale())return 0;
         unsigned resume=0,base=0;
         const auto bucket=Block::bucket(owner);
-        for(const auto& block:view->blocks){
+        for(const auto& table:view->blocks){
+            const auto& block=*table;
             if(data.epoch.stale())return resume;
             for(unsigned pos=block.heads[bucket];pos;pos=block.next[pos-1]){
                 const auto i=base+pos-1;
