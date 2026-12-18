@@ -72,6 +72,20 @@ class Suite(unittest.TestCase):
             tree.branches={0:[10,20]}
             with self.assertRaisesRegex(ValueError,"length"):read()
 
+    def test_timing(self):
+        import json,tempfile
+        from audit_grid17 import inspect
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            (root/"run.json").write_text(json.dumps(dict(scenario="Actors",library="test",
+                complete=True,valid=True,instrumented=True)),encoding="utf8")
+            events=root/"events.csv"
+            events.write_text("0,grid17-confirm-us,10,12\n1,grid17-repeat-us,10,18\n")
+            self.assertEqual(inspect(root)["difference_us"],6)
+            events.write_text("0,grid17-confirm-us,11,12\n1,grid17-repeat-us,10,18\n")
+            with self.assertRaisesRegex(ValueError,"unmatched"):inspect(root)
+
     def test_fallback(self):
         self.assertFalse(activation("Triggers","scene-eager,3344,0\ntrigger17-built,3344,3344"))
         self.assertTrue(activation("UI","layout17-built,21896,355"))
