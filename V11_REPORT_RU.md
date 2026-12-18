@@ -1,8 +1,8 @@
-# V11 для основного рабочего стола Windows x64
+# 0.11 для основного рабочего стола Windows x64
 
 **Предварительный результат на DustlineJunction.** Первое окно UI ответило через 1,517 с вместо 6,541 с у V10. Вместе с запуском, Triggers и Data сумма четырёх ожиданий сократилась с 30,542 до 26,024 с. Это на 4,517 с меньше по исходным значениям, или 14,8%. Запуск с картой и сумма обратных переходов ухудшились. Полного зачётного сравнения нет.
 
-[Скачать V11](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/releases/tag/v11) · [Установка и отключение функций на английском](INSTALL_V11_EN.md) · [Журнал работ](V11_WORKLOG.csv) · [Контрольные точки](V11_CHECKPOINTS_RU.md) · [Реестр окон](V11_WINDOWS.csv)
+[Скачать V11](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/releases/tag/v0.11) · [Установка и отключение функций на английском](INSTALL_V11_EN.md) · [Журнал работ](V11_WORKLOG.csv) · [Контрольные точки](V11_CHECKPOINTS_RU.md) · [Реестр окон](V11_WINDOWS.csv)
 
 ## Условия и остановка
 
@@ -65,7 +65,7 @@
 
 ## Установка и проверка
 
-[ZIP для Windows x64](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/releases/download/v11/SC2-Editor-Acceleration-V11-x64.zip) · [SHA-256](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/releases/download/v11/SC2-Editor-Acceleration-V11-x64.zip.sha256)
+[ZIP для Windows x64](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/releases/download/v0.11/SC2-Editor-Acceleration-V11-x64.zip) · [SHA-256](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/releases/download/v0.11/SC2-Editor-Acceleration-V11-x64.zip.sha256)
 
 В новой папке с распакованным архивом выполните `.\setup-v11.cmd` под Windows с Python 3.13 x64 и Tk. Для выбора копии карты в Text выполните в PowerShell `& '.\SC2 Editor Acceleration.exe' --module Text`. Вызов без модуля открывает Terrain. Для отката закройте V11 и запустите обычный редактор или прежнюю установку. Не переносите DLL в каталог игры.
 

@@ -1,8 +1,8 @@
-# SC2 Editor Acceleration V11
+# SC2 Editor Acceleration 0.11
 
 Windows x64 launcher and native extensions for the installed StarCraft II Galaxy Editor. Open a map directly in a module, search saved data, and navigate to matching elements. V11 reduces the work performed by the earlier catalog observer when the editor creates its windows.
 
-**[Download the experimental V11 build](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/releases/tag/v11)** · **[English installation and rollback guide](INSTALL_V11_EN.md)** · [Russian technical report](V11_REPORT_RU.md)
+**[Download the experimental V11 build](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/releases/tag/v0.11)** · **[English installation and rollback guide](INSTALL_V11_EN.md)** · [Russian technical report](V11_REPORT_RU.md)
 
 ## Quick start
 
@@ -34,8 +34,8 @@ Observed time to first window response on DustlineJunction. Each column represen
 
 ## По-русски
 
-[Сборка V11](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/releases/tag/v11) экспериментальная. Для установки распакуйте ZIP в новую папку и выполните команды выше. Проверяйте на копии карты. Для возврата к обычному редактору закройте V11 и запустите установленный Galaxy Editor напрямую.
+[Сборка V11](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/releases/tag/v0.11) экспериментальная. Для установки распакуйте ZIP в новую папку и выполните команды выше. Проверяйте на копии карты. Для возврата к обычному редактору закройте V11 и запустите установленный Galaxy Editor напрямую.
 
-[Отчёт V11](V11_REPORT_RU.md) · [Документация предыдущих версий](README_V10_RU.md) · [Исходники V10](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/tree/811ccf451a532da2b983cd36836b6946270d7008) · [V9](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/releases/tag/v9)
+[Отчёт V11](V11_REPORT_RU.md) · [Документация предыдущих версий](README_V10_RU.md) · [Исходники V10](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/tree/811ccf451a532da2b983cd36836b6946270d7008) · [V9](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/releases/tag/v0.09)
 
 Uses SC2 Native Toolkit by VoVanRusLvSC2. [Source](https://github.com/VoVanRusLvSC2/SC2EditorToolkit) · [License](third_party/SC2EditorToolkit/LICENSE) · [Notices](third_party/SC2EditorToolkit/NOTICE).
