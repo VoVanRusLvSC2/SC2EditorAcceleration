@@ -29,6 +29,19 @@ def main():
                     if address!=base+end:raise ValueError("boundary")
                     ida_funcs.add_func(ea,address)
                     f=ida_funcs.get_func(ea)
+                if f:item["ida_extent"]=[hex(f.start_ea-base),hex(f.end_ea-base)]
+                # Persist the bounded instruction listing for local review of split
+                # unwind ranges. Do not equate that span with a C++ function.
+                if end-first<=4096:
+                    cursor=ea
+                    listing=[]
+                    while cursor<base+end:
+                        insn=ida_ua.insn_t()
+                        length=ida_ua.decode_insn(insn,cursor)
+                        if not length or cursor+length>base+end:break
+                        listing.append([hex(cursor-base),idc.generate_disasm_line(cursor,0)])
+                        cursor+=length
+                    if cursor==base+end:item["instructions"]=listing
                 if not f or f.start_ea!=ea or f.end_ea!=base+end:raise ValueError("different IDA extent")
                 fail=ida_hexrays.hexrays_failure_t()
                 code=ida_hexrays.decompile(ea,fail,ida_hexrays.DECOMP_NO_CACHE)
