@@ -92,6 +92,27 @@ class Suite(unittest.TestCase):
             events.write_text(lines.replace("notices,4,4","notices,4,3"))
             with self.assertRaisesRegex(ValueError,"notifications"):inspect(root)
 
+    def test_interleaved(self):
+        import json,tempfile
+        from audit_grid17 import inspect
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            (root/"run.json").write_text(json.dumps(dict(scenario="Models",library="test",
+                complete=True,valid=True,instrumented=True)),encoding="utf8")
+            events=root/"events.csv"
+            rows=("0,grid17-confirm-us,10,12\n1,grid17-repeat-us,10,18\n"
+                  "2,grid17-observed,1,0\n3,grid17-equal-primary-us,66,100\n4,grid17-notices,66,66\n"
+                  "5,grid17-primary-us,132,180\n6,grid17-primary-trial,1,65\n7,grid17-shape,0,65\n"
+                  "8,grid17-nested,4289,0\n9,grid17-nested-us,65,21\n10,grid17-control-us,1,42\n"
+                  "11,grid17-reused-us,1,31\n12,grid17-probe-us,66,5\n")
+            events.write_text(rows)
+            self.assertEqual(inspect(root)["interleaved"],1)
+            for before,after in [("shape,0","shape,1"),("4289,0","4289,1"),("4289","7"),
+                                 ("control-us,1","control-us,2"),("probe-us,66","probe-us,65")]:
+                events.write_text(rows.replace(before,after))
+                with self.assertRaises(ValueError):inspect(root)
+
     def test_fallback(self):
         self.assertFalse(activation("Triggers","scene-eager,3344,0\ntrigger17-built,3344,3344"))
         self.assertTrue(activation("UI","layout17-built,21896,355"))

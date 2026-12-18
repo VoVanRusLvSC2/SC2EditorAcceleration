@@ -29,6 +29,24 @@ def digest(path):
         return hashlib.file_digest(f,"sha256").hexdigest()
 
 
+def activation17(run,events):
+    features=set(run["variant"].split("+"))
+    actions={s["name"] for s in run["samples"]}
+    if not (("map-open" in features and "File/Open" in actions) or
+            ("scene-reuse" in features and "Cutscenes" in actions)):
+        return
+    records=[row for row in csv.reader(events.splitlines()) if len(row)==4]
+    def positive(label,column):
+        return any(row[1]==label and row[column].isdecimal() and int(row[column])>0 for row in records)
+    if "map-open" in features and "File/Open" in actions:
+        if not positive("map17-dialog",2) or not positive("map17-confirm",3):
+            raise ValueError("missing map confirmation")
+    if "scene-reuse" in features and "Cutscenes" in actions:
+        if ("scene-failure" in events or not positive("scene-topology",2) or
+            not (positive("scene17-reused",2) or positive("scene17-final-label",2))):
+            raise ValueError("missing Cutscene reuse")
+
+
 def validate(a,b):
     if a["variant"]!="original" or b["variant"]=="original":
         raise ValueError("expected original and candidate")
@@ -116,6 +134,9 @@ def compare(paths,out,through=None):
         identities.update(ids)
         if (p/"events.csv").is_file() and "grid17-confirm-us," in (p/"events.csv").read_text(encoding="utf8"):
             raise ValueError("diagnostic cell timings")
+        if r.get("valid") and not through:
+            log=p/'events.csv'
+            activation17(r,log.read_text(encoding="utf8") if log.exists() else '')
         if "archive" in r.get('variant','').split('+'):
             log=p/'events.csv'
             events=log.read_text(encoding='utf8') if log.exists() else ''

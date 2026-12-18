@@ -130,6 +130,15 @@ class Guard(unittest.TestCase):
         b["samples"][-1]["command"]=0
         with self.assertRaisesRegex(ValueError,"second document"):bench.validate(a,b)
 
+    def test_measured_activation(self):
+        for feature,action,events in (
+            ("scene-reuse","Cutscenes","1,scene-topology,12182,0\n2,scene17-final-label,10142,9"),
+            ("map-open","File/Open","1,map17-dialog,19,0\n2,map17-confirm,0,5000")):
+            run={"variant":"v17+"+feature,"samples":[{"name":action}]}
+            bench.activation17(run,events)
+            for broken in ("",events.splitlines()[0],events.replace("10142","0").replace("5000","0")):
+                with self.assertRaises(ValueError):bench.activation17(run,broken)
+
     def test_p95(self):
         self.assertEqual(bench.percentile(list(range(20,0,-1))),19)
 

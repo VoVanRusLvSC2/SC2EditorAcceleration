@@ -55,7 +55,9 @@ def inspect(folder):
             b,right=total("grid17-reused-us")
             c,extra=total("grid17-probe-us")
             if (not a or a!=b or b!=reused or normal!=a+64 or duplicate!=normal+b or
-                c+duplicate!=counts["grid17-primary-us"][0] or data["nested_owner"]):
+                min(left,right)<=0 or c+duplicate!=counts.get("grid17-primary-us",(-1,0))[0] or
+                data.get("nested_owner")!=0 or data.get("nested_codes")!=[4289] or
+                data.get("notification_shape")!=(0,normal)):
                 raise ValueError("unbalanced native and experimental rows")
             data.update(interleaved=a,native_us=left,trial_us=right,miss_us=extra)
     (folder/"timing.json").write_text(json.dumps(data,indent=2),encoding="utf8")
