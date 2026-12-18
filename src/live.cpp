@@ -149,6 +149,7 @@ struct Cost {
 };
 struct Foreground {
     DWORD stamp;
+    DWORD launchThread=0;
     HANDLE process=nullptr;
     DWORD pid=0;
     HWND frame=nullptr;
@@ -424,6 +425,7 @@ struct Foreground {
             return frameReady(L"Text") && !children().empty();
         },180,false);
         source=frame;
+        log<<"text_on_launch_thread,"<<(GetWindowThreadProcessId(frame,nullptr)==launchThread)<<'\n';
         paint();
         log<<"text_ms,"<<ms(start)<<'\n'<<std::flush;
         Cost::capture(process,frame,pid).emit(log,"text");
@@ -463,6 +465,7 @@ struct Foreground {
             until([&]{return frameReady(module) && category(scenario);},120);
         }
         const auto response=ms(open);
+        log<<"module_on_launch_thread,"<<(GetWindowThreadProcessId(frame,nullptr)==launchThread)<<'\n';
         W evidence=hierarchy?tree(true):data(true);
         double selected=0,action=0,total=0;
         for(int attempt=0;;++attempt){
@@ -572,13 +575,14 @@ int wmain(int argc,wchar_t** argv){
         out<<'\n';
         out<<"mode,"<<ascii(plan.mode)<<"\nworkers,"<<plan.workers<<'\n'<<std::flush;
         require(SUCCEEDED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED)),"No accessibility");
-        Foreground test{stamp,nullptr,0,nullptr,scenario,out};
+        Foreground test{stamp,0,nullptr,0,nullptr,scenario,out};
         require(clearDesktop() && input()==stamp,"New editor or input during setup");
         FILETIME utc{};
         GetSystemTimePreciseAsFileTime(&utc);
         out<<"start_utc,"<<Snapshot::number(utc)<<'\n'<<std::flush;
         auto begin=Clock::now();
-        run(plan,begin,nullptr,[&](HANDLE child,DWORD pid,bool loaded,const W& marks){
+        run(plan,begin,nullptr,[&](HANDLE child,DWORD pid,DWORD tid,bool loaded,const W& marks){
+            test.launchThread=tid;
             require(loaded==plan.extension(),"Missing extension");
             try{test.execute(child,pid,begin,loaded);}
             catch(...){
@@ -587,7 +591,7 @@ int wmain(int argc,wchar_t** argv){
                 }
                 throw;
             }
-            bool activated=false,localTree=false;
+            bool activated=false,localTree=false,hostReady=false;
             uint64_t directInserts=0;
             if(loaded && fs::is_regular_file(marks)){
                 fs::copy_file(marks,dest/L"events.csv");
@@ -600,6 +604,7 @@ int wmain(int argc,wchar_t** argv){
                     auto tick=std::stoull(row.substr(0,start));
                     auto event=row.substr(start+1,end-start-1);
                     require(event!="scene-failure" && event!="visible17-mismatch","Module failure");
+                    if(event=="extension18-ready")hostReady=true;
                     if(tick<test.actionBegin || tick>test.actionEnd)continue;
                     if((scenario==L"UI" && event=="layout18-insert") ||
                        (scenario==L"Triggers" && event=="trigger18-insert")){
@@ -618,6 +623,7 @@ int wmain(int argc,wchar_t** argv){
                 activated=activated && directInserts!=0;
             if(plan.has(L"tree-local") && (scenario==L"UI" || scenario==L"Triggers"))
                 activated=activated && localTree;
+            out<<"extension_ready,"<<hostReady<<'\n';
             out<<"local_tree,"<<localTree<<'\n';
             out<<"virtual_inserts,"<<directInserts<<'\n';
             out<<"action_begin_tick,"<<test.actionBegin<<"\naction_end_tick,"<<test.actionEnd

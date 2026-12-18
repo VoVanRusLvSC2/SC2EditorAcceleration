@@ -22,6 +22,9 @@ static bool ready() {
         }
         catalog::diagnostic::session.connect();
         catalog::trace(nullptr,"extension-ready");
+#ifdef SC2_V18
+        catalog::sessionMark("extension18-ready",0);
+#endif
         return true;
     }();
     return enabled;

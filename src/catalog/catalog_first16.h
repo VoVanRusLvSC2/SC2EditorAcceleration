@@ -102,18 +102,23 @@ static LRESULT CALLBACK firstInsert(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR
     if(msg==WM_NCDESTROY || msg==TVM_INSERTITEMA || msg==TVM_INSERTITEMW){
         if(!RemoveWindowSubclass(h,firstInsert,key) || msg!=TVM_INSERTITEMW || !lp)
             return DefSubclassProc(h,msg,wp,lp);
+        if(GetDlgCtrlID(h)!=18)return DefSubclassProc(h,msg,wp,lp);
         HWND root=GetAncestor(h,GA_ROOT);
         DWORD_PTR ref=0;
         if(!root || GetParent(h)!=root || GetWindowThreadProcessId(root,nullptr)!=GetCurrentThreadId() ||
-           GetDlgCtrlID(h)!=18 || GetDlgItem(root,18)!=h || !is(root,18,WC_TREEVIEWW) ||
-           !IsWindowUnicode(h) || GetWindowSubclass(h,catalog::treeProc,1,&ref))
+           GetDlgItem(root,18)!=h || !is(root,18,WC_TREEVIEWW) ||
+           !IsWindowUnicode(h) || GetWindowSubclass(h,catalog::treeProc,1,&ref)){
+            catalog::sessionMark("tree18-local-owner",18);
             return DefSubclassProc(h,msg,wp,lp);
+        }
         const bool layout=is(root,19,L"Scintilla") && is(root,15,L"Edit") && is(root,16,L"ComboBox");
         const bool triggers=is(root,28,WC_TREEVIEWW) && is(root,38,WC_TREEVIEWW);
         if(layout==triggers || !optedIn(layout?L"SC2_V17_LAYOUT_TREE":L"SC2_V17_TRIGGER_TREE") ||
            !catalog::feature(layout?L"SC2_ACCEL_UI":L"SC2_ACCEL_TRIGGERS") ||
-           !catalog::feature(layout?L"SC2_V11_UI":L"SC2_V11_TRIGGERS"))
+           !catalog::feature(layout?L"SC2_V11_UI":L"SC2_V11_TRIGGERS")){
+            catalog::sessionMark("tree18-local-signature",int(layout),int(triggers));
             return DefSubclassProc(h,msg,wp,lp);
+        }
         command16::attach(root);
         tree17::attach(h,layout);
         if(GetWindowSubclass(h,catalog::treeProc,1,&ref) && ref){
@@ -142,6 +147,19 @@ static LRESULT CALLBACK firstInsert(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR
 static bool control(HWND h,const CREATESTRUCTW& create){
     auto id=reinterpret_cast<UINT_PTR>(create.hMenu);
     sibling(create.hwndParent,id);
+#if defined(SC2_V18) && defined(SC2_SCENE15)
+    // An initially unnumbered tree can receive GWLP_ID after CreateWindow.
+    // Its very first insertion must still pass every ownership and shape check.
+    if(!id && optedIn(L"SC2_V18_TREE_LOCAL") && catalog::feature(L"SC2_ACCEL_CATALOG") &&
+       create.hwndParent && GetWindowThreadProcessId(create.hwndParent,nullptr)==GetCurrentThreadId()){
+        wchar_t cls[64]{};
+        if(GetClassNameW(h,cls,64) && !_wcsicmp(cls,WC_TREEVIEWW)){
+            if(!SetWindowSubclass(h,firstInsert,1819,0))catalog::sessionMark("tree18-local-unavailable",0);
+            else catalog::sessionMark("tree18-unnumbered",0);
+        }
+        return false;
+    }
+#endif
     if(id!=18 && id!=1025)return false;
     if(!catalog::feature(L"SC2_ACCEL_CATALOG"))return false;
     if(id==1025){

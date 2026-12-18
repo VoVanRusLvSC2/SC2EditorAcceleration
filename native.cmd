@@ -26,6 +26,11 @@ if "%~1"=="sorttest" (
     %CC% src\sorttest.cpp /Fo"%TEMP%\sorttest.obj" /Fe"%OUT%\sorttest018.exe" %NATIVE_LINK% || exit /b 1
     exit /b 0
 )
+if "%~1"=="modulelab" (
+    if not exist "%OUT%\modulelab" mkdir "%OUT%\modulelab" || exit /b 1
+    %CC% src\modulelab.cpp /Fo"%TEMP%\modulelab.obj" /Fe"%OUT%\modulelab\SC2Editor_x64.exe" %NATIVE_LINK% || exit /b 1
+    exit /b 0
+)
 if "%~1"=="observer" (
     %CC% /DSC2_GRID16 /DSC2_INDEX14 /DSC2_SCENE15 src\observer.cpp /Fo"%TEMP%\observer.obj" /Fe"%OUT%\observer018.exe" %NATIVE_LINK% || exit /b 1
     exit /b 0

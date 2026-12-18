@@ -115,7 +115,7 @@ struct Registration{
     HHOOK hook=nullptr;
     ~Registration(){if(hook)UnhookWindowsHookEx(hook);}
 };
-using TrialObserver=std::function<void(HANDLE,DWORD,bool,const W&)>;
+using TrialObserver=std::function<void(HANDLE,DWORD,DWORD,bool,const W&)>;
 inline int run(const Plan& plan,Time start,Preflight* panel=nullptr,const TrialObserver& trial={}){
     auto command=plan.command();
     const Path exe=command[0];
@@ -217,7 +217,7 @@ inline int run(const Plan& plan,Time start,Preflight* panel=nullptr,const TrialO
             report.event(commandWatch.hook?"command-hook":"command-hook-unavailable");
         }
     }
-    if(trial)trial(host.value,process.dwProcessId,layout.hook!=nullptr,report.marks);
+    if(trial)trial(host.value,process.dwProcessId,process.dwThreadId,layout.hook!=nullptr,report.marks);
     startup.finish();
     for(auto i:startup.jobs){
         auto& r=startup.results[i];
