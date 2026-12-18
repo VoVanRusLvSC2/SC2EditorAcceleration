@@ -10,6 +10,7 @@ struct Reads {
     bool direct=false;
     bool insert=false;
     unsigned virtualRows=0;
+    unsigned previousHits=0,previousReads=0;
     unsigned firstReads=0,writes=0,images=0,texts=0;
 };
 inline thread_local Reads current;
@@ -28,6 +29,8 @@ static void finish(bool destroy){
                                                 int(r.images),r.texts);
         if(r.insert)catalog::sessionMark(r.tree->module==1?"layout18-insert":"trigger18-insert",
                                         int(r.virtualRows),r.tree->slots.size());
+        if(r.previousReads)catalog::sessionMark(r.tree->module==1?"layout18-prev":"trigger18-prev",
+                                              int(r.previousHits),r.previousReads);
         catalog::sessionMark("tree18-label",int(r.captions),restored);
     }
     // Never unlink a later subclass. Remain a transparent forwarder until destruction.
@@ -53,19 +56,17 @@ static LRESULT CALLBACK route(HWND h,UINT m,WPARAM wp,LPARAM lp){
                 auto p=s->index(src.hParent);
                 auto& slot=s->slots[p];
                 auto after=src.hInsertAfter;
+                size_t length=0;
                 if(!slot.open && (!slot.actual || s->model->links[p].first) &&
                     s->model->depth[p]<32 && catalog::validText(src.item.pszText) &&
-                    wcsnlen_s(src.item.pszText,511)<=510){
+                    (length=wcsnlen_s(src.item.pszText,511))<=510){
                     if(s->owns(after) && s->model->rows[s->index(after)].parent!=p+1){
                         if(s->module==1)after=TVI_LAST;
                         else return CallWindowProcW(previous,h,m,wp,lp);
                     }
                     if(!after || after==TVI_LAST || after==TVI_FIRST || s->owns(after)){
-                        TVINSERTSTRUCTW local{};
-                        local.hParent=src.hParent;local.hInsertAfter=after;
-                        local.item.mask=TVIF_TEXT;local.item.pszText=src.item.pszText;
                         try{
-                            auto result=s->append(local);
+                            auto result=s->appendText(src.hParent,after,{src.item.pszText,length});
                             if(result)++r.virtualRows;
                             return result;
                         }catch(...){catalog::sessionMark("scene-failure",m);return 0;}
@@ -79,6 +80,14 @@ static LRESULT CALLBACK route(HWND h,UINT m,WPARAM wp,LPARAM lp){
                 ++r.navigation;
                 const auto& link=s->model->links[i];
                 return LRESULT(wp==TVGN_CHILD?link.first:link.next);
+            }
+            if(wp==TVGN_PREVIOUS && r.insert && !s->internal){
+                HTREEITEM answer=nullptr;
+                ++r.previousReads;
+                if(opening018::previousVirtual(*s,HTREEITEM(lp),answer)){
+                    ++r.previousHits;
+                    return LRESULT(answer);
+                }
             }
             if(wp==TVGN_PARENT){
                 ++r.navigation;

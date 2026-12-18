@@ -137,7 +137,7 @@ struct Live {
         rows.clear();ids.clear();handles.clear();depth.clear();links.clear();root={};
         valid=true;matched=dirty=false;
     }
-    Label label(unsigned i,unsigned p,const wchar_t* s){
+    Label label(unsigned i,unsigned p,std::wstring_view s){
         if(previous && i<previous->rows.size()){
             auto& a=previous->rows[i];
             if(p==a.parent && *a.text==s)return a.text;

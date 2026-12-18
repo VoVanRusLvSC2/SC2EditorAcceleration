@@ -49,7 +49,7 @@ struct Scene15 {
         }
     }
 #endif
-    assets14::Label caption(unsigned i,unsigned p,const wchar_t* text){
+    assets14::Label caption(unsigned i,unsigned p,std::wstring_view text){
 #ifdef SC2_V18
         if(awaiting && !(i%64)){
             if(auto pool=accel17::available()){
@@ -87,7 +87,7 @@ struct Scene15 {
                 ++pageLabels;
                 return label;
             }
-            return caption(i,row.parent,text);
+            return caption(i,row.parent,value);
         }))return false;
         if(row.text!=prior){model->dirty=true;model->matched=false;}
         return true;
@@ -103,7 +103,7 @@ struct Scene15 {
     std::vector<Edge> skeleton;
     unsigned shared=0,created=0;
     bool reported=false;
-    void appendRow(unsigned p,wchar_t* text){
+    void appendRow(unsigned p,std::wstring_view text){
         auto& m=*model;
         auto i=unsigned(m.rows.size());
         if(!i){
@@ -321,8 +321,10 @@ struct Scene15 {
         }
         try{model->submit();}catch(...){model->valid=false;}
     }
-    LRESULT append(TVINSERTSTRUCTW& src){
-        auto parent=src.hParent;
+    LRESULT appendText(HTREEITEM parent,HTREEITEM insertAfter,std::wstring_view text){
+#ifndef SC2_V17
+        (void)insertAfter;
+#endif
         auto i=unsigned(slots.size());
         unsigned p=owns(parent)?unsigned(index(parent))+1:0;
         if(p && model->depth[p-1]>=32)return 0;
@@ -332,12 +334,12 @@ struct Scene15 {
         };
         reserve(slots);reserve(skeleton);reserve(model->rows);reserve(model->links);
         reserve(model->depth);reserve(model->handles);
-        appendRow(p,src.item.pszText);
+        appendRow(p,text);
         slots.emplace_back();
         if(!model->valid)return 0;
         auto after=TVI_LAST;
 #ifdef SC2_V17
-        if(module && src.hInsertAfter)after=native(src.hInsertAfter);
+        if(module && insertAfter)after=native(insertAfter);
 #endif
         if(!p || slots[p-1].open){
             if(!realize(i,after)){
@@ -361,16 +363,16 @@ struct Scene15 {
             if(!call(TVM_SETITEMW,&update))flush();
         }
 #ifdef SC2_V17
-        if(module && src.hInsertAfter && src.hInsertAfter!=TVI_LAST){
+        if(module && insertAfter && insertAfter!=TVI_LAST){
             auto& group=p?model->links[p-1].last:model->root.last;
             auto& first=p?model->links[p-1].first:model->root.first;
             auto prior=skeleton[i].previous;
             if(prior){
                 auto last=key(prior-1);
-                if(last!=src.hInsertAfter){
+                if(last!=insertAfter){
                     model->links[prior-1].next=nullptr;
                     group=last;
-                    auto& target=src.hInsertAfter==TVI_FIRST?first:model->links[index(src.hInsertAfter)].next;
+                    auto& target=insertAfter==TVI_FIRST?first:model->links[index(insertAfter)].next;
                     model->links[i].next=target;
                     target=id;
                 }
@@ -452,6 +454,7 @@ struct Scene15 {
         if(msg==TVM_INSERTITEMW || msg==TVM_INSERTITEMA){
             if(!lp || clearing)return 0;
             auto& src=*reinterpret_cast<TVINSERTSTRUCTW*>(lp);
+            size_t length=0;
 #ifdef SC2_V17
             // The Layout builder passes the previous global handle even
             // when it is not a sibling. The reference appends in that case.
@@ -459,12 +462,9 @@ struct Scene15 {
                (!src.hParent || src.hParent==TVI_ROOT || owns(src.hParent)) &&
                model->rows[index(src.hInsertAfter)].parent!=(owns(src.hParent)?unsigned(index(src.hParent))+1:0)){
 #ifdef SC2_V18
-                if(model->valid && validText(src.item.pszText) && wcsnlen_s(src.item.pszText,511)<=510 &&
+                if(model->valid && validText(src.item.pszText) && (length=wcsnlen_s(src.item.pszText,511))<=510 &&
                    slots.size()<100000u && (!owns(src.hParent)||model->depth[index(src.hParent)]<32)){
-                    TVINSERTSTRUCTW accepted{};
-                    accepted.hParent=src.hParent;accepted.hInsertAfter=TVI_LAST;
-                    accepted.item.mask=TVIF_TEXT;accepted.item.pszText=src.item.pszText;
-                    return append(accepted);
+                    return appendText(src.hParent,TVI_LAST,{src.item.pszText,length});
                 }
 #endif
                 TVINSERTSTRUCTW local{};
@@ -482,13 +482,14 @@ struct Scene15 {
                src.hInsertAfter==TVI_LAST &&
 #endif
                (!src.hParent || src.hParent==TVI_ROOT || owns(src.hParent)) && src.item.mask==TVIF_TEXT &&
-               validText(src.item.pszText) && wcsnlen_s(src.item.pszText,511)<=510 && slots.size()<
+               validText(src.item.pszText) && (length=wcsnlen_s(src.item.pszText,511))<=510 && slots.size()<
 #ifdef SC2_V17
                (archive?250000u:100000u) &&
 #else
                100000u &&
 #endif
-               (!owns(src.hParent)||model->depth[index(src.hParent)]<32))return append(src);
+               (!owns(src.hParent)||model->depth[index(src.hParent)]<32))
+                return appendText(src.hParent,src.hInsertAfter,{src.item.pszText,length});
 #ifdef SC2_V17
             if(module && !flat)sessionMark("tree17-insert-fallback",int(src.item.mask),unsigned(slots.size()));
 #endif

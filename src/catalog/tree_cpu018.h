@@ -75,6 +75,26 @@ public:
     }
 };
 
+// A skeleton stores append order, which can differ from the live tree.
+// Accept an ordinal only if the current forward link proves adjacency.
+// Null as the first sibling is a successful query, distinct from fallback.
+template<class Tree,class Handle>
+bool previousVirtual(const Tree& t,Handle id,Handle& out){
+    if(t.flat || t.clearing || !t.module || !t.model->valid || !t.owns(id))return false;
+    const auto i=t.index(id);
+    const auto& m=*t.model;
+    if(t.slots[i].actual || i>=t.skeleton.size() || i>=m.rows.size())return false;
+    const auto parent=m.rows[i].parent;
+    if(!parent || parent>m.links.size() || parent>t.slots.size() || t.slots[parent-1].open)return false;
+    const auto first=m.links[parent-1].first;
+    if(first==id){out=Handle{};return true;}
+    const auto prior=t.skeleton[i].previous;
+    if(!first || !prior || prior>t.slots.size() || prior>m.links.size() || prior>m.rows.size() ||
+       prior==i+1 || m.rows[prior-1].parent!=parent || m.links[prior-1].next!=id)return false;
+    out=t.key(prior-1);
+    return true;
+}
+
 // The same logical record is consumed by Scene15::realize and ::release.
 // Caller has validated the generation, exact mask, and virtual-only state.
 template<class Link,class Value>

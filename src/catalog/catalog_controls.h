@@ -2,6 +2,7 @@
 #include <windows.h>
 #include <commctrl.h>
 #include <string>
+#include <string_view>
 #include <vector>
 #include <unordered_map>
 #include <memory>

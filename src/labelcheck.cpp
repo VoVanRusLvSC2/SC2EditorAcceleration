@@ -4,6 +4,7 @@
 #include <windows.h>
 #include "catalog/captions018.h"
 #include "catalog/row_cells018.h"
+#include "catalog/tree_cpu018.h"
 #include <iostream>
 
 namespace {
@@ -13,6 +14,54 @@ void check(bool ok,const char* why){
 }
 auto make(const wchar_t* s){return std::make_shared<const std::wstring>(s);}
 
+void siblings(){
+    struct Model {
+        bool valid=true;
+        struct Row {unsigned parent=0;};
+        struct Link {unsigned first=0,next=0;};
+        std::array<Row,4> rows{};
+        std::array<Link,4> links{};
+    } model;
+    struct Tree {
+        bool flat=false,clearing=false;
+        unsigned module=1;
+        Model* model=nullptr;
+        struct Slot {bool actual=false,open=false;};
+        struct Edge {unsigned previous=0;};
+        std::array<Slot,4> slots{};
+        std::array<Edge,4> skeleton{};
+        unsigned key(unsigned i)const{return 100+i;}
+        unsigned index(unsigned id)const{return id-100;}
+        bool owns(unsigned id)const{return index(id)<slots.size();}
+    } t;
+    t.model=&model;
+    for(unsigned i=1;i<4;++i)model.rows[i].parent=1;
+    model.links[0].first=101;
+    model.links[1].next=102;
+    t.skeleton[2].previous=2;
+    unsigned out=999;
+    check(previousVirtual(t,101u,out) && !out,"head");
+    check(previousVirtual(t,102u,out) && out==101,"sibling");
+    t.module=2;
+    model.links[1].next=103;
+    model.links[3].next=102;
+    check(!previousVirtual(t,102u,out),"middle insertion must invalidate hint");
+    model.links[0].first=102;
+    model.links[2].next=101;
+    model.links[3].next=0;
+    check(previousVirtual(t,102u,out) && !out && !previousVirtual(t,101u,out),"reordered");
+    t.skeleton[1].previous=3;
+    model.rows[2].parent=4;
+    check(!previousVirtual(t,101u,out),"wrong parent");
+    model.rows[2].parent=1;
+    t.slots[1].actual=true;
+    check(!previousVirtual(t,101u,out),"native item");
+    t.slots[1].actual=false;
+    t.clearing=true;
+    check(!previousVirtual(t,101u,out),"reset");
+    t.clearing=false;
+    check(!previousVirtual(t,99u,out) && !previousVirtual(t,100u,out),"generation and root");
+}
 void cells(){
     RowBand band;
     check(!band.slot(0,0,true) && !band.slot(128,1,true) && !band.slot(0,7,true),"grid bounds");
@@ -104,6 +153,6 @@ void functional(){
 }
 }
 int main(){
-    try{cells();directory();functional();std::cout<<"OK offline functional checks\n";return 0;}
+    try{siblings();cells();directory();functional();std::cout<<"OK offline functional checks\n";return 0;}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }
