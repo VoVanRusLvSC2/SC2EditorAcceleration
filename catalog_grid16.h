@@ -22,6 +22,26 @@ struct Grid {
     Width widths[32]{};
     RECT viewport{};
     unsigned repeated=0,widthHits=0,mismatches=0;
+#ifdef SC2_GRID_AUDIT17
+    struct Timer {
+        unsigned count=0;
+        LONGLONG ticks=0;
+        static LONGLONG now(){
+            LARGE_INTEGER value{};QueryPerformanceCounter(&value);return value.QuadPart;
+        }
+        void finish(LONGLONG start){
+            ticks+=now()-start;
+            ++count;
+        }
+        void report(const char* label){
+            if(!count)return;
+            LARGE_INTEGER frequency{};QueryPerformanceFrequency(&frequency);
+            if(frequency.QuadPart)catalog::sessionMark(label,int(count),size_t(double(ticks)*1000000.0/double(frequency.QuadPart)));
+            count=0;ticks=0;
+        }
+    };
+    Timer confirm,repeatWrite,primaryWrite;
+#endif
 #endif
     bool initial=false;
     bool empty=false,rectValid=false,blocked=false;
@@ -36,6 +56,13 @@ struct Grid {
     }
     void report(){
 #ifdef SC2_V17
+#ifdef SC2_GRID_AUDIT17
+        if(audit){
+            confirm.report("grid17-confirm-us");
+            repeatWrite.report("grid17-repeat-us");
+            primaryWrite.report("grid17-primary-us");
+        }
+#endif
         if(repeated || widthHits || mismatches){
             catalog::sessionMark("visible17-hits",int(widthHits),repeated);
             if(mismatches)catalog::sessionMark("visible17-mismatch",int(mismatches),0);
@@ -159,6 +186,14 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
         if(item.mask==LVIF_TEXT && catalog::validText(item.pszText)){
             p->empty=false;
             auto version=++p->version;
+#ifdef SC2_GRID_AUDIT17
+            if(!item.iSubItem && p->audit){
+                auto stamp=Grid::Timer::now();
+                auto result=pass();
+                if(recent==h && value==p)p->primaryWrite.finish(stamp);
+                return result;
+            }
+#endif
             if((!p->cells && !p->initial) || !item.iSubItem)return pass();
             Grid::Cell* cell=nullptr;
             try{
@@ -179,12 +214,31 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
                             wchar_t current[130]{};
                             query.iSubItem=item.iSubItem;
                             query.pszText=current;query.cchTextMax=130;
+#ifdef SC2_GRID_AUDIT17
+                            auto stamp=p->audit?Grid::Timer::now():0;
+#endif
                             auto got=CallWindowProcW(original,h,LVM_GETITEMTEXTW,WPARAM(item.iItem),LPARAM(&query));
                             if(recent!=h || value!=p)return pass();
                             if(version!=p->version)return pass();
+#ifdef SC2_GRID_AUDIT17
+                            if(p->audit)p->confirm.finish(stamp);
+#endif
                             ++p->checked;
                             if(got==LRESULT(n) && !wmemcmp(current,item.pszText,n)){
                                 cell->generation=p->generation;
+#ifdef SC2_GRID_AUDIT17
+                                // In the diagnostic arm still execute the write.
+                                // Pair each read with the very same native cell.
+                                if(p->audit){
+                                    stamp=Grid::Timer::now();
+                                    auto result=pass();
+                                    if(recent==h && value==p){
+                                        p->repeatWrite.finish(stamp);
+                                        if(!result)p->invalidate();
+                                    }
+                                    return result;
+                                }
+#endif
                                 ++p->skipped;
                                 return TRUE;
                             }

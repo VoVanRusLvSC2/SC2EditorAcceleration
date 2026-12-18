@@ -265,7 +265,7 @@ def run(args):
     lab.measure=measure
     try:
         from profile17 import profile
-        result["instrumented"]=args.etw
+        result["instrumented"]=args.etw or os.getenv("SC2_V17_DATA_AUDIT")=="1"
         with profile(folder.parent,args.etw and not args.scenario):
             lab.run(path, folder/'asset-test.dat' if dll else None, backend=args.backend)
         result["complete"]=True

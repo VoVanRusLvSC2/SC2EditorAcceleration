@@ -107,6 +107,8 @@ def compare(paths,out,through=None):
         if len(ids)>1 or ids & identities:
             raise ValueError("inconsistent or repeated Editor process")
         identities.update(ids)
+        if (p/"events.csv").is_file() and "grid17-confirm-us," in (p/"events.csv").read_text(encoding="utf8"):
+            raise ValueError("diagnostic cell timings")
         if "archive" in r.get('variant','').split('+'):
             log=p/'events.csv'
             events=log.read_text(encoding='utf8') if log.exists() else ''
