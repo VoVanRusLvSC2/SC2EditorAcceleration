@@ -132,6 +132,19 @@ void verify(const Path& root){
         try{pilot::validate(bad);}catch(const std::invalid_argument&){refused=true;}
         check(refused,"Invalid trial accepted");
     }
+    auto ui=parse({L"--mode",L"Experimental",L"--enable",L"tree-local",L"layout-tree"}).flags();
+    check(ui.at(L"SC2_V11_TRIGGERS")==L"0" && ui.at(L"SC2_V11_ASSETS")==L"0" &&
+          ui.at(L"SC2_V11_DATA")==L"0" && !ui.count(L"SC2_V11_UI"),"UI scope leaked");
+    auto tr=parse({L"--mode",L"Experimental",L"--enable",L"tree-local",L"trigger-tree",L"data-visible"}).flags();
+    check(tr.at(L"SC2_V11_UI")==L"0" && !tr.count(L"SC2_V11_TRIGGERS") && !tr.count(L"SC2_V11_DATA"),"Trigger scope");
+    auto local=log;
+    local["mode"]="Experimental";local["features"]="layout-tree tree-local ";local["workers"]="2";
+    local["scenario"]="UI";local["activated"]="1";local["extension"]="1";local["dll_sha256"]=std::string(64,'c');
+    local["local_tree"]="0";
+    bool inactive=false;
+    try{pilot::validate(local);}catch(const std::invalid_argument&){inactive=true;}
+    check(inactive,"Local observer not active");
+    local["local_tree"]="1";pilot::validate(local);
     auto diagnostic=parse({L"--mode",L"Experimental",L"--metrics",L"--enable",L"data-visible"});
     check(diagnostic.monitor && diagnostic.flags().at(L"SC2_V18_METRICS")==L"1","No metrics");
     check(parse({L"--mode",L"Performance"}).flags().at(L"SC2_V18_METRICS")==L"0","Metrics by default");
@@ -168,6 +181,7 @@ void verify(const Path& root){
     reject({L"--mode",L"Experimental",L"--enable",L"data-snapshot",L"data-visible"});
     reject({L"--mode",L"Experimental",L"--enable",L"layout-tree",L"layout-index"});
     reject({L"--mode",L"Experimental",L"--enable",L"links",L"trigger-tree"});
+    reject({L"--mode",L"Experimental",L"--enable",L"tree-local",L"trigger-index",L"layout-tree"});
     reject({L"--mode",L"Experimental",L"--enable",L"tree-pages"});
     reject({L"--mode",L"Experimental",L"--enable",L"grid",L"grid"});
     reject({L"--mode",L"Experimental",L"--enable",L"test"});
@@ -184,8 +198,8 @@ void verify(const Path& root){
         }
         if(k==L"asset-groups")args.push_back(L"assets");
         if(k==L"data-snapshot"){args.push_back(L"data-parallel");args.push_back(L"data-visible");}
-        if(k==L"tree-inserts")reject(args);
-        if(k==L"tree-inserts" || k==L"tree-params" || k==L"reserve" || k==L"captions" || k==L"tree-pages")args.push_back(L"layout-tree");
+        if(k==L"tree-inserts" || k==L"tree-local")reject(args);
+        if(k==L"tree-inserts" || k==L"tree-local" || k==L"tree-params" || k==L"reserve" || k==L"captions" || k==L"tree-pages")args.push_back(L"layout-tree");
         auto p=parse(args);
         check(p.has(k) && p.extension()==(k!=L"startup-index"),"Incorrect extension policy");
         if(f.variable)check(p.flags().at(f.variable)==L"1","Missing switch");

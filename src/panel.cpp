@@ -69,9 +69,9 @@ void initialize(HWND h){
                        20+228*(i%3),230+(i/3)*28,225,26);
         SendMessageW(child,BM_SETCHECK,0,0);
     }
-    add(h,Monitor,L"BUTTON",L"Записать время отклика окон",BS_AUTOCHECKBOX|WS_TABSTOP,20,492,285,32);
-    add(h,Logs,L"BUTTON",L"Папка замеров",WS_TABSTOP,344,490,153,36);
-    add(h,Launch,L"BUTTON",L"Запустить",WS_TABSTOP|BS_DEFPUSHBUTTON,512,490,183,36);
+    add(h,Monitor,L"BUTTON",L"Записать время отклика окон",BS_AUTOCHECKBOX|WS_TABSTOP,20,520,285,32);
+    add(h,Logs,L"BUTTON",L"Папка замеров",WS_TABSTOP,344,518,153,36);
+    add(h,Launch,L"BUTTON",L"Запустить",WS_TABSTOP|BS_DEFPUSHBUTTON,512,518,183,36);
     refresh(h);
 }
 void browse(HWND h){
@@ -94,7 +94,8 @@ bool controlsOK(HWND h){
             auto child=GetDlgItem(h,Feature0+i);
             if(!child || bool(IsWindowEnabled(child))!=(mode==2))return false;
             RECT r{};GetWindowRect(child,&r);
-            if(r.right<=r.left || r.bottom<=r.top)return false;
+            RECT footer{};GetWindowRect(GetDlgItem(h,Monitor),&footer);
+            if(r.right<=r.left || r.bottom<=r.top || r.bottom>footer.top)return false;
         }
     }
     return SendDlgItemMessageW(h,First,CB_GETCOUNT,0,0)==std::size(modules);
@@ -156,12 +157,12 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
         SetProcessDPIAware();
         auto dc=GetDC(nullptr);dpi=GetDeviceCaps(dc,LOGPIXELSY);ReleaseDC(nullptr,dc);
         RECT desktop{};SystemParametersInfoW(SPI_GETWORKAREA,0,&desktop,0);
-        dpi=std::min({dpi,int((desktop.bottom-desktop.top-60)*96/548),int((desktop.right-desktop.left-30)*96/715)});
+        dpi=std::min({dpi,int((desktop.bottom-desktop.top-60)*96/576),int((desktop.right-desktop.left-30)*96/715)});
         WNDCLASSW cls{};cls.hInstance=instance;cls.lpfnWndProc=window;cls.lpszClassName=L"SC2Acceleration018";
         cls.hCursor=LoadCursorW(nullptr,IDC_ARROW);cls.hbrBackground=HBRUSH(COLOR_BTNFACE+1);
         if(!RegisterClassW(&cls))return 2;
         DWORD style=WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX;
-        RECT rect{0,0,px(715),px(548)};AdjustWindowRect(&rect,style,FALSE);
+        RECT rect{0,0,px(715),px(576)};AdjustWindowRect(&rect,style,FALSE);
         HWND h=CreateWindowExW(WS_EX_CONTROLPARENT,cls.lpszClassName,L"SC2 Editor Acceleration · 0.18 Preview",
           style,CW_USEDEFAULT,CW_USEDEFAULT,rect.right-rect.left,rect.bottom-rect.top,nullptr,nullptr,instance,nullptr);
         if(!h)return 2;

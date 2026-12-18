@@ -111,7 +111,8 @@ inline constexpr Feature features[]={
     {L"tree-inserts",L"Вставка в свёрнутые ветви",L"SC2_V18_TREE_INSERTS"},
     {L"asset-groups",L"Группы ресурсов",L"SC2_V18_ASSET_GROUPS"},
     {L"startup-index",L"Индексы при запуске",nullptr},
-    {L"map-3",L"Карта · третий поток",nullptr}
+    {L"map-3",L"Карта · третий поток",nullptr},
+    {L"tree-local",L"UI и Triggers · локально",L"SC2_V18_TREE_LOCAL"}
 };
 inline bool known(const W& text){
     for(auto& f:features)if(text==f.name)return true;
@@ -163,8 +164,10 @@ struct Plan {
         require(!has(L"asset-groups") || has(L"assets"),"asset-groups requires assets");
         require(!has(L"data-snapshot") || (has(L"data-visible") && has(L"data-parallel")),
                 "data-snapshot requires data-visible and data-parallel");
-        require(!(has(L"captions") || has(L"reserve") || has(L"tree-pages") || has(L"tree-params") || has(L"tree-inserts")) ||
+        require(!(has(L"captions") || has(L"reserve") || has(L"tree-pages") || has(L"tree-params") || has(L"tree-inserts") || has(L"tree-local")) ||
                 has(L"layout-tree") || has(L"trigger-tree"),"Choose layout-tree or trigger-tree");
+        require(!has(L"tree-local") || (!has(L"layout-index") && !has(L"trigger-index")),
+                "Local tree mode requires a single tree policy");
         for(W prefix:{L"layout",L"trigger"})
             require(has(L"links")+has(prefix+L"-tree")+has(prefix+L"-index")<=1,"Conflicting tree modes");
         require(!metrics || (mode==L"Experimental" && extension()),"Metrics require an Experimental DLL feature");
@@ -183,6 +186,15 @@ struct Plan {
         put(L"SC2_V17_BROWSE",has(L"archive"));
         for(auto key:{L"SC2_ACCEL_CATALOG",L"SC2_V11_DISPATCH",L"SC2_V18_READS",L"SC2_V18_FONT"})put(key,true);
         for(auto key:{L"SC2_V16_TREE",L"SC2_V14_DISK",L"SC2_V17_DATA_AUDIT"})put(key,false);
+        // Legacy switches default to on when absent. In the local tree
+        // experiment, do not attach the legacy paths of unrelated modules.
+        // Never override a host's explicit opt-out for a selected module.
+        if(has(L"tree-local")){
+            if(!has(L"layout-tree"))put(L"SC2_V11_UI",false);
+            if(!has(L"trigger-tree"))put(L"SC2_V11_TRIGGERS",false);
+            if(!jump && !first)put(L"SC2_V11_DATA",false);
+            if(!has(L"assets") && !scene)put(L"SC2_V11_ASSETS",false);
+        }
         put(L"SC2_V18_METRICS",metrics);
         result[L"SC2_V17_WORKERS"]=std::to_wstring(workers);
         return result;

@@ -494,7 +494,7 @@ int wmain(int argc,wchar_t** argv){
         run(plan,begin,nullptr,[&](HANDLE child,DWORD pid,bool loaded,const W& marks){
             require(loaded==plan.extension(),"Missing extension");
             test.execute(child,pid,begin,loaded);
-            bool activated=false;
+            bool activated=false,localTree=false;
             uint64_t directInserts=0;
             if(loaded && fs::is_regular_file(marks)){
                 fs::copy_file(marks,dest/L"events.csv");
@@ -514,6 +514,8 @@ int wmain(int argc,wchar_t** argv){
                         require(split!=row.npos,"Bad insertion count");
                         directInserts+=std::stoull(row.substr(end+1,split-end-1));
                     }
+                    if((scenario==L"UI" && event=="layout18-local") ||
+                       (scenario==L"Triggers" && event=="trigger18-local"))localTree=true;
                     if(scenario==L"UI")activated|=event=="layout17-built";
                     else if(scenario==L"Triggers")activated|=event=="trigger17-built";
                     else activated|=event=="data18-fill" || event=="visible17-hits" || event=="grid16-first" || event=="grid16-repeat";
@@ -521,6 +523,9 @@ int wmain(int argc,wchar_t** argv){
             }
             if(plan.has(L"tree-inserts") && (scenario==L"UI" || scenario==L"Triggers"))
                 activated=activated && directInserts!=0;
+            if(plan.has(L"tree-local") && (scenario==L"UI" || scenario==L"Triggers"))
+                activated=activated && localTree;
+            out<<"local_tree,"<<localTree<<'\n';
             out<<"virtual_inserts,"<<directInserts<<'\n';
             out<<"action_begin_tick,"<<test.actionBegin<<"\naction_end_tick,"<<test.actionEnd
                <<"\nactivated,"<<activated<<'\n';

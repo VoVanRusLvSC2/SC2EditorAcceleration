@@ -94,9 +94,48 @@ static LRESULT CALLBACK begin(int c,WPARAM wp,LPARAM lp){
     }
     return CallNextHookEx(nullptr,c,wp,lp);
 }
+#if defined(SC2_V18) && defined(SC2_SCENE15)
+// The CBT callback already tells us which child is being created. Observe
+// only its first insertion. An idle or unrelated tree with the same control
+// ID must not intercept every SendMessage on the editor thread.
+static LRESULT CALLBACK firstInsert(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR key,DWORD_PTR){
+    if(msg==WM_NCDESTROY || msg==TVM_INSERTITEMA || msg==TVM_INSERTITEMW){
+        if(!RemoveWindowSubclass(h,firstInsert,key) || msg!=TVM_INSERTITEMW || !lp)
+            return DefSubclassProc(h,msg,wp,lp);
+        HWND root=GetAncestor(h,GA_ROOT);
+        DWORD_PTR ref=0;
+        if(!root || GetParent(h)!=root || GetWindowThreadProcessId(root,nullptr)!=GetCurrentThreadId() ||
+           GetDlgCtrlID(h)!=18 || GetDlgItem(root,18)!=h || !is(root,18,WC_TREEVIEWW) ||
+           !IsWindowUnicode(h) || GetWindowSubclass(h,catalog::treeProc,1,&ref))
+            return DefSubclassProc(h,msg,wp,lp);
+        const bool layout=is(root,19,L"Scintilla") && is(root,15,L"Edit") && is(root,16,L"ComboBox");
+        const bool triggers=is(root,28,WC_TREEVIEWW) && is(root,38,WC_TREEVIEWW);
+        if(layout==triggers || !optedIn(layout?L"SC2_V17_LAYOUT_TREE":L"SC2_V17_TRIGGER_TREE") ||
+           !catalog::feature(layout?L"SC2_ACCEL_UI":L"SC2_ACCEL_TRIGGERS") ||
+           !catalog::feature(layout?L"SC2_V11_UI":L"SC2_V11_TRIGGERS"))
+            return DefSubclassProc(h,msg,wp,lp);
+        command16::attach(root);
+        tree17::attach(h,layout);
+        if(GetWindowSubclass(h,catalog::treeProc,1,&ref) && ref){
+            catalog::sessionMark(layout?"layout18-local":"trigger18-local",18);
+            // The new handler wasn't present at entry. Dispatch exactly once
+            // inside this existing subclass chain, without re-sending the input.
+            return catalog::treeProc(h,msg,wp,lp,1,ref);
+        }
+    }
+    return DefSubclassProc(h,msg,wp,lp);
+}
+#endif
 [[maybe_unused]] static void created(HWND h,UINT_PTR id){
     wchar_t cls[64]{};
-    if(!hook && GetClassNameW(h,cls,64) && !_wcsicmp(cls,id==18?WC_TREEVIEWW:WC_LISTVIEWW)){
+    if(!GetClassNameW(h,cls,64) || _wcsicmp(cls,id==18?WC_TREEVIEWW:WC_LISTVIEWW))return;
+#if defined(SC2_V18) && defined(SC2_SCENE15)
+    if(id==18 && optedIn(L"SC2_V18_TREE_LOCAL")){
+        if(!SetWindowSubclass(h,firstInsert,1819,0))catalog::sessionMark("tree18-local-unavailable",18);
+        return;
+    }
+#endif
+    if(!hook){
         candidate=h;tick=GetTickCount();hook=SetWindowsHookExW(WH_CALLWNDPROC,begin,nullptr,GetCurrentThreadId());
     }
 }

@@ -46,6 +46,8 @@ inline void validate(const Log& r){
         require((r.at("mode")=="Performance" || r.at("mode")=="Experimental") &&
             !r.at("features").empty() && r.at("extension")=="1" &&
             r.at("dll_sha256").size()==64 && r.at("activated")=="1","No module activation evidence");
+        if((scenario=="UI" || scenario=="Triggers") && r.at("features").find("tree-local")!=std::string::npos)
+            require(r.at("local_tree")=="1","Inactive local tree observer");
         if((scenario=="UI" || scenario=="Triggers") && r.at("features").find("tree-inserts")!=std::string::npos)
             require(number(r,"virtual_inserts")>0,"Inactive tree experiment");
     }
