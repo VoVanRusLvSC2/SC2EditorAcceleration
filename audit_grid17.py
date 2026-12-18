@@ -40,7 +40,15 @@ def inspect(folder):
         data.update(primary_repeats=duplicate,repeat_primary_us=total_us,
                     changing=changing,changed=changed,read_requests=total("grid17-observed")[1])
         if any(label=="grid17-shape" for label,_,_ in events):
-            data.update(notification_shape=total("grid17-shape"),owner_us=total("grid17-parent-us")[1])
+            shape=total("grid17-shape")
+            if shape[0]:raise ValueError("unexpected notification payload")
+            data.update(notification_shape=shape,owner_us=total("grid17-parent-us")[1])
+            nested=[(n,v) for label,n,v in events if label=="grid17-nested"]
+            if nested:
+                count,duration=total("grid17-nested-us")
+                if count!=shape[1]:raise ValueError("incomplete nested events")
+                data.update(nested_codes=sorted({n for n,_ in nested}),nested_owner=sum(v for _,v in nested),
+                            nested_us=duration)
     (folder/"timing.json").write_text(json.dumps(data,indent=2),encoding="utf8")
     print(data)
     return data

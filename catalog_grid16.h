@@ -11,7 +11,9 @@ struct PrimaryProbe {
     unsigned changing=0,changed=0,other=0;
     LPARAM expected=0;
     unsigned different=0,order=0,reentrant=0;
-    LONGLONG parentTicks=0;
+    LONGLONG parentTicks=0,nestedTicks=0;
+    UINT nested=0,ownerNested=0;
+    bool owner=false;
 };
 inline thread_local PrimaryProbe* running=nullptr;
 static LRESULT CALLBACK observePrimary(HWND h,UINT m,WPARAM wp,LPARAM lp,UINT_PTR key,DWORD_PTR){
@@ -33,7 +35,9 @@ static LRESULT CALLBACK observePrimary(HWND h,UINT m,WPARAM wp,LPARAM lp,UINT_PT
                 if((hdr.code==LVN_ITEMCHANGING)!=(trace->order++==0))diff|=64;
                 if(hdr.code==LVN_ITEMCHANGING)++trace->changing;else ++trace->changed;
                 LARGE_INTEGER start{},end{};QueryPerformanceCounter(&start);
+                trace->owner=true;
                 auto result=DefSubclassProc(h,m,wp,lp);
+                trace->owner=false;
                 QueryPerformanceCounter(&end);trace->parentTicks+=end.QuadPart-start.QuadPart;
                 if(result)diff|=128;
                 trace->different|=diff;
@@ -84,7 +88,8 @@ struct Grid {
     Timer confirm,repeatWrite,primaryWrite,duplicatePrimary;
     unsigned exactChanging=0,exactChanged=0,unexpected=0,other=0,requests=0;
     bool observing=false;
-    Timer parentCalls;
+    Timer parentCalls,nestedCalls;
+    UINT nestedCode=0,ownerNested=0;
     unsigned diff=0,reentry=0;
 #endif
 #endif
@@ -111,6 +116,9 @@ struct Grid {
                 catalog::sessionMark("grid17-notice-other",int(unexpected),other);
                 catalog::sessionMark("grid17-shape",int(diff),reentry);
                 parentCalls.report("grid17-parent-us");
+                catalog::sessionMark("grid17-nested",int(nestedCode),ownerNested);
+                nestedCalls.report("grid17-nested-us");
+                nestedCode=ownerNested=0;
                 diff=reentry=0;
                 exactChanging=exactChanged=unexpected=other=requests=0;
             }
@@ -148,7 +156,18 @@ static thread_local HWND recent=nullptr;
 static thread_local Grid* value=nullptr;
 static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
 #ifdef SC2_GRID_AUDIT17
-    if(running && running->table==h)++running->reentrant;
+    auto* nested=(running && running->table==h)?running:nullptr;
+    struct NestedTimer {
+        PrimaryProbe* trace;
+        LONGLONG start;
+        ~NestedTimer(){if(trace)trace->nestedTicks+=Grid::Timer::now()-start;}
+    } timer{nested,nested?Grid::Timer::now():0};
+    if(nested){
+        if(!nested->reentrant)nested->nested=m;
+        else if(nested->nested!=m)nested->nested=UINT_MAX;
+        ++nested->reentrant;
+        if(nested->owner)++nested->ownerNested;
+    }
 #endif
     auto* p=h==recent?value:reinterpret_cast<Grid*>(GetPropW(h,prop));
     if(!p)return DefWindowProcW(h,m,wp,lp);
@@ -275,6 +294,13 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
                     p->primaryWrite.finish(stamp);
                     if(same){
                         p->duplicatePrimary.finish(stamp);
+                        if(trace.reentrant){
+                            if(!p->reentry)p->nestedCode=trace.nested;
+                            else if(p->nestedCode!=trace.nested)p->nestedCode=UINT_MAX;
+                            p->ownerNested+=trace.ownerNested;
+                            p->nestedCalls.count+=trace.reentrant;
+                            p->nestedCalls.ticks+=trace.nestedTicks;
+                        }
                         p->diff|=trace.different;p->reentry+=trace.reentrant;
                         ++p->parentCalls.count;p->parentCalls.ticks+=trace.parentTicks;
                         p->exactChanging+=trace.changing;p->exactChanged+=trace.changed;
