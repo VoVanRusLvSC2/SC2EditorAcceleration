@@ -1,4 +1,4 @@
-// Foreground laboratory only. No desktop switching, keystrokes or synthetic clicks.
+// Primary and isolated laboratories. No desktop switching, keystrokes or synthetic clicks.
 // A live trial owns the process and map copy it created. Intervention ends commands.
 #include "session.hpp"
 #include "compare.hpp"
@@ -14,16 +14,32 @@ DWORD input(){
     require(GetLastInputInfo(&v)!=0,"No input timestamp");
     return v.dwTime;
 }
-bool clearDesktop(){
-    wchar_t name[128]{};
-    DWORD n=0;
-    if(!GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()),UOI_NAME,name,sizeof(name),&n) ||
-       _wcsicmp(name,L"Default"))return false;
+// An isolated trial is in a new, non-input desktop, never made visible.
+// Activity on Default cannot select a control here. Losing isolation aborts.
+thread_local W privateName;
+bool defaultInput(){
     auto desk=OpenInputDesktop(0,FALSE,DESKTOP_READOBJECTS);
     if(!desk)return false;
-    bool active=GetUserObjectInformationW(desk,UOI_NAME,name,sizeof(name),&n) && !_wcsicmp(name,L"Default");
+    wchar_t name[128]{};
+    DWORD n=0;
+    auto ok=GetUserObjectInformationW(desk,UOI_NAME,name,sizeof(name),&n) && !_wcsicmp(name,L"Default");
     CloseDesktop(desk);
-    if(!active)return false;
+    return ok;
+}
+bool onPrivate(DWORD tid){
+    wchar_t name[128]{};
+    DWORD n=0;
+    return !privateName.empty() && GetUserObjectInformationW(GetThreadDesktop(tid),UOI_NAME,name,sizeof(name),&n)
+        && name==privateName;
+}
+bool noIntervention(DWORD stamp){
+    if(privateName.empty())return input()==stamp;
+    return defaultInput() && onPrivate(GetCurrentThreadId());
+}
+// The primary test needs exclusive use of the desktop. Toolkit is an
+// independent, per-job Editor with its own desktop and map. Do not query
+// or address other Editor instances when running a Toolkit diagnostic.
+bool noOtherEditor(){
     Handle snapshot(CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS,0));
     PROCESSENTRY32W e{};e.dwSize=sizeof(e);
     if(!snapshot || !Process32FirstW(snapshot.value,&e))return false;
@@ -31,6 +47,13 @@ bool clearDesktop(){
         if(!_wcsicmp(e.szExeFile,L"SC2Editor_x64.exe") || !_wcsicmp(e.szExeFile,L"SC2Editor.exe"))return false;
     }while(Process32NextW(snapshot.value,&e));
     return GetLastError()==ERROR_NO_MORE_FILES;
+}
+bool clearDesktop(){
+    if(!privateName.empty())return false;
+    wchar_t name[128]{};
+    DWORD n=0;
+    return GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()),UOI_NAME,name,sizeof(name),&n)
+        && !_wcsicmp(name,L"Default") && defaultInput() && noOtherEditor();
 }
 bool belongs(HWND h,DWORD pid){
     DWORD owner=0;
@@ -159,10 +182,28 @@ struct Foreground {
     Snapshot previous{};
     double peak=0;
     Time sampled{};
+    HWND activeFrame()const{
+        if(privateName.empty())return GetForegroundWindow();
+        struct Frames {DWORD pid;HWND top=nullptr;bool failed=false;};
+        Frames f{pid};
+        require(onPrivate(GetCurrentThreadId()),"Wrong observer desktop");
+        EnumDesktopWindows(GetThreadDesktop(GetCurrentThreadId()),[](HWND h,LPARAM p)->BOOL{
+            auto& state=*reinterpret_cast<Frames*>(p);
+            if(!belongs(h,state.pid) || !IsWindowVisible(h) || IsIconic(h))return TRUE;
+            try{
+                auto t=title(h);
+                if(label(t).empty() && t!=L"Messages - StarCraft II Editor" && kind(h)!=L"#32770")return TRUE;
+                state.top=h;
+            }catch(...){state.failed=true;}
+            return FALSE;
+        },LPARAM(&f));
+        require(!f.failed,"Window enumeration");
+        return f.top;
+    }
     void guard(bool focus=true){
-        require(stamp==input(),"User input, stopped");
+        require(noIntervention(stamp),"User input, stopped");
         require(process && WaitForSingleObject(process,0)==WAIT_TIMEOUT,"Editor exited");
-        if(focus && GetForegroundWindow())require(belongs(GetForegroundWindow(),pid),"Lost foreground");
+        if(focus && activeFrame())require(belongs(activeFrame(),pid),"Lost foreground");
         if(Clock::now()-sampled>=500ms){
             auto a=Snapshot::now(process);
             auto total=a.all-previous.all;
@@ -176,9 +217,9 @@ struct Foreground {
     bool messages=false;
     void target(HWND h){
         guard();
-        if(!messages && !closing && scenario==L"UI" && frame!=GetForegroundWindow() &&
+        if(!messages && !closing && scenario==L"UI" && frame!=activeFrame() &&
            belongs(frame,pid) && confirmed(title(frame),L"UI"))layoutMessages();
-        require(belongs(h,pid) && GetAncestor(h,GA_ROOT)==frame && GetForegroundWindow()==frame &&
+        require(belongs(h,pid) && GetAncestor(h,GA_ROOT)==frame && activeFrame()==frame &&
                 IsWindowVisible(h) && IsWindowEnabled(h),"Wrong target or intervention");
     }
     template<class F> void until(F predicate,int seconds,bool focus=true){
@@ -205,7 +246,7 @@ struct Foreground {
             t.substr(t.find(L" - "))==L" - StarCraft II Editor";
     }
     bool frameReady(const W& module){
-        auto h=GetForegroundWindow();
+        auto h=activeFrame();
         if(!belongs(h,pid) || !IsWindowVisible(h) || !IsWindowEnabled(h) || IsIconic(h))return false;
         auto t=title(h);
         if(!confirmed(t,module))return false;
@@ -343,7 +384,7 @@ struct Foreground {
         return normalized;
     }
     bool layoutMessages(){
-        auto h=GetForegroundWindow();
+        auto h=activeFrame();
         if(scenario!=L"UI" || !belongs(h,pid) || title(h)!=L"Messages - StarCraft II Editor")return false;
         auto layout=frame;
         require(belongs(layout,pid) && confirmed(title(layout),L"UI") && IsWindowEnabled(layout),"Unexpected modal");
@@ -369,7 +410,7 @@ struct Foreground {
         target(h);
         require(PostMessageW(h,WM_CLOSE,0,0)!=FALSE,"Cannot close Messages");
         frame=layout;
-        until([&]{return GetForegroundWindow()==layout && frameReady(L"UI");},6);
+        until([&]{return activeFrame()==layout && frameReady(L"UI");},6);
         return true;
     }
     bool closing=false;
@@ -378,7 +419,7 @@ struct Foreground {
         for(int i=0;i<3;++i){
             if(WaitForSingleObject(process,300)!=WAIT_TIMEOUT)return;
             guard();
-            frame=GetForegroundWindow();
+            frame=activeFrame();
             auto t=title(frame),app=label(t);
             require((app==L"Text" || app==L"Data" || app==L"UI" || app==L"Triggers") &&
                     confirmed(t,app) && t.find(L'*')==W::npos,"Unexpected window, leaving open");
@@ -390,7 +431,7 @@ struct Foreground {
             }
             auto deadline=Clock::now()+12s;
             while(belongs(frame,pid)){
-                require(input()==stamp && Clock::now()<deadline,"Close interrupted, leaving open");
+                require(noIntervention(stamp) && Clock::now()<deadline,"Close interrupted, leaving open");
                 if(WaitForSingleObject(process,100)!=WAIT_TIMEOUT)return;
             }
         }
@@ -411,7 +452,7 @@ struct Foreground {
         Cost::capture(process,nullptr,pid).emit(log,"observer");
         bool sawWindow=false,sawSeed=false;
         until([&]{
-            auto active=GetForegroundWindow();
+            auto active=activeFrame();
             if(belongs(active,pid) && IsWindowVisible(active)){
                 auto name=title(active);
                 if(!sawWindow && !label(name).empty()){
@@ -424,14 +465,14 @@ struct Foreground {
                 }
             }
             return frameReady(L"Text") && !children().empty();
-        },180,false);
+        },privateName.empty()?180:10,false);
         source=frame;
         if(binding){
             target(source);
             require(binding->bind(source),"No registration on Text thread");
             log<<"binding_on_frame,"<<bool(binding->owner)<<'\n';
         }
-        log<<"text_on_launch_thread,"<<(GetWindowThreadProcessId(frame,nullptr)==launchThread)<<'\n';
+        if(launchThread)log<<"text_on_launch_thread,"<<(GetWindowThreadProcessId(frame,nullptr)==launchThread)<<'\n';
         paint();
         log<<"text_ms,"<<ms(start)<<'\n'<<std::flush;
         Cost::capture(process,frame,pid).emit(log,"text");
@@ -446,7 +487,7 @@ struct Foreground {
         until([&]{
             // The editor can present its modeless layout log before the first
             // responsive UI frame. Only accept a single owned, enabled UI window.
-            auto active=GetForegroundWindow();
+            auto active=activeFrame();
             if(scenario==L"UI" && !messages && belongs(active,pid) && title(active)==L"Messages - StarCraft II Editor"){
                 HWND layout=nullptr;
                 for(auto h=GetTopWindow(nullptr);h;h=GetWindow(h,GW_HWNDNEXT)){
@@ -471,7 +512,7 @@ struct Foreground {
             until([&]{return frameReady(module) && category(scenario);},120);
         }
         const auto response=ms(open);
-        log<<"module_on_launch_thread,"<<(GetWindowThreadProcessId(frame,nullptr)==launchThread)<<'\n';
+        if(launchThread)log<<"module_on_launch_thread,"<<(GetWindowThreadProcessId(frame,nullptr)==launchThread)<<'\n';
         W evidence=hierarchy?tree(true):data(true);
         double selected=0,action=0,total=0;
         for(int attempt=0;;++attempt){
@@ -498,9 +539,76 @@ struct Foreground {
         log<<"reply_ms,"<<response<<"\naction_ms,"<<action<<"\nworkflow_ms,"<<total
            <<"\nsample_sha256,"<<checksum(evidence)<<"\nload_peak_pct,"<<peak
            <<"\nload_ok,"<<(peak<=25.0)<<'\n'<<std::flush;
-        closeOwned();
+        // Relinquish the Toolkit job instead of saving application preferences
+        // through File/Exit. The visible laboratory still closes normally.
+        if(privateName.empty())closeOwned();
     }
 };
+// Diagnostic run through the local Toolkit. Only a fresh child in this
+// invocation's job and private desktop is eligible. No external PID option.
+void toolkit(const Plan& plan,const TrialObserver& observer){
+    Path sdk=fs::canonical(L".work/sdk-lab15/bin-release/HiddenEditorHost.exe");
+    require(fileHash(sdk)=="e71b3bc7a973e451866d524b358d9ded338c3497115227d8c1ceb713ac970940","Unexpected lab host");
+    auto folder=plan.map.parent_path()/L"toolkit";
+    auto marks=plan.map.parent_path()/L"lab-events.csv";
+    auto name=L"Local\\SC2NativeApi-Opening-"+std::to_wstring(GetCurrentProcessId())+L"-"+std::to_wstring(GetTickCount64());
+    Handle job(CreateJobObjectW(nullptr,name.c_str()));
+    require(job && GetLastError()!=ERROR_ALREADY_EXISTS,"Expected fresh job");
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION limit{};
+    limit.BasicLimitInformation.LimitFlags=JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    require(SetInformationJobObject(job.value,JobObjectExtendedLimitInformation,&limit,sizeof(limit)),"Job isolation");
+    auto cmd=line({sdk.wstring(),L"--out",folder.wstring(),L"--editor",editor().wstring(),
+        L"--document",plan.map.wstring(),L"--timeout",L"90",L"--job-name",name,
+        L"--module",L"text",L"--render-backend",L"legacy"});
+    auto block=plan.extension()?environment(plan,editor(),marks):std::vector<wchar_t>{};
+    STARTUPINFOW si{};si.cb=sizeof(si);
+    PROCESS_INFORMATION pi{};
+    require(defaultInput() && CreateProcessW(sdk.c_str(),cmd.data(),nullptr,nullptr,FALSE,
+        CREATE_UNICODE_ENVIRONMENT|CREATE_NO_WINDOW,block.empty()?nullptr:block.data(),
+        sdk.parent_path().c_str(),&si,&pi),"Cannot launch dedicated Toolkit");
+    Handle host(pi.hProcess),mainThread(pi.hThread);
+    require(WaitForSingleObject(host.value,120000)==WAIT_OBJECT_0,"Toolkit timeout");
+    DWORD exitCode=1;
+    require(GetExitCodeProcess(host.value,&exitCode) && exitCode==0,"Toolkit startup failed, see private state.json");
+    std::ifstream in(folder/L"state.json",std::ios::binary);
+    std::string state((std::istreambuf_iterator<char>(in)),{});
+    const std::string prefix="{\"status\":\"HIDDEN_EDITOR_READY\",\"pid\":";
+    require(state.find(prefix)==0 && state.size()<1000000,"Toolkit not ready");
+    auto id=std::stoul(state.substr(prefix.size()));
+    Handle child(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION|SYNCHRONIZE,FALSE,id));
+    BOOL member=FALSE;
+    wchar_t image[1024]{};DWORD len=1024;
+    require(child && IsProcessInJob(child.value,job.value,&member) && member,"Outside the trial job");
+    require(QueryFullProcessImageNameW(child.value,0,image,&len) && fs::equivalent(image,editor()),"Unexpected editor path");
+    const std::string marker="\"desktop\":\"SC2Native-";
+    auto pos=state.find(marker);
+    require(pos!=std::string::npos,"Missing desktop");
+    auto guid=state.substr(pos+marker.size(),state.find('"',pos+marker.size())-(pos+marker.size()));
+    require(guid.size()>=30 && guid.size()<=40 && guid.find_first_not_of("0123456789abcdefABCDEF-{}")==guid.npos,
+            "Unexpected private desktop");
+    auto desktopName=L"SC2Native-"+W(guid.begin(),guid.end());
+    auto desktop=OpenDesktopW(desktopName.c_str(),0,FALSE,DESKTOP_CREATEWINDOW|DESKTOP_CREATEMENU|
+        DESKTOP_ENUMERATE|DESKTOP_READOBJECTS|DESKTOP_WRITEOBJECTS|DESKTOP_HOOKCONTROL);
+    std::unique_ptr<std::remove_pointer_t<HDESK>,decltype(&CloseDesktop)> cleanup(desktop,CloseDesktop);
+    require(desktop!=nullptr,"No dedicated desktop");
+    std::exception_ptr error;
+    std::thread worker([&]{
+        try{
+            require(SetThreadDesktop(desktop)!=FALSE,"Cannot associate observer");
+            privateName=desktopName;
+            require(noIntervention(0) && SUCCEEDED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED)),"Worker unavailable");
+            struct Apartment { ~Apartment(){CoUninitialize();} } apartment;
+            if(plan.extension()){
+                Library dll(library());
+                FrameBinding binding(child.value,id,0,dll.h,dll.get<HOOKPROC>("EditorLayoutTest"),
+                    plan.has(L"priority")?dll.get<HOOKPROC>("EditorCommands16"):nullptr);
+                observer(child.value,id,0,&binding,marks);
+            }else observer(child.value,id,0,nullptr,marks);
+        }catch(...){error=std::current_exception();}
+    });
+    worker.join();
+    if(error)std::rethrow_exception(error);
+}
 void verify(){
     require(Foreground::normalizeUI(L"[12/18/2026 11:14:00 PM] UI: File [a]\r\n")==L"UI: File [a]\n","UI timestamp");
     bool refused=false;
@@ -549,12 +657,13 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
             std::cout<<"Idle seconds "<<(GetTickCount()-input())/1000<<"\n";
             return available?0:3;
         }
-        require(argc>=6 && W(argv[1])==L"--primary","live018 --primary MAP TARGET DEST --mode Original|Experimental [options]");
-        require(clearDesktop(),"Occupied desktop. No launch or input.");
+        const bool lab=argc>=7 && W(argv[1])==L"--toolkit";
+        require(argc>=6 && (lab || W(argv[1])==L"--primary"),"live018 --primary MAP TARGET DEST --mode Original|Experimental [options]");
+        require(lab?defaultInput():clearDesktop(),"Occupied desktop. No launch or input.");
         require(env(L"SC2_V18_STABLE_HOST")==L"1","Host stability not confirmed");
         auto stamp=input();
         require(!expected || stamp==expected,"Intervention between trials");
-        require(GetTickCount()-stamp>=15000,"Desktop in use");
+        require(lab || GetTickCount()-stamp>=15000,"Desktop in use");
         const W scenario=argv[3];
         require(scenario==L"Data" || scenario==L"Actors" || scenario==L"Models" || scenario==L"UI" ||
                 scenario==L"Triggers","Choose Data, Actors, Models, UI or Triggers");
@@ -577,24 +686,25 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
         require(fs::copy_file(original,plan.map) && fileHash(plan.map)==sha,"Fixture mismatch");
         require(Identity(editor()).valid,"Unverified editor");
         if(plan.extension())out<<"dll_sha256,"<<fileHash(library())<<'\n';
-        out<<"diagnostic,"<<plan.metrics<<"\nfeatures,";
+        out<<"isolated,"<<lab<<'\n';
+        out<<"diagnostic,"<<(plan.metrics || lab)<<"\nfeatures,";
         for(auto& feature:plan.selected)out<<ascii(feature)<<" ";
         out<<'\n';
         out<<"mode,"<<ascii(plan.mode)<<"\nworkers,"<<plan.workers<<'\n'<<std::flush;
         require(SUCCEEDED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED)),"No accessibility");
         Foreground test{stamp,0,nullptr,0,nullptr,scenario,out};
-        require(clearDesktop() && input()==stamp,"New editor or input during setup");
+        require(lab?defaultInput():(clearDesktop() && noIntervention(stamp)),"New editor or input during setup");
         FILETIME utc{};
         GetSystemTimePreciseAsFileTime(&utc);
         out<<"start_utc,"<<Snapshot::number(utc)<<'\n'<<std::flush;
         auto begin=Clock::now();
-        run(plan,begin,nullptr,[&](HANDLE child,DWORD pid,DWORD tid,FrameBinding* binding,const W& marks){
+        TrialObserver observe=[&](HANDLE child,DWORD pid,DWORD tid,FrameBinding* binding,const W& marks){
             bool loaded=binding!=nullptr;
             test.launchThread=tid;
             require(loaded==plan.extension(),"Missing extension");
             try{test.execute(child,pid,begin,binding);}
             catch(...){
-                if(!test.closing && test.source && input()==stamp && belongs(GetForegroundWindow(),pid)){
+                if(!lab && !test.closing && test.source && noIntervention(stamp) && belongs(test.activeFrame(),pid)){
                     try{test.closeOwned();}catch(...){}
                 }
                 throw;
@@ -659,7 +769,9 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
             out<<"virtual_inserts,"<<directInserts<<'\n';
             out<<"action_begin_tick,"<<test.actionBegin<<"\naction_end_tick,"<<test.actionEnd
                <<"\nactivated,"<<activated<<'\n';
-        });
+        };
+        if(lab)toolkit(plan,observe);
+        else run(plan,begin,nullptr,observe);
         CoUninitialize();
         require(fileHash(original)==sha && fileHash(plan.map)==sha,"Map changed");
         out<<"unchanged,1\ncomplete,1\ngate_eligible,0\n";
