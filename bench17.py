@@ -198,6 +198,9 @@ def basename(runs):
 
 def replay():
     raw=subprocess.check_output([BIN/"replay17.exe",RESEARCH/"families218.csv"],text=True)
+    data=subprocess.check_output([BIN/"replay_data17.exe",RESEARCH/"instances597.csv"],text=True)
+    (HOME/"data-replay.csv").write_text(data,encoding="utf8")
+    print(data,end="")
     (HOME/"replay.csv").write_text(raw,encoding="utf8")
     print(raw,end="")
     return 0
