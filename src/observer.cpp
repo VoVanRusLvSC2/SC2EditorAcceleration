@@ -71,8 +71,11 @@ void large(HWND h,HTREEITEM root,bool layout){
     TVITEMW q{};q.hItem=nodes.back();q.mask=TVIF_PARAM;
     require(TreeView_GetItem(h,&q) && q.lParam==total+9,"Selected data");
 }
-void run(int rep,int arm,bool layout,bool collision,bool scale){
+void run(int rep,int arm,bool layout,bool collision,bool scale,bool isolated=false){
     SetEnvironmentVariableW(L"SC2_V18_TREE_LOCAL",arm==2?L"1":L"0");
+    ULONG64 before=0;
+    require(QueryThreadCycleTime(GetCurrentThread(),&before)!=FALSE,"Cycles before");
+    auto started=Clock::now();
     Frame other,frame;
     auto hook=arm?SetWindowsHookExW(WH_CBT,created,nullptr,GetCurrentThreadId()):nullptr;
     require(!arm || hook,"CBT");
@@ -83,8 +86,8 @@ void run(int rep,int arm,bool layout,bool collision,bool scale){
     shape(frame,layout);
     require(!hook || UnhookWindowsHookEx(hook),"CBT removal");
     auto begin=Clock::now();
-    for(unsigned i=0;i<4096;++i)SendMessageW(other.h,WM_NULL,0,0);
-    auto neighbors=ms(begin);
+    if(!isolated)for(unsigned i=0;i<4096;++i)SendMessageW(other.h,WM_NULL,0,0);
+    auto neighbors=isolated?0.0:ms(begin);
     begin=Clock::now();
     SendMessageW(h,WM_SETREDRAW,FALSE,0);
     auto root=put(h,nullptr,L"root");
@@ -107,6 +110,9 @@ void run(int rep,int arm,bool layout,bool collision,bool scale){
     require(TreeView_SelectItem(h,last) && TreeView_GetSelection(h)==last,"Selection");
     }
     auto elapsed=ms(begin);
+    auto total=ms(started);
+    ULONG64 after=0;
+    require(QueryThreadCycleTime(GetCurrentThread(),&after)!=FALSE,"Cycles after");
     if(idle){
         auto ignored=put(idle,nullptr,L"unrelated");
         require(TreeView_GetRoot(idle)==ignored && TreeView_GetCount(idle)==1,"Neighbor changed");
@@ -116,7 +122,9 @@ void run(int rep,int arm,bool layout,bool collision,bool scale){
     require(TreeView_DeleteAllItems(h) && !TreeView_GetCount(h),"Delete");
     require(!first16::hook,"Stale thread observer");
     std::cout<<rep<<","<<arm<<","<<layout<<","<<collision<<","<<watching<<","<<active<<","
-             <<neighbors<<","<<elapsed<<"\n"<<std::flush;
+             <<neighbors<<","<<elapsed;
+    if(isolated)std::cout<<","<<total<<","<<double(after-before)/1.e6;
+    std::cout<<"\n"<<std::flush;
 }
 }
 int main(int argc,char** argv){
@@ -129,6 +137,12 @@ int main(int argc,char** argv){
                        L"SC2_V18_TREE_INSERTS",L"SC2_V18_RESERVE",L"SC2_V18_TREE_PAGES",L"SC2_V18_TREE_PARAMS"})
             SetEnvironmentVariableW(name,L"1");
         SetEnvironmentVariableW(L"SC2_V18_CAPTIONS",L"0");
+        if(argc==5 && std::string(argv[1])=="--single"){
+            auto rep=std::stoi(argv[2]),layout=std::stoi(argv[3]),arm=std::stoi(argv[4]);
+            require(rep>0 && (layout==0 || layout==1) && arm>=0 && arm<=2,"Invalid case");
+            run(rep,arm,layout!=0,false,true,true);
+            return 0;
+        }
         bool scale=argc==3 && std::string(argv[2])=="--scale";
         require(argc<=2 || scale,"Usage: observer018 [REPS [--scale]]");
         int reps=argc>=2?std::stoi(argv[1]):1;
