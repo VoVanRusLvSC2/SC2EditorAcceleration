@@ -102,6 +102,45 @@ struct DataCatalogIndex17 {
             rows.insert(rows.end(),values.begin(),values.end());
         }
     }
+    // Each phase owns one map or graph. This avoids creating and merging
+    // thousands of short-lived hash buckets per 512-row partition.
+    static auto parallel(Pool& pool,Source data,Ticket ticket){
+        if(!data || data->objects.size()>500000)throw std::invalid_argument("snapshot bounds");
+        auto out=std::shared_ptr<DataCatalogIndex17>(new DataCatalogIndex17());
+        out->source=data;
+        return pool.independent(ticket,true,6,[out,data,ticket](size_t phase,size_t){
+            auto& rows=data->objects;
+            std::vector<Part> parts(1);
+            if(phase==5){
+                out->schema(ticket);
+                return phase;
+            }
+            for(Ordinal i=0;i<rows.size();++i){
+                if(!(i%128) && ticket.stale())throw std::runtime_error("obsolete");
+                auto& row=rows[i];
+                switch(phase){
+                case 0:out->byName[row.name].push_back(i);break;
+                case 1:out->byType[row.type].push_back(i);break;
+                case 2:out->byId[row.id].push_back(i);break;
+                case 3:
+                    for(auto to:row.references)parts[0].edges.emplace_back(to,i);
+                    break;
+                case 4:
+                    if(row.parent){
+                        if(*row.parent==i)throw std::invalid_argument("bad parent");
+                        parts[0].parents.emplace_back(*row.parent,i);
+                    }
+                    break;
+                }
+            }
+            if(phase==3)out->reverse.build(rows.size(),parts,&Part::edges,ticket);
+            if(phase==4)out->children.build(rows.size(),parts,&Part::parents,ticket);
+            return phase;
+        },[out](std::vector<size_t>){return std::move(*out);});
+    }
+private:
+    DataCatalogIndex17()=default;
+public:
     // Called on the collecting worker or in replay only. Never wait for a
     // sibling worker on the pool. Parts are already complete at this point.
     explicit DataCatalogIndex17(Source data,std::vector<Part> parts,Ticket ticket):source(std::move(data)){
@@ -118,8 +157,13 @@ struct DataCatalogIndex17 {
         if(expected!=n)throw std::invalid_argument("incomplete partition");
         children.build(n,parts,&Part::parents,ticket);
         reverse.build(n,parts,&Part::edges,ticket);
+        schema(ticket);
+    }
+private:
+    void schema(Ticket ticket){
         fieldIndex.reserve(source->fields.size());
         for(auto& [kind,fields]:source->fields){
+            if(ticket.stale())throw std::runtime_error("obsolete");
             auto& map=fieldIndex[kind];
             map.reserve(fields.size());
             for(Ordinal i=0;i<fields.size();++i)
@@ -127,6 +171,7 @@ struct DataCatalogIndex17 {
         }
         if(ticket.stale())throw std::runtime_error("obsolete");
     }
+public:
     const Property* property(const std::string& kind,const std::string& field)const{
         auto type=fieldIndex.find(kind);
         if(type==fieldIndex.end())return nullptr;

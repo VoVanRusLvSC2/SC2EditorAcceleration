@@ -14,6 +14,10 @@ call "%VSROOT%\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
 set "FLAGS=/nologo /utf-8 /std:c++17 /EHsc /O2 /MT /W4 /WX /DUNICODE /D_UNICODE"
 set "RCFLAGS="
 set "TARGET=SC2EditorCatalog17"
+if "%~1"=="cpu018" (
+    cl %FLAGS% /DSC2_V18 /I"%SC2_RESEARCH%" replay018.cpp /Fo"%OUT%\replay018.obj" /Fe"%OUT%\replay018.exe" || exit /b 1
+    exit /b 0
+)
 if "%~1"=="opening018" (
     set "FLAGS=%FLAGS% /DSC2_V18"
     set "RCFLAGS=/d SC2_V18"

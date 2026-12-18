@@ -1,0 +1,184 @@
+#define NOMINMAX
+#include <windows.h>
+#include "snapshot018.h"
+#include "objects594.hpp"
+#include <fstream>
+#include <sstream>
+#include <iostream>
+#include <cassert>
+#include <cstring>
+#include <random>
+namespace recovered {
+#include "data_path.cpp"
+}
+using namespace opening018;
+using Clock=std::chrono::steady_clock;
+static double elapsed(Clock::time_point a){
+    return std::chrono::duration<double,std::milli>(Clock::now()-a).count();
+}
+static void scheduler(Pool& pool){
+    const auto n=pool.metrics().lanes;
+    pool.adapt(0,51,false,false);
+    assert(pool.metrics().lanes==(std::max)(1u,n/2));
+    for(unsigned i=0;i<n;++i)pool.adapt(0,0,false,false);
+    assert(pool.metrics().lanes==n);
+    auto owner=std::make_shared<std::atomic<uint64_t>>(7);
+    auto sum=[](std::vector<size_t> v){return v.back();};
+    auto map=[](size_t,size_t b){return b;};
+    assert(!pool.blocks({owner,6},true,1024,128,map,sum).valid());
+    try{pool.blocks({},true,10,127,map,sum);assert(false);}catch(const std::invalid_argument&){}
+    auto fail=pool.blocks({},true,2000,256,[](size_t a,size_t b){
+        if(a==256)throw std::logic_error("test");
+        return b;
+    },sum);
+    try{fail.get();assert(false);}catch(const std::logic_error&){}
+    auto cancel=pool.blocks({owner,7},true,1024,128,[owner](size_t,size_t b){++*owner;return b;},sum);
+    try{cancel.get();assert(false);}catch(const std::future_error&){}
+    assert(pool.blocks({},true,1025,128,map,sum).get()==1025);
+    Pool single(1);
+    std::promise<void> running,go;
+    auto hold=single.submit({},false,[&]{running.set_value();go.get_future().wait();});
+    running.get_future().wait();
+    for(unsigned i=0;i<28;++i)assert(single.submit({},false,[]{}).valid());
+    assert(!single.submit({},false,[]{}).valid());
+    for(unsigned i=0;i<4;++i)assert(single.submit({},true,[]{}).valid());
+    assert(!single.submit({},true,[]{}).valid());
+    go.set_value();hold.get();
+}
+static void check(Pool& pool,Index::Source s,const char* label){
+    auto t=Clock::now();
+    std::vector<Index::Part> parts;
+    parts.push_back(Index::prepare(*s,0,s->objects.size(),{}));
+    auto serial=Index(s,std::move(parts),{});
+    auto scalar=elapsed(t);
+    t=Clock::now();
+    auto parallel=Index::parallel(pool,s,{}).get();
+    auto ms=elapsed(t);
+    assert(serial.byId==parallel.byId && serial.byType==parallel.byType && serial.byName==parallel.byName);
+    assert(serial.children==parallel.children && serial.reverse==parallel.reverse);
+    assert(serial.fieldIndex==parallel.fieldIndex && !parallel.affected({0},s->revision));
+    for(auto& [kind,fields]:s->fields)for(auto& f:fields){
+        auto p=parallel.property(kind,f.name);
+        assert(p && p->owner==f.owner && p->width==f.width && p->offset==f.offset);
+    }
+    std::cout<<"catalog,"<<label<<","<<s->objects.size()<<","<<scalar<<","<<ms<<"\n";
+}
+static void pathTest(Pool& pool,unsigned n){
+    Rows data;
+    std::mt19937 rnd(98745);
+    const char* part[]={"UI/","a\\","./","../","//","Models\\","ACTORS/","a.b/","B/"};
+    for(unsigned i=0;i<n;++i){
+        KeyRow row;
+        for(int j=0;j<4;++j)row.path+=part[rnd()%9];
+        row.path+="unit.sc2";
+        if(row.path.rfind("//",0)==0){
+            row.prefix=2;
+            for(int j=0;j<2 && row.prefix<row.path.size();++j){
+                auto end=row.path.find_first_of("/\\",row.prefix);
+                row.prefix=end==std::string::npos?row.path.size():end+1;
+            }
+        }
+        row.caption=std::to_string(i%641);
+        if(i%71==0)row.overrideName="special";
+        data.push_back(std::move(row));
+    }
+    for(auto root:{"","C:/","\\\\host\\share\\"}){
+        for(auto tail:{"a/../..","../a/./..//a.b.c","x/../../a/","a//b/../.././","./..//"}){
+            auto path=std::string(root)+tail;
+            assert(pathKey(path,strlen(root)).bytes==recovered::normalize(path).full);
+        }
+    }
+    auto path=pathKey("a/b/../a.b",0);
+    assert(path.bytes=="a\\a.b" && path.leaf==2 && path.extension==3);
+    auto input=std::make_shared<const Rows>(std::move(data));
+    auto& rows=*input;
+    const unsigned count=n*10;
+    std::vector<std::pair<unsigned,unsigned>> queries;
+    for(unsigned i=0;i<count;++i)queries.emplace_back(rnd()%n,rnd()%n);
+    std::vector<int> reference(count);
+    auto t=Clock::now();
+    for(unsigned i=0;i<count;++i){
+        auto& a=rows[queries[i].first];auto& b=rows[queries[i].second];
+        const char* args[]={a.path.c_str(),a.caption.c_str(),a.overrideName.c_str(),
+                            b.path.c_str(),b.caption.c_str(),b.overrideName.c_str()};
+        char log[8*192];unsigned calls=0;
+        reference[i]=recovered::comparePaths(args,log,&calls);
+        assert(calls<=5 && reference[i]!=-999);
+    }
+    double scalar=elapsed(t);
+    t=Clock::now();
+    auto prepared=keys(pool,input,{}).get();
+    double build=elapsed(t);
+    auto cmp=[](std::string_view a,std::string_view b){return (a>b)-(a<b);};
+    for(unsigned i=0;i<count;++i){
+        auto [a,b]=queries[i];
+        if(compare(rows[a],prepared->at(a),rows[b],prepared->at(b),cmp)!=reference[i]){
+            std::cerr<<i<<" "<<rows[a].path<<" "<<rows[b].path<<"\n";
+            throw std::logic_error("comparison mismatch");
+        }
+    }
+    double total=elapsed(t);
+    for(unsigned i=0;i<n;++i)assert(prepared->at(i).path.bytes==recovered::normalize(rows[i].path).full);
+    std::cout<<"paths,"<<n<<","<<count<<","<<scalar<<","<<build<<","<<total<<"\n";
+}
+static std::wstring wide(const std::string& value){
+    if(value.empty())return {};
+    int n=MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,value.data(),int(value.size()),nullptr,0);
+    if(!n)throw std::invalid_argument("encoding");
+    std::wstring text(n,0);
+    if(!MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,value.data(),int(value.size()),text.data(),n))
+        throw std::invalid_argument("encoding");
+    return text;
+}
+static void fixture(Pool& pool,const char* file){
+    std::ifstream in(file);
+    Index::Snapshot s;
+    std::string line;
+    while(std::getline(in,line)){
+        std::istringstream row(line);
+        std::string id,kind,name,parent,ref;
+        std::getline(row,id,'\t');std::getline(row,kind,'\t');std::getline(row,name,'\t');std::getline(row,parent,'\t');
+        Index::Object item{std::stoull(id),kind,wide(name),{},{}};
+        if(!parent.empty())item.parent=std::stoul(parent);
+        while(std::getline(row,ref,'\t'))item.references.push_back(std::stoul(ref));
+        s.objects.push_back(std::move(item));
+    }
+    assert(!s.objects.empty());
+    check(pool,std::make_shared<const Index::Snapshot>(std::move(s)),"map");
+}
+int main(int argc,char** argv){
+    if(argc<3)return 2;
+    wchar_t stable[2]{};
+    unsigned n=std::stoul(argv[1]);
+    if(n!=1 && n!=2 && n!=4 && n!=8 && !(n==12 && GetEnvironmentVariableW(L"SC2_V18_STABLE_HOST",stable,2)==1 && stable[0]==L'1'))return 2;
+    Pool pool(n);
+    scheduler(pool);
+    Index::Snapshot input;
+    size_t fields=0;
+    for(auto& type:data594::types){
+        auto& dst=input.fields[std::string(type.name)];
+        for(unsigned i=0;i<type.count;++i){
+            auto p=data594::at98745(type.name,i);
+            assert(p && data594::inherited(type.name,p->name)==p);
+            dst.push_back({std::string(p->owner),std::string(p->name),p->offset,p->width});
+            ++fields;
+        }
+    }
+    assert(fields==14431 && input.fields.size()==1427);
+    std::ifstream in(argv[2]);
+    std::string line;
+    std::getline(in,line);
+    while(std::getline(in,line)){
+        auto type=line.substr(0,line.find(','));
+        assert(input.fields.count(type));
+        auto count=std::stoul(line.substr(line.rfind(',')+1));
+        for(unsigned i=0;i<count;++i)
+            input.objects.push_back({i%80,type,L"Имя "+std::to_wstring(i%391),{},{}});
+    }
+    assert(input.objects.size()==51304);
+    check(pool,std::make_shared<const Index::Snapshot>(std::move(input)),"P597");
+    for(int i=3;i<argc;++i)fixture(pool,argv[i]);
+    for(unsigned rows:{6720u,10142u})pathTest(pool,rows);
+    auto m=pool.metrics();
+    std::cout<<"pool,"<<n<<","<<m.high<<","<<m.completed<<","<<m.waitUs<<","<<m.cpu<<"\n";
+}

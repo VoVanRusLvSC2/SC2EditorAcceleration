@@ -122,10 +122,20 @@ public:
     // snapshot order. No worker waits on another job, including at width 1.
     template<class Map,class Reduce>
     auto blocks(Ticket ticket,bool urgent,size_t count,size_t width,Map map,Reduce reduce){
+        if(width<128 || width>512 || !count || count>500000)throw std::invalid_argument("block bounds");
+        return dispatch(ticket,urgent,count,width,std::move(map),std::move(reduce));
+    }
+    template<class Map,class Reduce>
+    auto independent(Ticket ticket,bool urgent,size_t count,Map map,Reduce reduce){
+        if(!count || count>32)throw std::invalid_argument("phase count");
+        return dispatch(ticket,urgent,count,1,std::move(map),std::move(reduce));
+    }
+private:
+    template<class Map,class Reduce>
+    auto dispatch(Ticket ticket,bool urgent,size_t count,size_t width,Map map,Reduce reduce){
         using Part=decltype(map(size_t{},size_t{}));
         using Parts=std::vector<Part>;
         using Result=decltype(reduce(Parts{}));
-        if(width<128 || width>512 || !count || count>500000)throw std::invalid_argument("block bounds");
         size_t chunks=(count+width-1)/width;
         size_t lanes=(std::min)(chunks,size_t(allowed.load()));
         struct Group {
@@ -166,6 +176,7 @@ public:
         changed.notify_all();
         return future;
     }
+public:
     template<class F>
     auto submit(Ticket ticket,bool urgent,F fn){
         using T=decltype(fn());
