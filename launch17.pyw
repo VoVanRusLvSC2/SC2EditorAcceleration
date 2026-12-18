@@ -5,7 +5,10 @@ import sys
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 from pathlib import Path
-from acceleration17 import HOME, DLL, FEATURES, prune
+candidate="--candidate" in sys.argv
+if candidate:
+    os.environ.setdefault("SC2_V17_HOME",r"L:\SC2_Acceleration\P279\stable")
+from acceleration17 import HOME, DLL, FEATURES, prune, settings
 from direct_open import FLAGS
 
 def main():
@@ -34,12 +37,18 @@ def main():
     options.grid(row=6,columnspan=3,sticky="ew",pady=12)
     selected={}
     captions=("Фоновые пути ресурсов","Таблица Data","Деревья Triggers и UI","Быстрый переход Data","Каталог Cutscenes","Приоритет команд","Console → browse")
+    if candidate:
+        window.title("SC2 Editor Acceleration  ·  V17 Preview  ·  CPU")
+        captions+=("UI · сверка индекса","Triggers · сверка индекса","UI · отложенные ветви",
+                   "Triggers · отложенные ветви","Data Jump · индекс","Data Jump · потоки",
+                   "Data · подписи ячеек","Data · размеры строк")
+        assert len(captions)==len(FEATURES)
     for i,(name,caption) in enumerate(zip(FEATURES,captions)):
-        selected[name]=tk.BooleanVar(value=name=="archive")
+        selected[name]=tk.BooleanVar(value=name==("layout-tree" if candidate else "archive"))
         ttk.Checkbutton(options,text=caption,variable=selected[name]).grid(row=i//2,column=i%2,sticky="w",padx=8,pady=4)
     watch=tk.BooleanVar(value=False)
     warm=tk.BooleanVar(value=False)
-    ttk.Checkbutton(options,text="Локальный прогрев файлов",variable=warm).grid(row=3,column=1,sticky="w",padx=8)
+    ttk.Checkbutton(options,text="Локальный прогрев файлов",variable=warm).grid(row=len(captions)//2,column=1,sticky="w",padx=8)
     ttk.Checkbutton(box,text="Записать время отклика окон на этом рабочем столе",variable=watch).grid(row=7,columnspan=2,sticky="w",pady=6)
     info=tk.StringVar()
     def update(*_):
@@ -49,7 +58,7 @@ def main():
         widget.configure(state="readonly" if active else "disabled")
         info.set({"Auto":"Пока ни одна функция не прошла итоговую проверку. Запустится штатный редактор.",
                   "Original":"Штатный запуск без расширения.",
-                  "Experimental":"Используйте копию карты. Пути ресурсов могут сохраняться на диске. При несовместимости запустится штатный редактор."}[mode.get()])
+                  "Experimental":"Используйте копию карты. Сверка индекса служит для диагностики. При несовместимости запустится штатный редактор." if candidate else "Используйте копию карты. Пути ресурсов могут сохраняться на диске. При несовместимости запустится штатный редактор."}[mode.get()])
     mode.trace_add("write",update)
     update()
     ttk.Label(box,textvariable=info,wraplength=460).grid(row=8,columnspan=3,sticky="w")
@@ -66,6 +75,8 @@ def main():
             features=[k for k,v in selected.items() if v.get()]
             if not features or not DLL.is_file():
                 return messagebox.showerror("V17","Нужны собранная DLL и хотя бы один выбранный эксперимент.")
+            try:settings(features,int(workers.get()))
+            except ValueError as exc:return messagebox.showerror("V17",str(exc))
             args+=["--workers",workers.get(),"--enable",*features]
         subprocess.Popen(args,creationflags=subprocess.CREATE_NO_WINDOW)
         window.destroy()
