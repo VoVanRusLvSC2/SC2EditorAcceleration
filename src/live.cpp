@@ -234,7 +234,14 @@ struct Foreground {
     LRESULT msg(HWND h,UINT id,WPARAM wp=0,LPARAM lp=0){
         target(h);
         DWORD_PTR reply=0;
-        require(SendMessageTimeoutW(h,id,wp,lp,SMTO_ABORTIFHUNG|SMTO_ERRORONEXIT,2000,&reply)!=0,"Control timeout");
+        auto before=Clock::now();
+        if(!SendMessageTimeoutW(h,id,wp,lp,SMTO_ABORTIFHUNG|SMTO_ERRORONEXIT,
+                                privateName.empty()?2000:12000,&reply)){
+            auto code=GetLastError();
+            log<<"failed_control,"<<GetDlgCtrlID(h)<<"\nfailed_message,"<<id
+               <<"\nfailed_wait_ms,"<<ms(before)<<"\nlast_error,"<<code<<'\n'<<std::flush;
+            throw std::runtime_error("Control timeout or destroyed control");
+        }
         return LRESULT(reply);
     }
     ULONGLONG actionBegin=0,actionEnd=0;
@@ -359,11 +366,24 @@ struct Foreground {
             require(doc && msg(doc,2006)>0,"Empty Layout document");
             path+=L"/"+std::to_wstring(msg(doc,2006));
         }else{
+            unsigned visible=0;
             for(auto id:{28,38}){
-                auto other=control(id,WC_TREEVIEWW);
-                require(other!=nullptr,"Missing trigger panel");
-                path+=L"/"+std::to_wstring(msg(other,TVM_GETCOUNT));
+                // The two companion trees can be on different pages.
+                // Never activate a hidden page. Read its logical count only.
+                target(frame);
+                auto other=GetDlgItem(frame,id);
+                require(belongs(other,pid) && GetParent(other)==frame &&
+                        GetDlgCtrlID(other)==id && kind(other)==WC_TREEVIEWW,"Missing trigger panel");
+                bool shown=IsWindowVisible(other)!=FALSE;
+                DWORD_PTR count=0;
+                require(SendMessageTimeoutW(other,TVM_GETCOUNT,0,0,SMTO_ABORTIFHUNG|SMTO_ERRORONEXIT,2000,&count)
+                        && count<500000,"Trigger panel timeout");
+                if(shown && IsWindowEnabled(other))++visible;
+                if(select)log<<"trigger_"<<id<<"_visible,"<<shown<<"\ntrigger_"<<id<<"_rows,"<<count<<'\n'<<std::flush;
+                path+=L"/"+std::to_wstring(id)+(shown?L"v":L"h")+std::to_wstring(count);
             }
+            if(select)log<<"trigger_active_panels,"<<visible<<'\n';
+            require(visible || !privateName.empty(),"No visible companion panel");
         }
         return path;
     }
@@ -513,6 +533,7 @@ struct Foreground {
         }
         const auto response=ms(open);
         if(launchThread)log<<"module_on_launch_thread,"<<(GetWindowThreadProcessId(frame,nullptr)==launchThread)<<'\n';
+        log<<"before_selection_ms,"<<response<<'\n';
         W evidence=hierarchy?tree(true):data(true);
         double selected=0,action=0,total=0;
         for(int attempt=0;;++attempt){
@@ -658,7 +679,7 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
             return available?0:3;
         }
         const bool lab=argc>=7 && W(argv[1])==L"--toolkit";
-        require(argc>=6 && (lab || W(argv[1])==L"--primary"),"live018 --primary MAP TARGET DEST --mode Original|Experimental [options]");
+        require(argc>=6 && (lab || W(argv[1])==L"--primary"),"live018 --primary|--toolkit MAP TARGET DEST --mode Original|Experimental [options]");
         require(lab?defaultInput():clearDesktop(),"Occupied desktop. No launch or input.");
         require(env(L"SC2_V18_STABLE_HOST")==L"1","Host stability not confirmed");
         auto stamp=input();
@@ -700,6 +721,7 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
         auto begin=Clock::now();
         TrialObserver observe=[&](HANDLE child,DWORD pid,DWORD tid,FrameBinding* binding,const W& marks){
             bool loaded=binding!=nullptr;
+            if(lab)out<<"toolkit_read_timeout_ms,12000\n";
             test.launchThread=tid;
             require(loaded==plan.extension(),"Missing extension");
             try{test.execute(child,pid,begin,binding);}
