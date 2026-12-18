@@ -188,13 +188,13 @@ int main(int argc,char** argv){
     }
     {
         opening018::Display display;
-        std::vector<Index::Object> rows(1024);
+        DisplayIndex::Names rows(1024);
         for(unsigned test=0;test<3;++test){
             display.begin();
             for(unsigned i=0;i<rows.size();++i){
-                rows[i].name=std::to_wstring(i%17);
-                display.capture(int(i),rows[i].name.c_str());
-                display.capture(int(i),rows[i].name.c_str());
+                rows[i]=std::to_wstring(i%17);
+                display.capture(int(i),rows[i].c_str());
+                display.capture(int(i),rows[i].c_str());
             }
             assert(display.finish(&pool)==1024 && display.repeats==1024);
             if(test==1){

@@ -147,7 +147,7 @@ struct Plan {
             require(selected.empty() && !workers,"Overrides require Experimental");
             if(mode==L"Maximum" || mode==L"Performance"){
                 selected={L"layout-tree",L"trigger-tree",L"data-visible",L"priority",L"captions",
-                          L"reserve",L"data-snapshot",L"data-index",L"data-parallel"};
+                          L"reserve",L"data-index",L"data-parallel"};
                 workers=mode==L"Maximum"?12:8;
             }
         }

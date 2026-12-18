@@ -62,15 +62,17 @@ public:
     }
     void capture(int row,const wchar_t* text)noexcept{
         if(!valid)return;
-        if(unsigned(row)>=50000 || !text || wcsnlen_s(text,512)>=511){valid=false;return;}
+        if(unsigned(row)>=50000 || !text){valid=false;return;}
+        const auto length=wcsnlen_s(text,512);
+        if(length>=511){valid=false;return;}
         try{
             if(input.size()<=unsigned(row)){
                 input.resize(size_t(row)+1);
                 seen.resize(input.size());
             }
             if(!seen[row]){seen[row]=1;++filled;}
-            else if(input[row]==text){++repeats;return;}
-            input[row]=text;
+            else if(input[row]==std::wstring_view(text,length)){++repeats;return;}
+            input[row].assign(text,length);
         }catch(...){valid=false;}
     }
     unsigned finish(accel17::Pool* pool)noexcept{
@@ -92,13 +94,11 @@ public:
     bool ready()const{
         return building.valid() && building.wait_for(std::chrono::seconds(0))==std::future_status::ready;
     }
-    template<class Rows>
-    Result verified(const Rows& rows)noexcept{
+    Result verified(const DisplayIndex::Names& rows)noexcept{
         if(!ready())return {};
         try{
             auto index=building.get();
-            if(!index || index->names.size()!=rows.size())return {};
-            for(size_t i=0;i<rows.size();++i)if(index->names[i]!=rows[i].name)return {};
+            if(!index || index->names!=rows)return {};
             return index;
         }catch(...){return {};}
     }

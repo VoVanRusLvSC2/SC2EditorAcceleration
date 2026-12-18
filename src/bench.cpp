@@ -1,6 +1,7 @@
 // Standalone CPU checks. No editor or UI callbacks are started by this tool.
 #include "session.hpp"
 #include <cmath>
+#include "catalog/jump_rows018.h"
 
 using namespace app;
 namespace {
@@ -17,6 +18,22 @@ void verify(const Path& root){
     check(parse({L"--mode",L"Original"}).workers==0,"Stock workers");
     check(parse({L"--mode",L"Performance"}).workers==8,"Performance workers");
     check(parse({L"--mode",L"Maximum"}).workers==12,"Maximum workers");
+    for(auto mode:{L"Performance",L"Maximum"}){
+        auto p=parse({L"--mode",mode});
+        check(p.flags().at(L"SC2_V18_SNAPSHOT")==L"0" && p.has(L"data-parallel"),"Eager capture");
+    }
+    jump16::DialogRows state;
+    auto read=[](int i,W& label,LPARAM& key){
+        key=9000+i;label=i==2?L"":L"имя объекта 🐉";return true;
+    };
+    check(state.load(10142,read) && state.size()==10142,"Models size");
+    auto retained=state.names;
+    check(state.matches(0,(*retained)[1],9000) && !state.matches(1,(*retained)[0],9000) &&
+          state.matches(2,L"",9002) && !state.matches(10142,L"",0),"Ambiguous names");
+    check(!state.load(100,[](int i,W&,LPARAM&){return i<99;}) && state.names==retained,"Partial read");
+    check(!state.load(50001,read) && !state.load(0,read),"Jump bounds");
+    check(state.load(6720,read) && state.size()==6720 && retained->size()==10142 &&
+          state.names!=retained && !state.matches(0,L"changed",9000),"Immutable search");
     reject({L"--workers",L"2"});reject({L"--mode",L"Experimental"});
     reject({L"--mode",L"Experimental",L"--enable",L"asset-groups"});
     reject({L"--mode",L"Experimental",L"--enable",L"data-snapshot",L"data-visible"});

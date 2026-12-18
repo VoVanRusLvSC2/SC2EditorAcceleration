@@ -1,30 +1,28 @@
 #pragma once
 // Ctrl + right-click on the Data name filter. All list access is on the
 // controller's thread. No filter edits, worker pointers or cross-dialog cache.
+#include "jump_rows018.h"
 namespace jump16 {
-struct Row {
-    std::wstring name;
-    LPARAM key=0;
-};
 struct Search {
     HWND table;
-    std::vector<Row> rows;
+    DialogRows rows;
     bool russian;
 #ifdef SC2_V18
     std::shared_ptr<const opening018::DisplayIndex> display;
     ULONGLONG nextPoll=0;
     unsigned lag=0;
 #endif
-    static bool read(HWND table,int index,Row& row){
+    static bool read(HWND table,int index,std::wstring& name,LPARAM& key){
         wchar_t label[512]{};
         LVITEMW value{};
         value.mask=LVIF_TEXT|LVIF_PARAM;
         value.iItem=index;
         value.pszText=label;value.cchTextMax=_countof(label);
-        if(!ListView_GetItem(table,&value) || value.pszText!=label ||
-           wcsnlen_s(label,_countof(label))>=_countof(label)-1)return false;
-        row.name.assign(label);
-        row.key=value.lParam;
+        if(!ListView_GetItem(table,&value) || value.pszText!=label)return false;
+        const auto length=wcsnlen_s(label,_countof(label));
+        if(length>=_countof(label)-1)return false;
+        name.assign(label,length);
+        key=value.lParam;
         return true;
     }
     bool load(){
@@ -32,13 +30,15 @@ struct Search {
         if(count<1 || count>50000 || ListView_GetSelectedCount(table)>1 ||
            (GetWindowLongW(table,GWL_STYLE)&LVS_OWNERDATA) ||
            ListView_GetEditControl(table))return false;
-        rows.resize(count);
-        for(int i=0;i<count;++i)if(!read(table,i,rows[i]))return false;
+        if(!rows.load(count,[this](int i,std::wstring& name,LPARAM& key){
+            return read(table,i,name,key);
+        }))return false;
         if(ListView_GetItemCount(table)!=count)return false;
 #ifdef SC2_V18
         if(auto grid=reinterpret_cast<grid16::Grid*>(GetPropW(table,grid16::prop))){
             if(grid->capture){
-                display=grid->display.verified(rows);
+                display=grid->display.verified(*rows.names);
+                if(display)rows.names=std::shared_ptr<const DialogRows::Names>(display,&display->names);
                 if(display)catalog::sessionMark("display18-verified",count,display->first.size());
             }
         }
@@ -46,10 +46,11 @@ struct Search {
         return true;
     }
     bool valid(int i)const{
-        Row now;
+        std::wstring name;
+        LPARAM key=0;
         return unsigned(i)<rows.size() && IsWindow(table) &&
             ListView_GetItemCount(table)==int(rows.size()) &&
-            read(table,i,now) && now.key==rows[i].key && now.name==rows[i].name;
+            read(table,i,name,key) && rows.matches(i,name,key);
     }
     bool choose(int i)const{
         if(!valid(i) || ListView_GetEditControl(table) || ListView_GetSelectedCount(table)>1)return false;
@@ -67,8 +68,6 @@ struct Search {
         return true;
     }
 #ifdef SC2_V17
-    using Names=std::vector<std::wstring>;
-    std::shared_ptr<const Names> names;
     accel17::Epoch version;
     using Matches=std::vector<int>;
     std::future<Matches> pending;
@@ -90,15 +89,7 @@ struct Search {
         GetDlgItemTextW(box,161,query,_countof(query));
         if(*query && rows.size()>=2048 && accel17::option(L"SC2_V17_JUMP")){
             try{
-#ifdef SC2_V18
-                if(!names && display)names=std::shared_ptr<const Names>(display,&display->names);
-#endif
-                if(!names){
-                    auto copy=std::make_shared<Names>();
-                    copy->reserve(rows.size());
-                    for(auto& row:rows)copy->push_back(row.name);
-                    names=std::move(copy);
-                }
+                const auto& names=rows.names;
                 if(!version)version=std::make_shared<std::atomic<uint64_t>>(1);
                 accel17::Ticket ticket{version,version->load()};
                 if(auto pool=accel17::runtime()){
@@ -212,14 +203,14 @@ struct Search {
         const int count=found?int(found->size()):int(rows.size());
         if(*text)for(int j=0;j<count;++j){
             int i=found?(*found)[j]:j;
-            auto& row=rows[i];
-            if(!found && (row.name.empty() || FindStringOrdinal(FIND_FROMSTART,row.name.c_str(),-1,
+            const auto& label=(*rows.names)[i];
+            if(!found && (label.empty() || FindStringOrdinal(FIND_FROMSTART,label.c_str(),-1,
                                                       text,-1,TRUE)<0))continue;
             ++matches;
             if(matches>200)continue;
-            auto n=SendMessageW(box,LB_ADDSTRING,0,LPARAM(row.name.c_str()));
+            auto n=SendMessageW(box,LB_ADDSTRING,0,LPARAM(label.c_str()));
             if(n<0 || SendMessageW(box,LB_SETITEMDATA,n,i)==LB_ERR)break;
-            if(exact<0 && CompareStringOrdinal(row.name.c_str(),-1,text,-1,TRUE)==CSTR_EQUAL)exact=int(n);
+            if(exact<0 && CompareStringOrdinal(label.c_str(),-1,text,-1,TRUE)==CSTR_EQUAL)exact=int(n);
         }
         auto shown=int(SendMessageW(box,LB_GETCOUNT,0,0));
         if(shown>0)SendMessageW(box,LB_SETCURSEL,exact<0?0:exact,0);
