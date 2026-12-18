@@ -28,8 +28,11 @@ struct Scene15 {
     unsigned pageLabels=0;
     accel17::Pool* lanes=nullptr;
     bool awaiting=false;
+    bool levelSort=false;
+    unsigned sortedLevels=0;
     opening018::Phase phase;
     void beginModule(){
+        levelSort=accel17::option(L"SC2_V18_TREE_LEVEL");
         usePages=accel17::option(L"SC2_V18_TREE_PAGES");
         if(accel17::option(L"SC2_V18_CAPTIONS")){
             lanes=accel17::requestRuntime();
@@ -227,6 +230,47 @@ struct Scene15 {
         sessionMark("scene-eager",created);
         return true;
     }
+#ifdef SC2_V18
+    // Native, non-recursive text sort. Only the children of this one parent
+    // need handles. Read Windows' resulting order back, including ties.
+    LRESULT sortLevel(HTREEITEM id){
+        const auto generation=base;
+        const bool root=!id || id==TVI_ROOT;
+        if(!root && (!ensure(id) || base!=generation || !children(id) || base!=generation))return FALSE;
+        const unsigned p=root?0:unsigned(index(id))+1;
+        auto& group=root?model->root:model->links[p-1];
+        size_t count=0;
+        for(auto node=group.first;node;node=model->links[index(node)].next)++count;
+        std::vector<HTREEITEM> order;
+        try{order.reserve(count);}
+        catch(...){
+            if(!flush())return FALSE;
+            return DefSubclassProc(h,TVM_SORTCHILDREN,0,LPARAM(native(id)));
+        }
+        auto result=DefSubclassProc(h,TVM_SORTCHILDREN,0,LPARAM(native(id)));
+        if(base!=generation || flat || !IsWindow(h))return result;
+        auto current=HTREEITEM(DefSubclassProc(h,TVM_GETNEXTITEM,root?TVGN_ROOT:TVGN_CHILD,
+                                               root?0:LPARAM(native(id))));
+        while(current && order.size()<count){
+            auto node=logical(current);
+            if(!owns(node) || model->rows[index(node)].parent!=p)break;
+            order.push_back(node);
+            current=HTREEITEM(DefSubclassProc(h,TVM_GETNEXTITEM,TVGN_NEXT,LPARAM(current)));
+        }
+        if(current || order.size()!=count){
+            sessionMark("tree18-sort-fallback",int(count),order.size());
+            flush();
+            return result;
+        }
+        auto& updated=root?model->root:model->links[p-1];
+        updated.first=count?order.front():nullptr;
+        updated.last=count?order.back():nullptr;
+        for(size_t i=0;i<count;++i)
+            model->links[index(order[i])].next=i+1<count?order[i+1]:nullptr;
+        if(!sortedLevels++)sessionMark(module==1?"layout18-level":"trigger18-level",int(count),slots.size()-created);
+        return result;
+    }
+#endif
     void submit(){
 #ifdef SC2_V17
         // The archive tree is not a Cutscene model. No shared on-disk index.
@@ -355,6 +399,7 @@ struct Scene15 {
         auto result=DefSubclassProc(h,msg,wp,lp);
         if(result){
 #ifdef SC2_V18
+            sortedLevels=0;
             captions.clear();usePages=false;pages.reset();pageLabels=0;
 #endif
             base+=2*(slots.size()+1);
@@ -580,6 +625,11 @@ struct Scene15 {
             if(!ensure(id) || ((wp&TVE_EXPAND) && !children(id)))return FALSE;
             return DefSubclassProc(h,msg,wp,LPARAM(native(id)));
         }
+#ifdef SC2_V18
+        if(msg==TVM_SORTCHILDREN && !wp && levelSort && module && !flat && !clearing &&
+           model->valid && (!lp || HTREEITEM(lp)==TVI_ROOT || owns(HTREEITEM(lp))))
+            return sortLevel(HTREEITEM(lp));
+#endif
         if(msg==TVM_SORTCHILDRENCB && lp){
             if(!flush())return FALSE;
             auto sort=*reinterpret_cast<const TVSORTCB*>(lp);

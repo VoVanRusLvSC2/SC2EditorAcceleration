@@ -112,6 +112,8 @@ inline constexpr Feature features[]={
     {L"asset-groups",L"Группы ресурсов",L"SC2_V18_ASSET_GROUPS"},
     {L"startup-index",L"Индексы при запуске",nullptr},
     {L"map-3",L"Карта · третий поток",nullptr},
+    {L"tree-level",L"Сортировка одной ветви",L"SC2_V18_TREE_LEVEL"},
+    {L"data-fill",L"Data · шрифт категории",L"SC2_V18_DATA_FILL"},
     {L"tree-local",L"UI и Triggers · локально",L"SC2_V18_TREE_LOCAL"}
 };
 inline bool known(const W& text){
@@ -163,9 +165,10 @@ struct Plan {
         require(!has(L"map-3") || (!map.empty() && workers>=4 && has(L"startup-index") && has(L"map-open")),
                 "map-3 requires a map, map-open, startup-index and at least four workers");
         require(!has(L"asset-groups") || has(L"assets"),"asset-groups requires assets");
+        require(!has(L"data-fill") || has(L"data-visible"),"data-fill requires data-visible");
         require(!has(L"data-snapshot") || (has(L"data-visible") && has(L"data-parallel")),
                 "data-snapshot requires data-visible and data-parallel");
-        require(!(has(L"captions") || has(L"reserve") || has(L"tree-pages") || has(L"tree-params") || has(L"tree-inserts") || has(L"tree-local")) ||
+        require(!(has(L"captions") || has(L"reserve") || has(L"tree-pages") || has(L"tree-params") || has(L"tree-inserts") || has(L"tree-level") || has(L"tree-local")) ||
                 has(L"layout-tree") || has(L"trigger-tree"),"Choose layout-tree or trigger-tree");
         require(!has(L"tree-local") || (!has(L"layout-index") && !has(L"trigger-index")),
                 "Local tree mode requires a single tree policy");

@@ -48,6 +48,62 @@ struct Tree {
         return value;
     }
 };
+// Compare the native tie order, navigation after sorting, selection,
+// later expansion, mutations and deletion on full-size logical trees.
+std::vector<LPARAM> sortCase(unsigned n,int arm,int rep){
+    bool layout=n>5000;
+    SetEnvironmentVariableW(L"SC2_V18_TREE_LEVEL",arm==2?L"1":L"0");
+    Tree t(arm?2:0,layout);
+    auto h=t.h;
+    const unsigned groups=layout?354:133;
+    std::vector<HTREEITEM> nodes(n);
+    auto start=Clock::now();
+    SendMessageW(h,WM_SETREDRAW,FALSE,0);
+    uint64_t sum=0;
+    for(unsigned i=0;i<n;++i){
+        auto parent=i==0?nullptr:i<=groups?nodes.front():nodes[1+i%groups];
+        nodes[i]=t.add(parent,L"Узел "+std::to_wstring((n-i)%47));
+        TVITEMW q{};q.hItem=nodes[i];q.mask=TVIF_PARAM;q.lParam=i+10;sum+=q.lParam;
+        require(TreeView_SetItem(h,&q)!=FALSE,"Set ID");
+    }
+    auto scene=opening18::current.tree;
+    auto sortAt=Clock::now();
+    require(TreeView_SortChildren(h,nodes[0],FALSE)!=FALSE,"Sort level");
+    auto sortMs=ms(sortAt);
+    auto physical=arm?scene->created:n;
+    if(arm==2)require(!scene->flat && scene->sortedLevels==1 && physical==groups+1,"Unrelated levels realized");
+    if(arm==1)require(scene->flat && physical==n,"Eager reference");
+    SendMessageW(h,WM_SETREDRAW,TRUE,0);
+    auto lastParent=nodes[1+(n-1)%groups];
+    require(TreeView_Expand(h,nodes.front(),TVE_EXPAND) &&
+            TreeView_Expand(h,lastParent,TVE_EXPAND) && TreeView_SelectItem(h,nodes.back()) &&
+            TreeView_GetSelection(h)==nodes.back(),"Reveal sorted child");
+    require(t.text(nodes.back())==L"Узел 1","Selection text");
+    auto total=ms(start);
+    std::vector<LPARAM> order;
+    auto visit=[&](HTREEITEM parent){
+        HTREEITEM previous=nullptr;
+        for(auto c=TreeView_GetChild(h,parent);c;c=TreeView_GetNextSibling(h,c)){
+            require(order.size()<size_t(n)*5 && TreeView_GetParent(h,c)==parent &&
+                    TreeView_GetPrevSibling(h,c)==previous,"Sibling mismatch");
+            TVITEMW q{};q.hItem=c;q.mask=TVIF_PARAM;
+            require(TreeView_GetItem(h,&q)!=FALSE,"Read ID");order.push_back(q.lParam);
+            previous=c;
+        }
+    };
+    visit(nodes.front());
+    require(order.size()==groups,"Incomplete sort");
+    require(TreeView_SortChildren(h,lastParent,FALSE)!=FALSE,"Second sort");
+    visit(lastParent);
+    auto extra=t.add(nodes[0],L"A",TVI_FIRST);
+    require(TreeView_GetChild(h,nodes[0])==extra,"First insertion after sort");
+    require(TreeView_SortChildren(h,nodes[0],FALSE)!=FALSE,"Re-sort");visit(nodes[0]);
+    auto cleanup=Clock::now();
+    require(TreeView_GetCount(h)==n+1 && TreeView_DeleteAllItems(h) && t.removed==n+1 && t.released==sum,
+            "Sorted tree delete notifications");
+    std::cout<<n<<","<<rep<<","<<arm<<","<<physical<<","<<sortMs<<","<<total<<","<<t.removed<<","<<ms(cleanup)<<"\n"<<std::flush;
+    return order;
+}
 void verify(unsigned arm){
     Tree t(arm,true);
     auto h=t.h;
@@ -144,6 +200,22 @@ int main(int argc,char** argv){
             SetEnvironmentVariableW(name,L"1");
         SetEnvironmentVariableW(L"SC2_V18_CAPTIONS",L"0");
         for(unsigned arm:{0u,1u,2u})verify(arm);
+        if(argc==3 && std::string(argv[2])=="--sort"){
+            int reps=std::stoi(argv[1]);
+            require(reps>0 && reps<=20,"Sort pairs");
+            std::cout<<"nodes,rep,arm,physical,sort_ms,through_selection_ms,deleted,delete_ms\n";
+            for(unsigned n:{4263u,21896u}){
+                for(int rep=0;rep<reps;++rep){
+                    std::vector<LPARAM> orders[3];
+                    for(int k=0;k<3;++k){
+                        int arm=(rep+k*(1+rep%2))%3;
+                        orders[arm]=sortCase(n,arm,rep+1);
+                    }
+                    require(orders[0]==orders[1] && orders[0]==orders[2],"Sorted order differs");
+                }
+            }
+            return 0;
+        }
         const bool paired=argc==3 && std::string(argv[2])=="--paired";
         require(argc<=2 || paired,"Usage: treetest018 [repetitions [--paired]]");
         int pairs=argc>=2?std::stoi(argv[1]):1;

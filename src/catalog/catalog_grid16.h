@@ -79,12 +79,18 @@ struct Grid {
     std::unique_ptr<LiteralHints> hints;
     #endif
     bool opening=false;
+    bool fillEnabled=enabled(L"SC2_V18_DATA_FILL"),categoryFill=false;
     LRESULT font=0;
     unsigned fontHits=0,queries=0,writes=0,changes=0;
     unsigned fontEpoch=0;
     void finishOpening(){
         if(!opening)return;
-        opening=false; font=0;
+        opening=false;font=0;++fontEpoch;
+        if(categoryFill){
+            if(queries)catalog::sessionMark("data18-category-font",int(fontHits),queries);
+            categoryFill=false;
+            return;
+        }
         phase.end(catalog::sessionMark);
         catalog::sessionMark("data18-font",int(fontHits),queries);
         catalog::sessionMark("data18-fill",int(writes),changes);
@@ -299,6 +305,14 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
     if(m==WM_SETREDRAW){
         p->report();
 #ifdef SC2_V18
+        if(p->fillEnabled){
+            if(wp && p->categoryFill)p->finishOpening();
+            if(!wp && !p->opening){
+                p->categoryFill=p->opening=true;
+                p->fontHits=p->queries=p->changes=p->writes=0;
+                p->font=0;++p->fontEpoch;
+            }
+        }
         if(p->meter){
             p->meter->end(catalog::sessionMark);
             if(!wp)p->meter->begin();

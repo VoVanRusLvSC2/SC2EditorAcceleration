@@ -107,6 +107,41 @@ Notes verify(unsigned arm){
     require(UnhookWinEvent(events)!=FALSE,"Listener cleanup");
     return notes;
 }
+void verifyFill(){
+    SetEnvironmentVariableW(L"SC2_V18_DATA_FILL",L"1");
+    Table t(1,3);
+    auto p=t.state;
+    auto read=[](){return SendMessageW(list,WM_GETFONT,0,0);};
+    auto set=[](int index){
+        auto font=WPARAM(GetStockObject(index));
+        require(font!=0,"Stock font");
+        SendMessageW(list,WM_SETFONT,font,FALSE);
+        return LRESULT(font);
+    };
+    SendMessageW(list,WM_PAINT,0,0);
+    for(auto count:{1097,6720,10142}){
+        auto old=set(DEFAULT_GUI_FONT);
+        SendMessageW(list,WM_SETREDRAW,FALSE,0);
+        require(p->categoryFill && p->opening && !p->font,"Unscoped font");
+        require(read()==old && read()==old && p->fontHits==1,"First font");
+        auto fresh=set(ANSI_FIXED_FONT);
+        require(old!=fresh && read()==fresh && read()==fresh,"Stale font");
+        SendMessageW(list,WM_SETTINGCHANGE,0,0);
+        require(!p->font && read()==fresh,"Setting change");
+        for(int i=0;i<count;++i)require(read()==fresh,"Wrong font during fill");
+        SendMessageW(list,WM_SETREDRAW,TRUE,0);
+        require(!p->font && !p->categoryFill && !p->opening && p->fontHits>=unsigned(count),"Leaked category");
+        auto calls=p->queries;
+        require(read()==fresh && p->queries==calls,"Read outside fill");
+        std::cout<<count<<","<<calls<<","<<p->fontHits<<"\n";
+    }
+    SendMessageW(list,WM_SETREDRAW,FALSE,0);
+    read();
+    SendMessageW(list,WM_PAINT,0,0);
+    require(!p->font && !p->opening && !p->categoryFill,"Font survived paint");
+    SendMessageW(list,WM_SETREDRAW,TRUE,0);
+    SetEnvironmentVariableW(L"SC2_V18_DATA_FILL",L"0");
+}
 void verifySnapshot(){
     // In-process controls only. Keep the two native passes over column zero
     // and check row identity after the worker result has become available.
@@ -209,6 +244,10 @@ int main(int argc,char** argv){
         SetEnvironmentVariableW(L"SC2_V16_CELLS",L"0");
         SetEnvironmentVariableW(L"SC2_V17_DATA_VISIBLE",L"1");
         SetEnvironmentVariableW(L"SC2_V18_SNAPSHOT",L"0");
+        if(argc==2 && std::string(argv[1])=="--fill"){
+            std::cout<<"rows,queries,hits\n";
+            verifyFill();return 0;
+        }
         if(argc==2 && std::string(argv[1])=="--snapshot"){
             std::cout<<"rows,repeats,changing,changed,groups,peak\n";
             verifySnapshot();return 0;

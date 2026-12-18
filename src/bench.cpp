@@ -154,6 +154,15 @@ void verify(const Path& root){
         try{pilot::validate(accelerated);}catch(const std::invalid_argument&){failed=true;}
         check(failed,"Unconfirmed parallel job accepted");
     };
+    accelerated["features"]="layout-tree tree-level ";
+    accelerated["remaining_virtual"]="0";inactiveJob();
+    accelerated["remaining_virtual"]="100";pilot::validate(accelerated);
+    accelerated["scenario"]="Models";accelerated["data_before_ms"]="1";
+    accelerated["initial_sha256"]=std::string(64,'a');
+    accelerated["features"]="data-fill data-visible ";
+    accelerated["category_font_hits"]="0";inactiveJob();
+    accelerated["category_font_hits"]="50";pilot::validate(accelerated);
+    accelerated["scenario"]="UI";
     accelerated["features"]="layout-tree captions ";
     accelerated["parallel_caption_hits"]="0";inactiveJob();
     accelerated["parallel_caption_hits"]="10";pilot::validate(accelerated);
@@ -231,9 +240,10 @@ void verify(const Path& root){
             continue;
         }
         if(k==L"asset-groups")args.push_back(L"assets");
+        if(k==L"data-fill"){reject(args);args.push_back(L"data-visible");}
         if(k==L"data-snapshot"){args.push_back(L"data-parallel");args.push_back(L"data-visible");}
-        if(k==L"tree-inserts" || k==L"tree-local")reject(args);
-        if(k==L"tree-inserts" || k==L"tree-local" || k==L"tree-params" || k==L"reserve" || k==L"captions" || k==L"tree-pages")args.push_back(L"layout-tree");
+        if(k==L"tree-inserts" || k==L"tree-level" || k==L"tree-local")reject(args);
+        if(k==L"tree-inserts" || k==L"tree-level" || k==L"tree-local" || k==L"tree-params" || k==L"reserve" || k==L"captions" || k==L"tree-pages")args.push_back(L"layout-tree");
         auto p=parse(args);
         check(p.has(k) && p.extension()==(k!=L"startup-index"),"Incorrect extension policy");
         if(f.variable)check(p.flags().at(f.variable)==L"1","Missing switch");

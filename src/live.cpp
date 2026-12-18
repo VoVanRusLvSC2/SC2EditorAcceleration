@@ -599,6 +599,7 @@ int wmain(int argc,wchar_t** argv){
             }
             bool activated=false,localTree=false,hostReady=false;
             uint64_t directInserts=0,captionHits=0,displayQueued=0,displayReady=0;
+            uint64_t avoided=0,categoryFonts=0;
             if(loaded && fs::is_regular_file(marks)){
                 fs::copy_file(marks,dest/L"events.csv");
                 std::ifstream events(dest/L"events.csv");
@@ -612,6 +613,14 @@ int wmain(int argc,wchar_t** argv){
                     require(event!="scene-failure" && event!="visible17-mismatch","Module failure");
                     if(event=="extension18-ready")hostReady=true;
                     if(tick<test.actionBegin || tick>test.actionEnd)continue;
+                    if(event=="tree18-sort-fallback")throw std::runtime_error("Sort order fallback");
+                    if((scenario==L"UI" && event=="layout18-level") ||
+                       (scenario==L"Triggers" && event=="trigger18-level") || event=="data18-category-font"){
+                        auto split=row.find(',',end+1);
+                        require(split!=row.npos,"Bad fill count");
+                        if(event=="data18-category-font")categoryFonts+=std::stoull(row.substr(end+1,split-end-1));
+                        else avoided+=std::stoull(row.substr(split+1));
+                    }
                     if((scenario==L"UI" && event=="layout18-index") ||
                        (scenario==L"Triggers" && event=="trigger18-index") ||
                        event=="display18-queued" || event=="display18-ready"){
@@ -640,6 +649,7 @@ int wmain(int argc,wchar_t** argv){
             if(plan.has(L"tree-local") && (scenario==L"UI" || scenario==L"Triggers"))
                 activated=activated && localTree;
             if(loaded && !hostReady)activated=false;
+            out<<"remaining_virtual,"<<avoided<<"\ncategory_font_hits,"<<categoryFonts<<'\n';
             out<<"parallel_caption_hits,"<<captionHits<<"\ndisplay_queued_rows,"<<displayQueued
                <<"\ndisplay_ready_rows,"<<displayReady<<'\n';
             out<<"extension_ready,"<<hostReady<<'\n';
