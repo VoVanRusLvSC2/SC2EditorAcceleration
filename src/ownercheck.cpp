@@ -3,6 +3,7 @@
 #define NOMINMAX
 #include <windows.h>
 #include "catalog/owners018.h"
+#include "catalog/data_index17.h"
 #include "live110.hpp"
 #include <iostream>
 
@@ -83,8 +84,35 @@ struct Example {
         });
     }
 };
+void dependencies(accel17::Pool& pool){
+    using Catalog=accel17::DataCatalogIndex17;
+    Catalog::Snapshot s;
+    s.complete=true;s.revision=88;
+    s.objects.resize(64);
+    s.objects[3].parent=2;
+    s.objects[4].parent=3;
+    s.objects[5].references={2,2,4};
+    s.objects[2].references={5};
+    s.objects[6].references={7};
+    auto data=std::make_shared<const Catalog::Snapshot>(s);
+    std::vector<Catalog::Part> parts;
+    parts.push_back(Catalog::prepare(s,0,4,{}));
+    parts.push_back(Catalog::prepare(s,4,64,{}));
+    Catalog serial(data,std::move(parts),{});
+    auto index=Catalog::parallel(pool,data,{}).get();
+    check(serial.children==index.children && serial.reverse==index.reverse,"direct graph ordering");
+    check(index.affected({5,5},88)==Catalog::Positions({2,3,4,5}),"sparse cycle and shared descendants");
+    check(index.affected({7,5,7},88)==Catalog::Positions({2,3,4,5,6,7}),"dense traversal");
+    check(!index.affected({1},87) && !index.affected({64},88),"invalid revision or ordinal");
+    s.objects[2].references.push_back(64);
+    bool rejected=false;
+    try{Catalog::parallel(pool,std::make_shared<const Catalog::Snapshot>(s),{}).get();}
+    catch(const std::invalid_argument&){rejected=true;}
+    check(rejected,"invalid reference");
+}
 void verify(){
     accel17::Pool pool(2);
+    dependencies(pool);
     for(bool change:{false,true}){
         Example stock(change),candidate(change);
         visit(stock.source,7,stock.keys,stock);
@@ -115,6 +143,6 @@ void verify(){
 }
 }
 int main(){
-    try{verify();std::cout<<"OK P110 callbacks, mutation and phase boundaries\n";return 0;}
+    try{verify();std::cout<<"OK Data dependency graphs, P110 callbacks, mutation and phase boundaries\n";return 0;}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }

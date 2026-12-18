@@ -46,6 +46,37 @@ struct DataCatalogIndex17 {
         }
         size_t size()const{return offsets.empty()?0:offsets.size()-1;}
         bool operator==(const Graph& rhs)const{return offsets==rhs.offsets && entries==rhs.entries;}
+        // Each graph owns its output. Count directly in the immutable source,
+        // then consume end offsets in reverse so equal destinations keep
+        // source order. No intermediate edge pairs or second cursor array.
+        template<bool Parents>
+        void direct(const std::vector<Object>& rows,Ticket ticket){
+            const auto n=rows.size();
+            offsets.assign(n+1,0);
+            auto edges=[&](Ordinal i,auto emit){
+                const auto& row=rows[i];
+                if constexpr(Parents){
+                    if(row.parent){
+                        if(*row.parent==i)throw std::invalid_argument("bad parent");
+                        emit(*row.parent);
+                    }
+                }else for(auto target:row.references)emit(target);
+            };
+            for(Ordinal i=0;i<n;++i){
+                if(!(i%128) && ticket.stale())throw std::runtime_error("obsolete");
+                edges(i,[&](Ordinal from){
+                    if(from>=n)throw std::invalid_argument("bad position");
+                    ++offsets[from];
+                });
+            }
+            for(size_t i=1;i<=n;++i)offsets[i]+=offsets[i-1];
+            entries.resize(offsets.back());
+            for(auto i=Ordinal(n);i;){
+                --i;
+                if(!(i%128) && ticket.stale())throw std::runtime_error("obsolete");
+                edges(i,[&](Ordinal from){entries[--offsets[from]]=i;});
+            }
+        }
         template<class Parts,class Member>
         void build(size_t n,const Parts& parts,Member edges,Ticket ticket){
             offsets.assign(n+1,0);
@@ -110,31 +141,18 @@ struct DataCatalogIndex17 {
         out->source=data;
         return pool.independent(ticket,true,6,[out,data,ticket](size_t phase,size_t){
             auto& rows=data->objects;
-            std::vector<Part> parts(1);
-            if(phase==5){
-                out->schema(ticket);
-                return phase;
-            }
-            for(Ordinal i=0;i<rows.size();++i){
-                if(!(i%128) && ticket.stale())throw std::runtime_error("obsolete");
-                auto& row=rows[i];
-                switch(phase){
-                case 0:out->byName[row.name].push_back(i);break;
-                case 1:out->byType[row.type].push_back(i);break;
-                case 2:out->byId[row.id].push_back(i);break;
-                case 3:
-                    for(auto to:row.references)parts[0].edges.emplace_back(to,i);
-                    break;
-                case 4:
-                    if(row.parent){
-                        if(*row.parent==i)throw std::invalid_argument("bad parent");
-                        parts[0].parents.emplace_back(*row.parent,i);
-                    }
-                    break;
+            if(phase==3)out->reverse.direct<false>(rows,ticket);
+            else if(phase==4)out->children.direct<true>(rows,ticket);
+            else if(phase==5)out->schema(ticket);
+            else{
+                for(Ordinal i=0;i<rows.size();++i){
+                    if(!(i%128) && ticket.stale())throw std::runtime_error("obsolete");
+                    const auto& row=rows[i];
+                    if(phase==0)out->byName[row.name].push_back(i);
+                    else if(phase==1)out->byType[row.type].push_back(i);
+                    else out->byId[row.id].push_back(i);
                 }
             }
-            if(phase==3)out->reverse.build(rows.size(),parts,&Part::edges,ticket);
-            if(phase==4)out->children.build(rows.size(),parts,&Part::parents,ticket);
             return phase;
         },[out](std::vector<size_t>){return std::move(*out);});
     }
@@ -183,13 +201,22 @@ public:
     std::optional<Positions> affected(Positions seeds,uint64_t revision)const{
         if(!source->complete || source->revision!=revision)return {};
         std::vector<bool> seen(children.size());
+        size_t used=0;
+        for(auto i:seeds){
+            if(i>=seen.size())return {};
+            if(!seen[i]){seen[i]=true;seeds[used++]=i;}
+        }
+        seeds.resize(used);
+        // Mark on enqueue so shared descendants, duplicate references and
+        // cycles cannot expand the queue beyond the number of objects.
         for(size_t j=0;j<seeds.size();++j){
             auto i=seeds[j];
-            if(i>=seen.size())return {};
-            if(seen[i])continue;
-            seen[i]=true;
             for(auto links:{children[i],reverse[i]})
-                for(auto to:links)if(!seen[to])seeds.push_back(to);
+                for(auto to:links)if(!seen[to]){seen[to]=true;seeds.push_back(to);}
+        }
+        if(seeds.size()<=seen.size()/16){
+            std::sort(seeds.begin(),seeds.end());
+            return seeds;
         }
         seeds.clear();
         for(Ordinal i=0;i<seen.size();++i)if(seen[i])seeds.push_back(i);
