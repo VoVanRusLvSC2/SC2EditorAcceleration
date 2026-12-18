@@ -2,6 +2,7 @@
 #include "session.hpp"
 #include <cmath>
 #include "compare.hpp"
+#include "catalog/data_rows98745.h"
 #include "catalog/jump_rows018.h"
 
 using namespace app;
@@ -14,7 +15,57 @@ void reject(const Words& args){
 }
 const Words names={L"DustlineJunction",L"NightfallEvacuation",L"DangerZone"};
 Path fixture(const Path& root,int i){return root/(names.at(i)+L".SC2Map");}
+void verifyRows(){
+    using namespace data98745;
+    struct Sink {
+        struct Cell{Ordinal text,a,b;};
+        std::vector<Ordinal> events;
+        void begin(Ordinal src){events.insert(events.end(),{50,src});}
+        Cell format(Ordinal src,Ordinal field){
+            events.insert(events.end(),{46,src,field});
+            return {src%2,field,src};
+        }
+        void text(Ordinal row,int col,Ordinal label){
+            events.insert(events.end(),{0x1f2fcc0,row,Ordinal(col),label});
+        }
+        void attribute(Ordinal row,int col,int which,Ordinal value){
+            events.insert(events.end(),{which?0x1f2fc20u:0x1f2fd70u,row,Ordinal(col),value});
+        }
+        void end(){events.push_back(51);}
+    };
+    std::vector<Column> columns(4);
+    columns[0].destination=2;columns[1].destination=-1;
+    columns[2].destination=0;columns[3].destination=2;
+    std::vector<Ordinal> order{3,1,0,2};
+    Projection p(order,columns,11);
+    check(p.rowBySource==std::vector<Ordinal>({2,1,3,0}),"Inverse row table");
+    Sink fast,ref;
+    check(!p.visit(12,fast) && fast.events.empty(),"Old order used");
+    for(unsigned pass=0;pass<2;++pass){
+        for(Ordinal row=0;row<order.size();++row){
+            auto src=order[row];ref.begin(src);
+            for(Ordinal column=0;column<columns.size();++column){
+                auto dest=columns[column].destination;
+                if(dest==-1)continue;
+                auto cell=ref.format(src,column);
+                ref.text(row,dest,cell.text);
+                ref.attribute(row,dest,0,cell.a);ref.attribute(row,dest,1,cell.b);
+            }
+            ref.end();
+        }
+        check(p.visit(11,fast) && fast.events==ref.events,"Row event order");
+    }
+    for(std::vector<Ordinal> bad: {std::vector<Ordinal>{1,1},std::vector<Ordinal>{0,4}}){
+        bool failed=false;
+        try{Projection candidate(bad,columns,12);}catch(const std::invalid_argument&){failed=true;}
+        check(failed,"Invalid row order");
+    }
+    Sink blank;
+    check(Projection({0},{},77).visit(77,blank) &&
+          blank.events==std::vector<Ordinal>({50,0,51}),"Empty row callbacks");
+}
 void verify(const Path& root){
+    verifyRows();
     auto stats=pilot::stats({2,1,7,3});
     check(stats.median==2.5 && stats.p95==7,"Even median");
     std::vector<double> tail(20,1);tail[0]=100;tail[1]=7;
