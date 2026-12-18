@@ -41,7 +41,7 @@ def main():
         window.title("SC2 Editor Acceleration  ·  V17 Preview  ·  CPU")
         captions+=("UI · сверка индекса","Triggers · сверка индекса","UI · отложенные ветви",
                    "Triggers · отложенные ветви","Data Jump · индекс","Data Jump · потоки",
-                   "Data · подписи ячеек","Data · размеры строк","Открытие карты","Cutscenes · повтор каталога")
+                   "Data · подписи ячеек","Data · размеры строк","Карта · чтение при запуске","Cutscenes · повтор каталога")
         assert len(captions)==len(FEATURES)
     for i,(name,caption) in enumerate(zip(FEATURES,captions)):
         selected[name]=tk.BooleanVar(value=name==("layout-tree" if candidate else "archive"))
