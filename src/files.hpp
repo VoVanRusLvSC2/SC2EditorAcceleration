@@ -1,6 +1,8 @@
 #pragma once
 #include "config.hpp"
 #include <condition_variable>
+#include <string_view>
+#include <unordered_set>
 
 namespace app {
 struct Handle {
@@ -158,32 +160,46 @@ inline bool ordinary(const Path& path){
            FILE_ATTRIBUTE_OFFLINE|0x40000|0x400000));
 }
 struct Span {uint64_t offset,length;};
-struct Ranges{
+// Keep disjoint, page-aligned half-open spans. A budget rejection cannot
+// evict earlier high-priority entries, including a partial final page.
+class Ranges {
+    std::vector<Span> spans;
+    static constexpr uint64_t page=4096,cap=8*MiB;
+public:
     uint64_t size,used=0;
     unsigned matched=0,selected=0;
-    std::set<uint64_t> pages;
     explicit Ranges(uint64_t bytes):size(bytes){}
     void add(uint64_t start,uint64_t length){
         if(start>size || length>size-start)throw std::runtime_error("Invalid MPQ span");
         if(!length)return;
         ++matched;
-        if(length>8*MiB)return;
-        auto first=start/4096, last=(start+length-1)/4096;
-        uint64_t extra=0;
-        for(auto i=first;i<=last;++i)if(!pages.count(i))extra+=std::min<uint64_t>(4096,size-i*4096);
-        if(used+extra>8*MiB)return;
-        for(auto i=first;i<=last;++i)pages.insert(i);
-        used+=extra;++selected;
-    }
-    std::vector<Span> merge()const{
-        std::vector<Span> spans;
-        for(auto i:pages){
-            auto start=i*4096,length=std::min<uint64_t>(4096,size-start);
-            if(!spans.empty() && spans.back().offset+spans.back().length==start)spans.back().length+=length;
-            else spans.push_back({start,length});
+        if(length>cap)return;
+        auto lo=start-start%page;
+        auto hi=start+length;
+        if(auto tail=hi%page)hi+=std::min(page-tail,size-hi);
+        auto first=std::lower_bound(spans.begin(),spans.end(),lo,[](const Span& s,uint64_t pos){
+            return s.offset+s.length<pos;
+        });
+        auto last=first;
+        uint64_t covered=0;
+        while(last!=spans.end() && last->offset<=hi){
+            lo=std::min(lo,last->offset);
+            hi=std::max(hi,last->offset+last->length);
+            covered+=last->length;
+            ++last;
         }
-        return spans;
+        const uint64_t extra=hi-lo-covered;
+        if(extra>cap-used)return;
+        if(first==last)spans.insert(first,Span{lo,hi-lo});
+        else if(extra){
+            *first={lo,hi-lo};
+            spans.erase(first+1,last);
+        }
+        used+=extra;
+        ++selected;
     }
+    const std::vector<Span>& merge()const &{return spans;}
+    std::vector<Span> merge()&&{return std::move(spans);}
 };
 struct Storm {
     Library dll;
@@ -210,19 +226,61 @@ struct Storm {
         return out;
     }
 };
-inline std::string asciiLower(std::string name){
-    for(auto& c:name)if(c>='A' && c<='Z')c=char(c+32);
-    return name;
+inline char fold(char c){return c>='A' && c<='Z'?char(c+32):c;}
+inline bool sameExtension(std::string_view text,std::string_view lower){
+    return text.size()==lower.size() && std::equal(text.begin(),text.end(),lower.begin(),
+        [](char a,char b){return fold(a)==b;});
 }
-inline int priority(const std::string& n,const W& m){
-    auto s=asciiLower(n);
-    auto dot=s.rfind('.');
-    auto ext=dot==s.npos?"":s.substr(dot);
-    if((m==L"Terrain" && s.rfind("t3",0)==0) || (m==L"Data" && ext==".xml") ||
-       (m==L"UI" && ext==".sc2layout") || (m==L"Text" && ext==".txt") ||
-       (m==L"Cutscenes" && ext==".sc2cutscene") || (m==L"AI" && ext==".galaxy"))return 0;
-    if(ext==".xml" || ext==".txt" || ext==".galaxy" || ext==".sc2layout" || ext==".sc2cutscene")return 1;
+inline int priority(std::string_view n,const W& m){
+    if(m==L"Terrain" && sameExtension(n.substr(0,2),"t3"))return 0;
+    const auto dot=n.rfind('.');
+    if(dot==n.npos)return 2;
+    const auto ext=n.substr(dot);
+    if(sameExtension(ext,".xml"))return m==L"Data"?0:1;
+    if(sameExtension(ext,".sc2layout"))return m==L"UI"?0:1;
+    if(sameExtension(ext,".txt"))return m==L"Text"?0:1;
+    if(sameExtension(ext,".sc2cutscene"))return m==L"Cutscenes"?0:1;
+    if(sameExtension(ext,".galaxy"))return m==L"AI"?0:1;
     return 2;
+}
+// Views stay within this call. Preserve manifest order inside a priority
+// class and original spelling for StormLib. Normalize only archive separators.
+template<class Visit>
+void mapFiles(std::string_view manifest,const W& module,Visit visit){
+    std::vector<std::string_view> ordered;
+    if(module==L"Triggers")ordered={"Triggers","MapScript.galaxy"};
+    if(module==L"Terrain")ordered={"t3Terrain.xml","Objects"};
+    if(module==L"AI")ordered={"MapScript.galaxy","Triggers"};
+    if(module==L"Overview Manager")ordered={"MapInfo","Objects"};
+    if(module==L"Import")ordered={"(listfile)"};
+    if(module==L"Cutscenes")ordered={"Objects"};
+    ordered.insert(ordered.end(),{"DocumentHeader","DocumentInfo","MapInfo","Preload.xml","MapScript.galaxy",
+                                    "Triggers","Objects","Regions","Attributes","(listfile)"});
+    std::vector<std::string_view> classes[2];
+    unsigned count=0;
+    while(!manifest.empty()){
+        require(++count<=4096,"Too many archive entries");
+        auto end=manifest.find('\n');
+        auto name=manifest.substr(0,end);
+        manifest.remove_prefix(end==manifest.npos?manifest.size():end+1);
+        if(!name.empty() && name.back()=='\r')name.remove_suffix(1);
+        if(name.empty() || name.size()>258 || name.find('\0')!=name.npos)continue;
+        int rank=priority(name,module);
+        if(rank<2)classes[rank].push_back(name);
+    }
+    std::unordered_set<std::string> seen;
+    seen.reserve(std::min<size_t>(512,ordered.size()+classes[0].size()+classes[1].size()));
+    std::string name;
+    for(const auto* group:{&ordered,&classes[0],&classes[1]}){
+        for(auto raw:*group){
+            if(seen.size()>=512)return;
+            name.assign(raw);
+            std::replace(name.begin(),name.end(),'/','\\');
+            auto key=name;
+            std::transform(key.begin(),key.end(),key.begin(),fold);
+            if(seen.emplace(std::move(key)).second)visit(name);
+        }
+    }
 }
 inline Ranges mpq(const Path& path,const W& module,uint64_t size,Time deadline){
     Path dll=env(L"SC2_STORMLIB",(home()/L"bin"/L"StormLib.dll").wstring());
@@ -247,39 +305,14 @@ inline Ranges mpq(const Path& path,const W& module,uint64_t size,Time deadline){
         require(!n || MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,manifest.data(),int(n),nullptr,0)>0,"Invalid UTF-8");
         if(manifest.rfind("\xef\xbb\xbf",0)==0)manifest.erase(0,3);
     }
-    std::vector<std::string> ordered;
-    if(module==L"Triggers")ordered={"Triggers","MapScript.galaxy"};
-    if(module==L"Terrain")ordered={"t3Terrain.xml","Objects"};
-    if(module==L"AI")ordered={"MapScript.galaxy","Triggers"};
-    if(module==L"Overview Manager")ordered={"MapInfo","Objects"};
-    if(module==L"Import")ordered={"(listfile)"};
-    if(module==L"Cutscenes")ordered={"Objects"};
-    ordered.insert(ordered.end(),{"DocumentHeader","DocumentInfo","MapInfo","Preload.xml","MapScript.galaxy",
-                                    "Triggers","Objects","Regions","Attributes","(listfile)"});
-    std::vector<std::string> classes[2];
-    std::istringstream input(manifest);
-    std::string name;
-    unsigned count=0;
-    while(std::getline(input,name)){
-        require(++count<=4096,"Too many archive entries");
-        if(!name.empty() && name.back()=='\r')name.pop_back();
-        if(name.empty() || name.size()>258 || name.find('\0')!=name.npos)continue;
-        int rank=priority(name,module);
-        if(rank<2)classes[rank].push_back(name);
-    }
-    for(auto& group:classes)ordered.insert(ordered.end(),group.begin(),group.end());
-    std::set<std::string> seen;
-    for(auto n:ordered){
-        if(seen.size()>=512)break;
-        if(!seen.insert(asciiLower(n)).second)continue;
+    mapFiles(manifest,module,[&](const std::string& n){
         require(Clock::now()<deadline,"MPQ timeout");
-        std::replace(n.begin(),n.end(),'/','\\');
         Storm::Resource file{s.release};
-        if(!s.entry(archive.value,n.c_str(),0,&file.value))continue;
+        if(!s.entry(archive.value,n.c_str(),0,&file.value))return;
         auto at=s.number<uint64_t>(file.value,49);
         require(at<=size-header,"Invalid entry offset");
         ranges.add(header+at,s.number<DWORD>(file.value,52));
-    }
+    });
     return ranges;
 }
 struct Reading {
@@ -300,7 +333,7 @@ inline Reading warm(const Path& path,const W& module,uint64_t limit,Time deadlin
     if(map && size>2*MiB){
         auto ranges=mpq(path,module,size,deadline);
         result.matched=ranges.matched;result.selected=ranges.selected;
-        spans=ranges.merge();
+        spans=std::move(ranges).merge();
     }else spans.push_back({0,size});
     result.regions=unsigned(spans.size());
     std::unique_ptr<BYTE[]> own;
