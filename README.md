@@ -1,5 +1,7 @@
 # SC2 Editor Acceleration 0.17 Preview
 
+[0.18 Preview · автономные измерения, IDA и ограничения](evidence-018/CPU_RU.md). Ветка исследования, выпуск пока не подтверждён.
+
 **GitHub releases**  [0.15](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/releases/tag/v0.15) · [0.14](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/releases/tag/v0.14) · [0.13.1](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/releases/tag/v0.13.1) · [0.13](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/releases/tag/v0.13) · [0.12](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/releases/tag/v0.12) · [0.11](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/releases/tag/v0.11) · [0.09](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/releases/tag/v0.09) · [0.08](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/releases/tag/v0.08)
 
 Archive names, checksums and commands retain their original version labels. For example, release 0.15 uses the V15 package.
