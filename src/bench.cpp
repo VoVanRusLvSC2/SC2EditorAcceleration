@@ -98,6 +98,9 @@ void verifyMatrix(){
     bad(0,1,"workers","4");bad(0,1,"map_sha256","dead");
     bad(0,1,"load_peak_pct","25.001");bad(0,1,"activated","0");
     bad(120,0,"workflow_ms","32");bad(0,1,"sample_sha256","bad");
+    auto wide=pairs;
+    for(auto& row:wide){row[1]["mode"]="Maximum";row[1]["workers"]="16";}
+    check(matrix(maps,wide,result)==0,"Maximum matrix");
     auto outlier=pairs;
     for(int i:{0,1})outlier[i][1]["workflow_ms"]="35";
     check(matrix(maps,outlier,result)==4,"p95 regression");
@@ -168,7 +171,13 @@ void verify(const Path& root){
     check(!parse({}).extension(),"Auto must stay stock");
     check(parse({L"--mode",L"Original"}).workers==0,"Stock workers");
     check(parse({L"--mode",L"Performance"}).workers==8,"Performance workers");
-    check(parse({L"--mode",L"Maximum"}).workers==12,"Maximum workers");
+    check(parse({L"--mode",L"Maximum"}).workers==16,"Maximum workers");
+    for(auto count:{L"12",L"16"}){
+        auto wide=parse({L"--mode",L"Experimental",L"--workers",count,L"--enable",L"data-parallel"});
+        check(wide.flags().at(L"SC2_V17_WORKERS")==count,"Wide worker count");
+    }
+    for(auto count:{L"0",L"15",L"17",L"016"})
+        reject({L"--mode",L"Experimental",L"--workers",count,L"--enable",L"data-parallel"});
     for(auto mode:{L"Performance",L"Maximum"}){
         auto p=parse({L"--mode",mode});
         check(!p.has(L"tree-inserts"),"Unverified tree path in preset");

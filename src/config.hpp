@@ -75,7 +75,7 @@ inline W line(const Words& args){
     return out;
 }
 inline const Words modes={L"Auto",L"Original",L"Experimental",L"Performance",L"Maximum"};
-inline const Words widths={L"1",L"2",L"4",L"8",L"12"};
+inline const Words widths={L"1",L"2",L"4",L"8",L"12",L"16"};
 struct Module { const wchar_t *name,*alias,*flag; };
 inline constexpr Module modules[]={
     {L"Terrain",L"Рельеф",L"-modterrain"},{L"Triggers",L"Триггеры",L"-modtrigger"},
@@ -154,7 +154,7 @@ struct Plan {
             if(mode==L"Maximum" || mode==L"Performance"){
                 selected={L"layout-tree",L"trigger-tree",L"data-visible",L"priority",L"captions",
                           L"reserve",L"data-index",L"data-parallel"};
-                workers=mode==L"Maximum"?12:8;
+                workers=mode==L"Maximum"?16:8;
             }
         }
         if(workers)require(std::find(widths.begin(),widths.end(),std::to_wstring(workers))!=widths.end(),"Invalid worker count");

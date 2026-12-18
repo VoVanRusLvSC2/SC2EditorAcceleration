@@ -170,7 +170,7 @@ int main(int argc,char** argv){
     if(argc<3)return 2;
     wchar_t stable[2]{};
     unsigned n=std::stoul(argv[1]);
-    if(n!=1 && n!=2 && n!=4 && n!=8 && !(n==12 && GetEnvironmentVariableW(L"SC2_V18_STABLE_HOST",stable,2)==1 && stable[0]==L'1'))return 2;
+    if(n!=1 && n!=2 && n!=4 && n!=8 && !((n==12 || n==16) && GetEnvironmentVariableW(L"SC2_V18_STABLE_HOST",stable,2)==1 && stable[0]==L'1'))return 2;
     trialFirst=GetEnvironmentVariableW(L"SC2_REPLAY_TRIAL_FIRST",nullptr,0)>0;
     Pool pool(n);
     scheduler(pool);

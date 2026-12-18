@@ -39,12 +39,16 @@ void refresh(HWND h){
     auto mode=choice(h,Mode);
     prepareForSelection(h);
     for(unsigned i=0;i<std::size(features);++i)EnableWindow(GetDlgItem(h,Feature0+i),mode==2);
-    EnableWindow(GetDlgItem(h,Workers),mode==2);
+    auto workers=GetDlgItem(h,Workers);
+    static int manual=1;
+    if(IsWindowEnabled(workers))manual=choice(h,Workers);
+    SendMessageW(workers,CB_SETCURSEL,mode==2?manual:mode==3?3:mode==4?int(widths.size())-1:-1,0);
+    EnableWindow(workers,mode==2);
     const wchar_t* notes[]={L"Сейчас Auto запускает штатный редактор. Испытания ускорений продолжаются.",
         L"Запуск без расширения. Подходит для сравнения.",
         L"Выберите функции. Для экспериментов используйте копию карты.",
         L"Восемь работников. Экспериментальные деревья и Data.",
-        L"Двенадцать работников. Экспериментальный режим высокой нагрузки."};
+        L"До 16 работников. Высокая нагрузка при открытии больших окон."};
     SetDlgItemTextW(h,Note,notes[mode]);
 }
 void initialize(HWND h){
@@ -86,10 +90,12 @@ Plan selected;
 bool launch=false;
 bool controlsOK(HWND h){
     if(IsWindowVisible(h) || choice(h,Mode)!=0 || choice(h,First)!=3 ||
-       choice(h,Workers)!=1 || IsWindowEnabled(GetDlgItem(h,Workers)))return false;
+       choice(h,Workers)!=CB_ERR || IsWindowEnabled(GetDlgItem(h,Workers)))return false;
     for(int mode=0;mode<int(modes.size());++mode){
         SendDlgItemMessageW(h,Mode,CB_SETCURSEL,mode,0);refresh(h);
         if(bool(IsWindowEnabled(GetDlgItem(h,Workers)))!=(mode==2))return false;
+        if(mode==2 && choice(h,Workers)!=1)return false;
+        if(mode>=3 && widths.at(choice(h,Workers))!=(mode==3?L"8":L"16"))return false;
         for(int i=0;i<int(std::size(features));++i){
             auto child=GetDlgItem(h,Feature0+i);
             if(!child || bool(IsWindowEnabled(child))!=(mode==2))return false;

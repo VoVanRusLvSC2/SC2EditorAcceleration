@@ -49,7 +49,7 @@ inline void validate(const Log& r){
     if(r.at("mode")=="Original"){
         require(r.at("extension")=="0" && r.at("workers")=="0" && r.at("features").empty(),"Non-stock original");
     }else{
-        require((r.at("mode")=="Performance" || r.at("mode")=="Experimental") &&
+        require((r.at("mode")=="Performance" || r.at("mode")=="Maximum" || r.at("mode")=="Experimental") &&
             !r.at("features").empty() && r.at("extension")=="1" &&
             r.at("dll_sha256").size()==64 && r.at("activated")=="1","No module activation evidence");
         if((scenario=="UI" || scenario=="Triggers") && r.at("features").find("tree-local")!=std::string::npos)

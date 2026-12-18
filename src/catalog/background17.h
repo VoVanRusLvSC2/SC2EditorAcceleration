@@ -8,8 +8,8 @@ inline bool option(const wchar_t* name){
 inline unsigned workers(){
     wchar_t s[3]{};
 #ifdef SC2_V18
-    if(GetEnvironmentVariableW(L"SC2_V17_WORKERS",s,3)==2 && s[0]=='1' && s[1]=='2'
-       && option(L"SC2_V18_STABLE_HOST"))return 12;
+    if(GetEnvironmentVariableW(L"SC2_V17_WORKERS",s,3)==2 && s[0]=='1' && (s[1]=='2' || s[1]=='6')
+       && option(L"SC2_V18_STABLE_HOST"))return 10u+unsigned(s[1]-L'0');
 #endif
     if(GetEnvironmentVariableW(L"SC2_V17_WORKERS",s,3)==1 &&
         (s[0]=='1'||s[0]=='2'||s[0]=='4'||s[0]=='8'))return unsigned(s[0]-L'0');

@@ -103,7 +103,7 @@ class Pool {
     }
 public:
     explicit Pool(unsigned n=2,size_t capacity=32):allowed(n),limit(capacity){
-        if(!n || n>12 || !limit || limit>32)throw std::invalid_argument("worker bounds");
+        if(!n || n>16 || !limit || limit>32)throw std::invalid_argument("worker bounds");
         try{
             threads.reserve(n);
             for(unsigned i=0;i<n;++i)threads.emplace_back([this,i]{run(i);});

@@ -33,7 +33,7 @@ inline int matrix(const Maps& maps,std::vector<Pair> pairs,std::ostream& out){
         }
         require(a.at("mode")=="Original" && b.at("mode")!="Original" && sha(b.at("dll_sha256")),"Wrong pair");
         require(b.at("workers")=="1" || b.at("workers")=="2" || b.at("workers")=="4" ||
-                b.at("workers")=="8","Unverified worker count");
+                b.at("workers")=="8" || b.at("workers")=="12" || b.at("workers")=="16","Unverified worker count");
         same(a,b);
         for(auto key:{"dll_sha256","workers","mode","features"})
             require(pairs.front()[1].at(key)==b.at(key),"Mixed candidates");

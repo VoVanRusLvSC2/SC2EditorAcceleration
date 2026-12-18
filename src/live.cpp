@@ -554,8 +554,8 @@ int wmain(int argc,wchar_t** argv){
         auto original=fs::canonical(argv[2]);
         require(lower(original.extension().wstring())==L".sc2map" && ordinary(original) && local(original),"Invalid fixture");
         auto plan=parse(Words(argv+5,argv+argc));
-        require(plan.map.empty() && plan.module==L"Text" && !plan.preview && plan.workers<=8 &&
-                (plan.mode==L"Original" || plan.mode==L"Experimental" || plan.mode==L"Performance"),"Unsupported candidate");
+        require(plan.map.empty() && plan.module==L"Text" && !plan.preview &&
+                (plan.mode==L"Original" || plan.mode==L"Experimental" || plan.mode==L"Performance" || plan.mode==L"Maximum"),"Unsupported candidate");
         auto dest=fs::absolute(argv[4]);
         require(local(dest),"Local output required");
         require(fs::create_directories(dest),"Output directory already exists");
