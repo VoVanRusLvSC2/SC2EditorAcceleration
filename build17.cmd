@@ -12,6 +12,14 @@ for /f "usebackq tokens=*" %%I in (`"%ProgramFiles(x86)%\Microsoft Visual Studio
 if not defined VSROOT exit /b 2
 call "%VSROOT%\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
 set "FLAGS=/nologo /utf-8 /std:c++17 /EHsc /O2 /MT /W4 /WX /DUNICODE /D_UNICODE"
+set "RCFLAGS="
+set "TARGET=SC2EditorCatalog17"
+if "%~1"=="opening018" (
+    set "FLAGS=%FLAGS% /DSC2_V18"
+    set "RCFLAGS=/d SC2_V18"
+    set "TARGET=SC2EditorCatalog018"
+    goto catalog
+)
 if "%~1"=="audit" (
     set "FLAGS=%FLAGS% /DSC2_GRID_AUDIT17"
     goto catalog
@@ -29,8 +37,8 @@ if "%~1"=="data" exit /b 0
 cl %FLAGS% /I"%SC2_RESEARCH%" replay17.cpp /Fo"%OUT%\replay17.obj" /Fe"%OUT%\replay17.exe" || exit /b 1
 if "%~1"=="replay" exit /b 0
 :catalog
-rc /nologo /d SC2_V17 /d CATALOG_DLL /fo "%OUT%\catalog17.res" versions.rc || exit /b 1
-cl %FLAGS% /DSC2_GRID16 /DSC2_INDEX14 /DSC2_SCENE15 /DSC2_ASSET_PREVIEW /DSC2_V17 /LD catalog_controls.cpp "%OUT%\catalog17.res" /Fo"%OUT%\catalog17.obj" /Fe"%OUT%\SC2EditorCatalog17.dll" /link /Brepro user32.lib comctl32.lib gdi32.lib || exit /b 1
+rc /nologo %RCFLAGS% /d SC2_V17 /d CATALOG_DLL /fo "%OUT%\catalog17.res" versions.rc || exit /b 1
+cl %FLAGS% /DSC2_GRID16 /DSC2_INDEX14 /DSC2_SCENE15 /DSC2_ASSET_PREVIEW /DSC2_V17 /LD catalog_controls.cpp "%OUT%\catalog17.res" /Fo"%OUT%\catalog17.obj" /Fe"%OUT%\%TARGET%.dll" /link /Brepro user32.lib comctl32.lib gdi32.lib || exit /b 1
 if "%~1"=="dll" exit /b 0
 :tests
 for %%A in (test_grid16 test_scene15) do (

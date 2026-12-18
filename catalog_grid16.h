@@ -61,6 +61,18 @@ struct Grid {
         wchar_t value[2]{};
         return GetEnvironmentVariableW(name,value,2)==1 && *value==L'1';
     }
+#ifdef SC2_V18
+    bool opening=false;
+    LRESULT font=0;
+    unsigned fontHits=0,queries=0,writes=0,changes=0;
+    unsigned fontEpoch=0;
+    void finishOpening(){
+        if(!opening)return;
+        opening=false; font=0;
+        catalog::sessionMark("data18-font",int(fontHits),queries);
+        catalog::sessionMark("data18-fill",int(writes),changes);
+    }
+#endif
     bool geometry=enabled(L"SC2_V17_DATA_VISIBLE"),audit=enabled(L"SC2_V17_DATA_AUDIT");
     struct Bounds { unsigned long long epoch{}; WPARAM index{}; RECT area{}; };
     struct Width { unsigned long long epoch{}; LRESULT pixels{}; };
@@ -219,6 +231,30 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
         delete p;
         return pass();
     }
+#ifdef SC2_V18
+    if(p->opening){
+        if(m==WM_GETFONT && !wp && !lp){
+            ++p->queries;
+            if(p->font){++p->fontHits;return p->font;}
+            auto epoch=p->fontEpoch;
+            auto actual=pass();
+            if(recent==h && value==p && p->opening && epoch==p->fontEpoch)p->font=actual;
+            return actual;
+        }
+        if(m==WM_SETFONT || m==WM_THEMECHANGED || m==WM_SETTINGCHANGE || m==WM_STYLECHANGED ||
+           m==WM_DPICHANGED || m==WM_DPICHANGED_BEFOREPARENT || m==WM_DPICHANGED_AFTERPARENT ||
+           m==WM_FONTCHANGE || m==WM_CREATE){
+            p->font=0;++p->changes;++p->fontEpoch;
+            auto result=pass();
+            if(recent==h && value==p){p->font=0;++p->fontEpoch;}
+            return result;
+        }
+        if(m==LVM_SETITEMW || m==LVM_INSERTITEMW)++p->writes;
+        if(m==WM_DESTROY || m==WM_PAINT || m==WM_SETFOCUS ||
+           (m==LVM_GETITEMCOUNT && InSendMessage()) || (m>=WM_KEYFIRST && m<=WM_KEYLAST) ||
+           (m>=WM_MOUSEFIRST && m<=WM_MOUSELAST))p->finishOpening();
+    }
+#endif
     if(p->initial && (m==WM_PAINT || m==WM_SETFOCUS || (m==WM_SHOWWINDOW && wp) ||
        (m>=WM_KEYFIRST && m<=WM_KEYLAST) || (m>=WM_MOUSEFIRST && m<=WM_MOUSELAST))){
         p->endInitial();
@@ -451,6 +487,9 @@ static bool attach(HWND h,bool initial=false){
     auto* p=new(std::nothrow) Grid;
     if(!p)return false;
     p->initial=initial;
+#ifdef SC2_V18
+    p->opening=initial && Grid::enabled(L"SC2_V18_FONT");
+#endif
 #ifdef SC2_GRID_AUDIT17
     if(p->audit)p->observing=SetWindowSubclass(GetParent(h),observePrimary,17025,0)!=FALSE;
 #endif

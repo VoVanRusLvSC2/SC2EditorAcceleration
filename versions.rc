@@ -14,7 +14,9 @@
 #elif defined(CATALOG_DLL)
 #define INTERNAL "SC2EditorCatalog"
 #define DESC "Galaxy Editor catalog controls"
-#ifdef SC2_V17
+#ifdef SC2_V18
+#define BINARY "SC2EditorCatalog018.dll"
+#elif defined(SC2_V17)
 #define BINARY "SC2EditorCatalog17.dll"
 #else
 #define BINARY "SC2EditorCatalog.dll"
@@ -25,7 +27,11 @@
 #define BINARY "SC2EditorAccelerator.dll"
 #endif
 1 VERSIONINFO
-#ifdef SC2_V17
+#ifdef SC2_V18
+FILEVERSION 0,18,0,0
+PRODUCTVERSION 0,18,0,0
+#define SC2_VERSION "0.18.0.0\0"
+#elif defined(SC2_V17)
 FILEVERSION 17,0,0,0
 PRODUCTVERSION 17,0,0,0
 #define SC2_VERSION "17.0.0.0\0"

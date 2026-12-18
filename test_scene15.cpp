@@ -168,6 +168,9 @@ static void check(){
     assert(GetWindowSubclass(lazy,catalog::treeProc,1,&shadowData));
     auto module=reinterpret_cast<catalog::Tree*>(shadowData)->scene;
     assert(module && module->module==1);
+#ifdef SC2_V18
+    assert(opening18::current.h==lazy);
+#endif
     auto append=[](HWND t,HTREEITEM parent,int i,HTREEITEM after=nullptr){
         TVINSERTSTRUCTW arg{};
         arg.hParent=parent;arg.hInsertAfter=after;
@@ -200,6 +203,13 @@ static void check(){
             a=TreeView_GetNextSibling(reference,a);b=TreeView_GetNextSibling(lazy,b);
         }
         assert(!a && !b);
+#ifdef SC2_V18
+        if(!round){
+            assert(opening18::current.navigation>=1600 && opening18::current.captions==803);
+            SendMessageW(lazy,WM_PAINT,0,0);
+            assert(!opening18::current.h);
+        }
+#endif
         assert(TreeView_Expand(lazy,right,TVE_EXPAND));
         assert(module->created==804);
         assert(TreeView_DeleteAllItems(reference) && TreeView_DeleteAllItems(lazy));

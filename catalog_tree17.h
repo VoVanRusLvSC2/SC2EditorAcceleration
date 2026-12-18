@@ -1,6 +1,9 @@
 #pragma once
 // Build a parent/child/sibling index from successful native insertions. The
 // validation pass always calls the real tree and reports divergent reads.
+#if defined(SC2_V18) && defined(SC2_SCENE15)
+#include "opening18.h"
+#endif
 namespace tree17 {
 struct Shadow {
     struct Row { HTREEITEM parent=nullptr,first=nullptr,last=nullptr,next=nullptr; };
@@ -107,6 +110,9 @@ static void attach(HWND h,bool layout){
             if(!SetWindowSubclass(h,catalog::treeProc,1,ref)){
                 catalog::removeOwner(*tree);return;
             }
+#ifdef SC2_V18
+            opening18::attach(h,tree->scene);
+#endif
             tree.release();
             catalog::sessionMark("tree17-lazy",layout?1:2);
         }catch(...){}

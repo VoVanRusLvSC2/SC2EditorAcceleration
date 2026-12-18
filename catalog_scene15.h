@@ -326,6 +326,15 @@ struct Scene15 {
             if(module==1 && !flat && msg==TVM_INSERTITEMW && src.item.mask==TVIF_TEXT && owns(src.hInsertAfter) &&
                (!src.hParent || src.hParent==TVI_ROOT || owns(src.hParent)) &&
                model->rows[index(src.hInsertAfter)].parent!=(owns(src.hParent)?unsigned(index(src.hParent))+1:0)){
+#ifdef SC2_V18
+                if(model->valid && validText(src.item.pszText) && wcsnlen_s(src.item.pszText,511)<=510 &&
+                   slots.size()<100000u && (!owns(src.hParent)||model->depth[index(src.hParent)]<32)){
+                    TVINSERTSTRUCTW accepted{};
+                    accepted.hParent=src.hParent;accepted.hInsertAfter=TVI_LAST;
+                    accepted.item.mask=TVIF_TEXT;accepted.item.pszText=src.item.pszText;
+                    return append(accepted);
+                }
+#endif
                 TVINSERTSTRUCTW local{};
                 local.hParent=src.hParent;local.hInsertAfter=TVI_LAST;
                 local.item.mask=TVIF_TEXT;local.item.pszText=src.item.pszText;

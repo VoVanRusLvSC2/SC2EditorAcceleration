@@ -116,6 +116,17 @@ static void check(){
     assert(GetWindowSubclass(GetDlgItem(root,18),jump16::edit,161,&tag));
     assert(GetPropW(h,grid16::prop) && !grid16::attach(h));
     auto* cache=static_cast<grid16::Grid*>(GetPropW(h,grid16::prop));assert(cache);
+#ifdef SC2_V18
+    cache->opening=true;
+    for(int id:{DEFAULT_GUI_FONT,ANSI_FIXED_FONT}){
+        auto font=GetStockObject(id);
+        SendMessageW(h,WM_SETFONT,WPARAM(font),FALSE);
+        for(int i=0;i<3;++i)assert(SendMessageW(h,WM_GETFONT,0,0)==LRESULT(font));
+    }
+    assert(cache->fontHits==4 && cache->changes==2);
+    cache->finishOpening();
+    assert(!cache->font && !cache->opening);
+#endif
     LVCOLUMNW col{};col.mask=LVCF_WIDTH;col.cx=100;
     for(int j=0;j<3;++j)assert(ListView_InsertColumn(h,j,&col)==j);
     LVITEMW item{};item.mask=LVIF_PARAM;item.lParam=101;
