@@ -65,6 +65,15 @@ struct Grid {
     opening018::Phase phase;
     opening018::Display display;
     bool capture=enabled(L"SC2_V18_SNAPSHOT");
+    #ifdef SC2_GRID_BENCH18
+    // Seen bits are hints only. Never reuse a value without checking the current
+    // literal in the control. No row pointers or text survive the operation.
+    struct LiteralHints {
+        unsigned char seen[16384]{};
+        unsigned probes=0,hits=0;
+    };
+    std::unique_ptr<LiteralHints> hints;
+    #endif
     bool opening=false;
     LRESULT font=0;
     unsigned fontHits=0,queries=0,writes=0,changes=0;
@@ -125,6 +134,12 @@ struct Grid {
         empty=rectValid=false;
     }
     void report(){
+#ifdef SC2_GRID_BENCH18
+        if(hints && hints->probes){
+            catalog::sessionMark("grid18-literals",int(hints->hits),hints->probes);
+            hints->probes=hints->hits=0;
+        }
+#endif
 #ifdef SC2_V17
 #ifdef SC2_GRID_AUDIT17
         if(audit){
@@ -285,6 +300,11 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
         else if(wp && p->cells)for(auto& page:p->pages)page.reset();
         return pass();
     }
+#ifdef SC2_GRID_BENCH18
+    if(p->hints && (m==LVM_DELETEALLITEMS || m==LVM_DELETECOLUMN || m==LVM_SORTITEMS ||
+                    m==LVM_SORTITEMSEX || m==LVM_INSERTCOLUMNW || m==LVM_INSERTCOLUMNA))
+        memset(p->hints->seen,0,sizeof(p->hints->seen));
+#endif
     if(!p->blocked)return pass();
 #ifdef SC2_GRID_AUDIT17
     if(p->audit && lp && (m==LVM_GETITEMTEXTW || m==LVM_GETITEMW) &&
@@ -429,6 +449,35 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
                 return result;
             }
 #endif
+#ifdef SC2_GRID_BENCH18
+            if(p->hints && !wp && item.iSubItem>0 && item.iSubItem<=6 && unsigned(item.iItem)<16384){
+                // First column always goes through the native control, including
+                // its veto, accessibility events and both parent notifications.
+                const int row=item.iItem;
+                const auto bit=static_cast<unsigned char>(1u<<(item.iSubItem-1));
+                auto& history=*p->hints;
+                if(history.seen[row]&bit){
+                    auto n=wcsnlen_s(item.pszText,129);
+                    if(n && n<=128){
+                        wchar_t actual[130]{};
+                        LVITEMW q{};
+                        q.mask=LVIF_TEXT|LVIF_NORECOMPUTE;
+                        q.iItem=row;q.iSubItem=item.iSubItem;
+                        q.pszText=actual;q.cchTextMax=130;
+                        ++history.probes;
+                        const auto ok=CallWindowProcW(original,h,LVM_GETITEMW,0,LPARAM(&q));
+                        if(recent!=h || value!=p || p->version!=version)return pass();
+                        if(ok && q.pszText==actual && !wmemcmp(actual,item.pszText,n+1)){
+                            ++history.hits;
+                            return TRUE;
+                        }
+                    }
+                }
+                auto result=pass();
+                if(result && recent==h && value==p && p->version==version)history.seen[row]|=bit;
+                return result;
+            }
+#endif
             if((!p->cells && !p->initial) || !item.iSubItem)return pass();
             Grid::Cell* cell=nullptr;
             try{
@@ -506,6 +555,9 @@ static bool attach(HWND h,bool initial=false){
     if(!p)return false;
     p->initial=initial;
 #ifdef SC2_V18
+#ifdef SC2_GRID_BENCH18
+    if(Grid::enabled(L"SC2_V18_LITERALS"))p->hints.reset(new(std::nothrow) Grid::LiteralHints);
+#endif
     p->opening=initial && Grid::enabled(L"SC2_V18_FONT");
     if(p->opening)p->phase.begin(nullptr,3);
 #endif
