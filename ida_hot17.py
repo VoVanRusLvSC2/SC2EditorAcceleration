@@ -42,7 +42,16 @@ def main():
                         listing.append([hex(cursor-base),idc.generate_disasm_line(cursor,0)])
                         cursor+=length
                     if cursor==base+end:item["instructions"]=listing
-                if not f or f.start_ea!=ea or f.end_ea!=base+end:raise ValueError("different IDA extent")
+                if not f:raise ValueError("no IDA owner")
+                if len(idc.ARGV)>2 and idc.ARGV[2]=="owner":
+                    import idautils
+                    if f.end_ea-f.start_ea>16384 or not (f.start_ea<=ea<f.end_ea):
+                        raise ValueError("unexpected owner")
+                    ea=f.start_ea
+                    item["call_sites"]=[hex(x-base) for x in idautils.CodeRefsTo(ea,False)]
+                    item["owner_rva"]=hex(ea-base)
+                elif f.start_ea!=ea or f.end_ea!=base+end:
+                    raise ValueError("different IDA extent")
                 fail=ida_hexrays.hexrays_failure_t()
                 code=ida_hexrays.decompile(ea,fail,ida_hexrays.DECOMP_NO_CACHE)
                 if not code:raise ValueError(fail.desc())
