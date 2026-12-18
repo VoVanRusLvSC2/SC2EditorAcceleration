@@ -45,6 +45,57 @@ def screen_check(h):
     return before
 
 
+def content_digest(root,scenario,check):
+    """Hash every accessible row in order, outside the measured interval."""
+    import hashlib
+    deadline=time.monotonic()+180
+    pid=ui.pid_of(root)
+    def guard(h):
+        check()
+        if time.monotonic()>deadline or ui.pid_of(h)!=pid or gui.GetForegroundWindow()!=root:
+            raise RuntimeError("interrupted content audit")
+    def collect(h,kind):
+        guard(h)
+        count=lambda:ui.tree_message(h,0x1105 if kind=="SysTreeView32" else 0x1004)
+        n=count()
+        if not 0<=n<=500000:raise ValueError("invalid row count")
+        digest_rows=hashlib.sha256()
+        def add(parent,label):
+            if not isinstance(label,str):raise ValueError("missing label")
+            digest_rows.update(json.dumps([parent,label],ensure_ascii=False).encode("utf8"))
+        if n:
+            view=ui.NativeTree(h)
+            if kind=="SysTreeView32":
+                stack=[(-1,view.children())]
+                seen=set()
+                while stack:
+                    guard(h)
+                    parent,items=stack[-1]
+                    item=next(items,None)
+                    if item is None:
+                        stack.pop()
+                        continue
+                    if item in seen or len(seen)>=n:raise ValueError("duplicate or excess tree node")
+                    add(parent,view.label(item))
+                    stack.append((len(seen),view.children(item)))
+                    seen.add(item)
+                if len(seen)!=n:raise ValueError("tree length changed")
+            else:
+                for i in range(1,n+1):
+                    guard(h)
+                    add(-1,view.access.accName[i])
+        if n!=count():raise ValueError("content changed")
+        return [n,digest_rows.hexdigest()]
+    tree=scenario in ("UI","Triggers")
+    kind="SysTreeView32" if tree else "SysListView32"
+    ids=([18,28,38] if scenario=="Triggers" else [18]) if tree else [1025,2025]
+    result={}
+    for i in ids:
+        h,=[k for k in ui.children(root) if ui.cls(k)==kind and ui.control_id(k)==i]
+        result[str(i)]=collect(h,kind)
+    return result
+
+
 def trial(folder,path,variant,scenario):
     if scenario not in SCENARIOS or editors():raise ValueError("occupied or invalid desktop")
     desk=win.thread_desk(win.kernel.GetCurrentThreadId())
@@ -100,6 +151,8 @@ def trial(folder,path,variant,scenario):
                 if top and ui.pid_of(top)!=pid:raise RuntimeError("Editor lost focus")
             first_use(pid,frames,base,scenario,record,folder,False,active,screen_check)
             data["endToEnd"]=time.perf_counter()-start
+            active()
+            data["orderedContent"]=content_digest(gui.GetForegroundWindow(),scenario,active)
             check()
             if variant!="original":
                 events=(folder/"events.csv").read_text(encoding="utf8") if (folder/"events.csv").is_file() else ""

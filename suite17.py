@@ -24,6 +24,8 @@ def check_pair(left,right,validate,seen,fixture,scenario,build,variant,primary):
     if primary:
         if any(not (0<r.get('endToEnd',0)<3600 and math.isfinite(r['endToEnd']) and r['endToEnd']+.01>=sum(s['seconds'] for s in r['samples'])) for r in (a,b)):
             raise ValueError('incomplete elapsed time')
+        if not a.get("orderedContent") or a["orderedContent"]!=b.get("orderedContent"):
+            raise ValueError("different full content")
         if a["desktop"]!="primary" or not b.get("activated"):raise ValueError("primary confirmation missing")
         if a["cache"]!="empty V17 / OS unmanaged":raise ValueError("missing cold start")
         for r in (a,b):
@@ -157,4 +159,4 @@ def run(opts,validate,digest):
                         audit(folder,validate,digest,opts.primary)
                         return status
     result=audit(folder,validate,digest,opts.primary)
-    return result if opts.primary else int(bool(json.loads((folder/"gate.json").read_text())["rejected"]))
+    return result if opts.primary else int(bool(json.loads((folder/"gate.json").read_text(encoding="utf8"))["rejected"]))

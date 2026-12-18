@@ -26,7 +26,7 @@ class Suite(unittest.TestCase):
     def test_trial(self):
         a,b=example()
         for pid,r in enumerate((a,b),1):
-            r.update(scenario="Data",desktop="primary",activated=True,endToEnd=3.,
+            r.update(scenario="Data",desktop="primary",activated=True,endToEnd=3.,orderedContent={"1025":[1,"a"]},
                      cache="empty V17 / OS unmanaged")
             for s in r["samples"]:s["process"].update(pid=pid,created=123)
             r["samples"][-1].update(check="priority-action",xml_before=False,
@@ -39,6 +39,9 @@ class Suite(unittest.TestCase):
         b["samples"][-1]["xml_before"]=True
         with self.assertRaisesRegex(ValueError,"starting view"):pair(set())
         b["samples"][-1]["xml_before"]=False
+        b["orderedContent"]["1025"][1]="changed"
+        with self.assertRaisesRegex(ValueError,"full content"):pair(set())
+        b["orderedContent"]["1025"][1]="a"
         b["endToEnd"]=1
         with self.assertRaisesRegex(ValueError,"elapsed"):pair(set())
         b["endToEnd"]=4
