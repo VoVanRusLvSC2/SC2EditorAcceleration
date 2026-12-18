@@ -81,6 +81,12 @@ void verify(const Path& root){
         if(f.variable)check(p.flags().at(f.variable)==L"1","Missing switch");
     }
     Words quoted={L"app.exe",L"C:\\Моя карта\\a.SC2Map",L"",L"with \"quotes\"",L"end\\"};
+    check(line({LR"(C:\Program Files (x86)\SC2.exe)",L"-product",L"SC2",L"-loadfile",
+                LR"(L:\trial\Seed.SC2Map)",L"-modtext"})==
+            LR"("C:\Program Files (x86)\SC2.exe" -product SC2 -loadfile L:\trial\Seed.SC2Map -modtext)",
+            "Quoted editor switch");
+    check(line({L"-loadfile",LR"(L:\карта 1\Seed.SC2Map)",L"-moddata"})==
+            LR"(-loadfile "L:\карта 1\Seed.SC2Map" -moddata)","Document quoting");
     int argc=0;
     auto argv=CommandLineToArgvW(line(quoted).c_str(),&argc);
     check(argv && Words(argv,argv+argc)==quoted,"Command line roundtrip");

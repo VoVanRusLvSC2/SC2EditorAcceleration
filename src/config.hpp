@@ -56,6 +56,9 @@ inline Path editor(){return game()/L"Support64"/L"SC2Editor_x64.exe";}
 inline Path library(){return home()/L"bin"/L"SC2EditorCatalog018.dll";}
 inline W lower(W s){for(auto& c:s)if(c>=L'A' && c<=L'Z')c+=32;return s;}
 inline W quote(const W& s){
+    // Match the known direct-open command. The editor may parse the raw line
+    // itself. Only paths/values containing whitespace or quotes need escaping.
+    if(!s.empty() && s.find_first_of(L" \t\"")==W::npos)return s;
     W out=L"\"";
     unsigned slash=0;
     for(auto c:s){
