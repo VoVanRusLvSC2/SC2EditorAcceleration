@@ -34,6 +34,10 @@ def menu_lines(menu, path=()):
 
 def run(args):
     from priority17 import first_use, CATEGORIES as TARGETS
+    opening=args.variant.startswith("v018+")
+    if opening or getattr(args,"workflow018",False):
+        import acceleration018 as v18
+        v18.confirmed()
     if getattr(args,"workflow018",False):
         if args.scenario or args.open_map or args.actions or args.etw or args.reopen or args.browse or args.console:
             raise ValueError("use a dedicated workflow")
@@ -58,16 +62,16 @@ def run(args):
     if dll:
         from acceleration17 import settings
         features=args.variant.split("+")[1:]
-        if features==["browse"]:
+        if opening:
+            if not (args.workflow018 or args.scenario) or not dll.samefile(v18.DLL):
+                raise ValueError("use the dedicated 0.18 workflow")
+            os.environ.update(v18.settings(features,args.workers,args.etw))
+        elif features==["browse"]:
             # Replay the rejected native-tail pilot, laboratory only.
             os.environ.update(settings([]))
             os.environ["SC2_V17_BROWSE"]="1"
         else:
             os.environ.update(settings(features))
-    if args.variant.startswith("v018+"):
-        if not getattr(args,"workflow018",False) or dll.name!="SC2EditorCatalog018.dll":
-            raise ValueError("use the dedicated 0.18 workflow")
-        os.environ.update(SC2_V18_READS="1",SC2_V18_FONT="1")
     sys.argv = ["live17",folder.name,"assets" if dll or args.variant=="v16" else "plain"]
     path = args.map.resolve(strict=True)
     with path.open('rb') as f:
@@ -76,6 +80,8 @@ def run(args):
                   modules=args.modules, desktop="isolated-"+args.backend, cache="OS unmanaged / new profile",
                   samples=[], complete=False, valid=False, actions=args.actions, reopen=args.reopen,
                   browse_requested=args.browse,scenario=args.scenario)
+    if opening:
+        result.update(workers=args.workers,instrumented=bool(args.etw))
     def save():
         (folder/"run.json").write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding="utf8")
     bg = Background()
@@ -146,10 +152,12 @@ def run(args):
         with live16.scheduling(pid,base),lab.extension(pid,base,dll):
             if args.scenario:
                 first_use(pid,frames,base,args.scenario,record,folder,args.etw)
+                result["endToEnd"]=clock()-started
                 return
             if getattr(args,"workflow018",False):
                 for name in args.modules:
                     base=first_use(pid,frames,base,name,record,folder,False)
+                result["endToEnd"]=clock()-started
                 return
             for name in args.modules:
                 if ui.pid_of(base)!=pid or any(t.startswith(name+" - ") for _,t in frames()):
@@ -323,6 +331,7 @@ if __name__=="__main__":
     p.add_argument("--open-map",type=Path)
     p.add_argument("--console",action="store_true")
     p.add_argument("--workflow018",action="store_true")
+    p.add_argument("--workers",type=int,choices=(1,2,4,8,12),default=2)
     p.add_argument("--actions",action="store_true")
     p.add_argument("--reopen",action="store_true")
     p.add_argument("--modules",nargs="*",choices=tuple(FLAGS),default=DEFAULT)

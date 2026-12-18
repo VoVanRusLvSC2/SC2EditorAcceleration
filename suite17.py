@@ -27,7 +27,8 @@ def check_pair(left,right,validate,seen,fixture,scenario,build,variant,primary):
         if not a.get("orderedContent") or a["orderedContent"]!=b.get("orderedContent"):
             raise ValueError("different full content")
         if a["desktop"]!="primary" or not b.get("activated"):raise ValueError("primary confirmation missing")
-        if a["cache"]!="empty V17 / OS unmanaged":raise ValueError("missing cold start")
+        version="0.18" if variant.startswith("v018+") else "V17"
+        if a["cache"]!=f"empty {version} / OS unmanaged":raise ValueError("missing cold start")
         for r in (a,b):
             display=r["samples"][-1].get("presentation")
             if not display or not display["visible"] or not display["focused"]:

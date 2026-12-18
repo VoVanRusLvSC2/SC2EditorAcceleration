@@ -96,7 +96,12 @@ def content_digest(root,scenario,check):
     return result
 
 
-def trial(folder,path,variant,scenario,idle=None):
+def trial(folder,path,variant,scenario,idle=None,opening_workers=None):
+    if opening_workers is not None:
+        import acceleration018 as v18
+        v18.confirmed()
+        if variant!="original" and not variant.startswith("v018+"):
+            raise ValueError("wrong protocol")
     if scenario not in SCENARIOS or editors():raise ValueError("occupied or invalid desktop")
     desk=win.thread_desk(win.kernel.GetCurrentThreadId())
     if desktop_name(desk)!="Default":raise RuntimeError("not primary")
@@ -105,6 +110,8 @@ def trial(folder,path,variant,scenario,idle=None):
               modules=["Data" if scenario in ("Actors","Models") else scenario],
               cache="empty V17 / OS unmanaged",scenario=scenario,actions=False,
               valid=False,complete=False,instrumented=False,samples=[],load=[])
+    if opening_workers is not None:
+        data.update(workers=0 if variant=="original" else int(opening_workers),cache="empty 0.18 / OS unmanaged")
     copy=folder/"Seed.SC2Map"
     shutil.copyfile(path,copy)
     cmd=command(copy,"Text")
@@ -190,11 +197,18 @@ def trial(folder,path,variant,scenario,idle=None):
             pid=proc.pid
             measure()
         else:
-            if not variant.startswith("v17+"):raise ValueError("unsupported candidate")
-            os.environ.update(settings(variant.split("+")[1:]),SC2_V13_MARKS=str(folder/"events.csv"),
+            features=variant.split("+")[1:]
+            if opening_workers is not None:
+                flags=v18.settings(features,int(opening_workers))
+                library=v18.DLL
+            else:
+                if not variant.startswith("v17+"):raise ValueError("unsupported candidate")
+                flags=settings(features)
+                library=DLL
+            os.environ.update(flags,SC2_V13_MARKS=str(folder/"events.csv"),
                               SC2_CATALOG_LOG=str(folder/"native.log"))
-            catalog_launch.LIBRARY=DLL
-            data["library"]=digest(DLL)
+            catalog_launch.LIBRARY=library
+            data["library"]=digest(library)
             with catalog_launch.start_editor(cmd,controls17=True) as pid:
                 measure()
     except Exception as exc:

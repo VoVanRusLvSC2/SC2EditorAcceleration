@@ -12,8 +12,9 @@ import time
 import bench17
 from load16 import Background
 
-HOME=Path(os.environ.get("SC2_V18_HOME",r"L:\SC2_Acceleration\P279\0.18"))
-DLL=HOME/"bin/SC2EditorCatalog018.dll"
+import acceleration018 as v18
+from acceleration018 import HOME, DLL
+import suite17
 NAMES=("Triggers","UI","Data")
 VARIANT="v018+layout-tree+trigger-tree+data-visible+priority"
 
@@ -51,13 +52,13 @@ def require_stable(folder,elapsed=0):
         raise RuntimeError(f"unscored system events {events}, stopping the series")
 
 
-def run(folder,variant,modules,fixture):
+def run(folder,variant,modules,fixture,workers=2):
     args=[sys.executable,"-B","-X","utf8",bench17.ROOT/"live17.py",folder,fixture,variant,
-          "--dll",DLL,"--backend","legacy","--workflow018","--modules",*modules]
+          "--dll",DLL,"--backend","legacy","--workflow018","--workers",str(workers),"--modules",*modules]
     return subprocess.run(args,cwd=bench17.ROOT).returncode
 
 
-def pilot(folder,pairs,fixture,attempts=3,wait=90):
+def pilot(folder,pairs,fixture,attempts=3,wait=90,workers=2):
     folder.mkdir(parents=True,exist_ok=False)
     before=bench17.digest(DLL)
     paths=[]
@@ -81,7 +82,8 @@ def pilot(folder,pairs,fixture,attempts=3,wait=90):
                 print(f,modules,flush=True)
                 require_stable(folder)
                 started=time.monotonic()
-                ret=run(f,variant,modules,fixture)
+                v18.confirmed()
+                ret=run(f,variant,modules,fixture,workers)
                 require_stable(folder,time.monotonic()-started)
                 data=read(f)
                 if ret==0 and data["valid"]:
@@ -137,12 +139,15 @@ def review(folder):
     pairs=json.loads((folder/"pairs.json").read_text(encoding="utf8"))
     seen=set()
     rows=[]
+    workflows=[]
     for number,(a,b) in enumerate(pairs,1):
         stock,trial=read(folder/a),read(folder/b)
         checks=compare_actions(stock,trial)
         if trial['library']!=bench17.digest(DLL):raise ValueError("changed library")
         if number==1:
             fixture=stock['digest']
+            workers=trial.get("workers",2)
+        if trial.get("workers",2)!=workers:raise ValueError("mixed worker settings")
         if stock['digest']!=fixture:raise ValueError("different fixture")
         for run in (stock,trial):
             ids={(s['process']['pid'],s['process']['created']) for s in run['samples']}
@@ -150,6 +155,8 @@ def review(folder):
             seen.update(ids)
         log=(folder/b/'events.csv').read_text(encoding='utf8')
         verify_opening(log)
+        if "endToEnd" in stock and "endToEnd" in trial:
+            workflows.append((stock["endToEnd"],trial["endToEnd"]))
         for name,metrics in checks.items():
             rows.append([number,name,stock['modules'].index(name)+1,*metrics])
     if not rows:raise ValueError("no measurements")
@@ -168,25 +175,332 @@ def review(folder):
             original=original,trial=candidate,ratio=original/candidate,
             median_delta_pct=100*(candidate/original-1),p95_original=tails[0],p95_trial=tails[1],
             background=[left,right],max_background_difference=max(abs(r[3]-r[2]) for r in segment),
-            cycles=[cycles_a,cycles_b],slower=any(r[1]>r[0] for r in segment)))
-    result=dict(status='Preview',automatic=False,library=bench17.digest(DLL),fixture=fixture,
-                no_observed_slowdown=not any(s['slower'] for s in stats),windows=stats)
+            cycles=[cycles_a,cycles_b],slower=candidate>original or tails[1]>tails[0]))
+    workflow=distribution(workflows) if len(workflows)==len(pairs) else None
+    result=dict(status='Preview',automatic=False,workers=workers,workflow=workflow,library=bench17.digest(DLL),fixture=fixture,
+                no_observed_slowdown=bool(workflow and not workflow["slower"] and
+                                         not any(s['slower'] for s in stats)),windows=stats)
     (folder/'summary.json').write_text(json.dumps(result,indent=2),encoding='utf8')
     for s in stats:print(f"{s['name']} {s['original']:.3f} -> {s['trial']:.3f} s ({s['median_delta_pct']:+.1f}%) {s['wins']}/{s['pairs']}")
     return result
 
 
-if __name__=="__main__":
+
+def replay(folder, widths, samples):
+    from snapshot018 import Cache, extract
+    if 12 in widths:
+        v18.confirmed()
+        if host_events(300_000):
+            raise RuntimeError("unstable host")
+    exe = HOME/"bin/replay018.exe"
+    src = Path(os.getenv("SC2_RESEARCH", r"E:\SK2\Decompilator Blizzards\IDA\SC2Editor-RecoveredCpp\Shared\Research"))
+    folder.mkdir(parents=True, exist_ok=False)
+    cache = Cache(folder/"snapshots.db")
+    files, maps = [], []
+    try:
+        for name in suite17.MAPS:
+            f = suite17.FIXTURES/(name+".SC2Map")
+            before = bench17.digest(f)
+            dest = folder/(name+".tsv")
+            data = extract(f, cache, dest)
+            data["sha256"] = before
+            if before != bench17.digest(f):
+                raise ValueError("map changed")
+            files.append(dest)
+            maps.append(data)
+    finally:
+        cache.close()
+    # Read disk in a fresh cache, verify the replay byte stream before timing.
+    cache = Cache(folder/"snapshots.db")
+    try:
+        for f, m in zip(files, maps):
+            expected = bench17.digest(f)
+            again = extract(suite17.FIXTURES/(m["name"]+".SC2Map"),cache,f)
+            if not again["hit"] or bench17.digest(f)!=expected:
+                raise ValueError("persistent cache mismatch")
+    finally:
+        cache.close()
+    runs = []
+    build = bench17.digest(exe)
+    for i in range(samples):
+        for n in (list(reversed(widths)) if i%2 else widths):
+            if n==12:
+                require_stable(folder)
+            if bench17.digest(exe)!=build:
+                raise ValueError("replay changed")
+            env = os.environ.copy()
+            env.pop("SC2_REPLAY_TRIAL_FIRST",None)
+            if i%2:env["SC2_REPLAY_TRIAL_FIRST"]="1"
+            task = subprocess.run([exe,str(n),src/"instances597.csv",*files],
+                                  capture_output=True, env=env, timeout=60, creationflags=subprocess.CREATE_NO_WINDOW)
+            (folder/f"cpu-{n}-{i}.log").write_bytes(task.stdout+task.stderr)
+            task.check_returncode()
+            if n==12:
+                require_stable(folder,60)
+            rows = list(csv.reader(task.stdout.decode().splitlines()))
+            if len(rows)!=7 or rows[-1][:2]!=["pool",str(n)]:
+                raise ValueError("partial replay")
+            measures = {}
+            for name, row in zip(("P597",*suite17.MAPS,"paths6720","paths10142"),rows[:-1]):
+                measures[name] = [float(row[3]),float(row[-1])]
+            runs.append(dict(workers=n, sample=i, trial_first=bool(i%2), ms=measures, pool=list(map(int,rows[-1][2:]))))
+    medians = {}
+    for n in widths:
+        values = [r["ms"] for r in runs if r["workers"]==n]
+        medians[n] = {k:[round(statistics.median(v[k][i] for v in values),4) for i in (0,1)] for k in values[0]}
+        print(n, medians[n])
+    result = dict(kind="offline", build=build, maps=maps, runs=runs, median_ms=medians,
+                  inputs={s:bench17.digest(src/s) for s in ("instances597.csv","objects594.hpp","data_path.cpp")})
+    (folder/"replay.json").write_text(json.dumps(result,indent=2),encoding="utf8")
+
+
+def distribution(values):
+    import math
+    if not values or not all(len(pair)==2 and all(math.isfinite(x) and 0<x<3600 for x in pair) for pair in values):
+        raise ValueError("invalid duration")
+    arms=list(zip(*values))
+    a,b=map(statistics.median,arms)
+    x,y=map(bench17.percentile,arms)
+    return dict(pairs=len(values),median=[a,b],p95=[x,y],ratio=a/b,slower=b>a or y>x)
+
+
+def score(groups):
+    failures,missing,ratios,rows=[],[],{},[]
+    for name in suite17.SCENARIOS:
+        speeds=[]
+        for fixture in suite17.MAPS:
+            pairs=groups.get((fixture,name),[])
+            if len(pairs)<20:
+                missing.append([fixture,name,len(pairs)])
+            if not pairs:
+                continue
+            for window in pairs[0]:
+                stats=distribution([pair[window] for pair in pairs])
+                rows.append(dict(map=fixture,target=name,window=window,**stats))
+                if window==name:
+                    speeds.append(stats['ratio'])
+                if stats['slower']:
+                    failures.append([fixture,name,window])
+        if len(speeds)==3:
+            ratios[name]=statistics.median(speeds)
+            if ratios[name]<2:
+                failures.append([name,"<2x"])
+    return dict(rows=rows,failed=failures,missing=missing,ratios=ratios)
+
+
+def activated(name,log,features):
+    from foreground17 import activation
+    if not activation(name,log) or any(t in log for t in ("captions18-fallback","phase18-","grid17-confirm-us")):
+        return False
+    def positive(label, both=False):
+        for row in csv.reader(log.splitlines()):
+            if len(row)==4 and row[1]==label and int(row[2])+(int(row[3]) if both else 0)>0:
+                return True
+        return False
+    if name in ("UI","Triggers"):
+        prefix="trigger" if name=="Triggers" else "layout"
+        if "captions" in features and not positive(prefix+"18-captions"):
+            return False
+        return positive(prefix+"18-read",True)
+    if "data-snapshot" in features and not positive("display18-queued"):
+        return False
+    return positive("data18-font")
+
+
+OTHER=("Effects","Abilities","Behaviors","Weapons","Validators","Units","Import","AI",
+       "Overview Manager","Cutscenes","Terrain","Browse","File/Open","XML View","Table View")
+
+
+def extra_windows(maps):
+    # A signed-off boolean cannot hide a slower peripheral window.
+    for fixture in suite17.MAPS:
+        windows=maps.get(fixture,{})
+        if not set(OTHER)<=set(windows):
+            return False
+        for pairs in windows.values():
+            if len(pairs)<20 or distribution(pairs)["slower"]:
+                return False
+    return True
+
+
+def gate(folder):
+    spec=json.loads((folder/"suite.json").read_text(encoding="utf8"))
+    variant=spec["variant"]
+    build=bench17.digest(DLL)
+    workers=spec["workers"]
+    features=variant.split("+")[1:]
+    if (not variant.startswith("v018+") or not set(features)<=set(v18.FEATURES)
+            or not {"layout-tree","trigger-tree","data-visible"}<=set(features)
+            or workers not in v18.WIDTHS or not 1<=spec["pairs"]<=1000):
+        raise ValueError("invalid suite")
+    rejected=[]
+    if spec["build"]!=build or (folder/"excluded-system.json").exists():
+        rejected.append("changed build or host events")
+    primary=spec.get("primary") is True
+    seen=set()
+    groups={}
+    for fixture in suite17.MAPS:
+        stamp=bench17.digest(suite17.FIXTURES/(fixture+".SC2Map"))
+        for name in suite17.SCENARIOS:
+            for i in range(spec["pairs"]):
+                d=folder/fixture/name/str(i)
+                if not d.exists():
+                    continue
+                try:
+                    left,right=read(d/"a"),read(d/"b")
+                    if (left["variant"]=="original")!=(i%2==0):
+                        raise ValueError("order")
+                    a,b=(right,left) if i%2 else (left,right)
+                    if b.get("workers")!=workers or a.get("workers",0)!=0:
+                        raise ValueError("worker mix")
+                    log=(d/("a" if i%2 else "b")/"events.csv").read_text(encoding="utf8")
+                    if not activated(name,log,features):
+                        raise ValueError("inactive fast path or diagnostic")
+                    suite17.check_pair(a,b,bench17.validate,seen,stamp,name,build,variant,primary)
+                    pair={x["name"]:(x["seconds"],y["seconds"]) for x,y in zip(a["samples"],b["samples"])}
+                    pair["workflow"]=(a["endToEnd"],b["endToEnd"])
+                    groups.setdefault((fixture,name),[]).append(pair)
+                except (OSError,ValueError,TypeError,KeyError,IndexError) as err:
+                    rejected.append([fixture,name,i,str(err)])
+    report=score(groups)
+    proof=folder/"checks.json"
+    hashes=json.loads(proof.read_text(encoding="utf8")) if proof.exists() else {}
+    def proved(key):
+        f=folder/(key+".json")
+        if not f.is_file() or hashes.get(key)!=bench17.digest(f):
+            return False
+        data=json.loads(f.read_text(encoding="utf8"))
+        if (data.get("passed") is not True or data.get("build")!=build
+                or data.get("variant")!=variant or data.get("workers")!=workers):
+            return False
+        if key=="other_windows_median_and_p95":
+            return extra_windows(data.get("maps",{}))
+        if key=="individual_features":
+            results=data.get("features",{})
+            return all(results.get(feature,{}).get("no_regression") is True
+                       and results[feature].get("pairs_per_map",0)>=20 for feature in features)
+        return True
+    required=("editing_xml","undo_redo","save_reopen","memory","hangs","cache_limits",
+              "warm_repeat","graphics","other_windows_median_and_p95","individual_features")
+    pending=[x for x in required if not proved(x)]
+    passed=primary and not (rejected or report["failed"] or report["missing"] or pending)
+    report.update(status="Eligible" if passed else "Preview",primary=primary,automatic=False,
+                  workers=workers,variant=variant,build=build,pending=pending,rejected=rejected)
+    (folder/"gate.json").write_text(json.dumps(report,indent=2),encoding="utf8")
+    print(report["status"],report["ratios"],"missing",len(report["missing"]),"rejected",len(rejected))
+    return 0 if passed else 1
+
+
+def launch(folder,args,env):
+    v18.confirmed()
+    require_stable(folder)
+    t=time.monotonic()
+    try:
+        subprocess.run([sys.executable,"-B","-X","utf8",*args],cwd=bench17.ROOT,env=env,check=True)
+    finally:
+        require_stable(folder,time.monotonic()-t)
+
+
+def suite(opts):
+    v18.confirmed()
+    if opts.primary and opts.pairs<20:
+        raise ValueError("primary needs at least 20 pairs")
+    if opts.primary:
+        from foreground17 import last_input
+        idle=last_input()
+    folder=opts.folder
+    features=opts.enable or v18.BASE
+    v18.settings(features,opts.workers)
+    variant="v018+"+"+".join(features)
+    folder.mkdir(parents=True,exist_ok=False)
+    spec=dict(build=bench17.digest(DLL),variant=variant,pairs=opts.pairs,
+              primary=opts.primary,workers=opts.workers)
+    (folder/"suite.json").write_text(json.dumps(spec,indent=2),encoding="utf8")
+    for i in range(opts.pairs):
+        for fixture in suite17.MAPS:
+            for name in suite17.SCENARIOS:
+                for side,arm in zip(("a","b"),((variant,"original") if i%2 else ("original",variant))):
+                    if bench17.digest(DLL)!=spec["build"]:
+                        raise ValueError("changed DLL")
+                    d=folder/fixture/name/str(i)/side
+                    path=suite17.FIXTURES/(fixture+".SC2Map")
+                    if opts.primary:
+                        if last_input()!=idle:
+                            raise RuntimeError("user input")
+                        args=["foreground17.py",d,path,arm,name,str(idle),str(opts.workers)]
+                    else:
+                        args=["live17.py",d,path,arm,"--dll",DLL,"--backend","legacy",
+                              "--scenario",name,"--workers",str(opts.workers)]
+                    launch(folder,args,os.environ.copy())
+    return gate(folder)
+
+
+def compare(folders):
+    results=[]
+    for folder in folders:
+        if (folder/"suite.json").is_file():
+            gate(folder)
+            data=json.loads((folder/"gate.json").read_text(encoding="utf8"))
+            results.append((folder,"suite",data["workers"],data["variant"],data["rows"]))
+        else:
+            data=review(folder)
+            results.append((folder,data["fixture"],data["workers"],VARIANT,
+                            [dict(map=data["fixture"][:8],target=x["name"],window=x["name"],
+                                  ratio=x["ratio"],slower=x["slower"],pairs=x["pairs"]) for x in data["windows"]]))
+    if len({r[1] for r in results})!=1:
+        raise ValueError("incompatible experiments")
+    failed=False
+    for folder,_,workers,variant,rows in results:
+        print(folder,variant,workers)
+        for row in rows:
+            if row["slower"] or row["window"]==row["target"]:
+                print(row["map"],row["target"],row["window"],row["pairs"],
+                      round(row["ratio"],3),"regression" if row["slower"] else "ok")
+        failed |= not rows or any(row["slower"] for row in rows)
+    return int(failed)
+
+
+def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument("action",choices=("run","review"))
+    parser.add_argument("action",choices=("run","review","replay","profile","suite","gate","compare"))
     parser.add_argument("folder",type=Path)
+    parser.add_argument("--against",type=Path,nargs="+")
+    parser.add_argument("--workers",type=int,choices=v18.WIDTHS,default=2)
+    parser.add_argument("--sweep",type=int,choices=v18.WIDTHS,nargs="+")
     parser.add_argument("--pairs",type=int,default=3)
     parser.add_argument("--map",type=Path,default=bench17.DUST)
+    parser.add_argument("--scenario",choices=suite17.SCENARIOS)
+    parser.add_argument("--enable",nargs="+",choices=v18.FEATURES)
+    parser.add_argument("--primary",action="store_true")
+    parser.add_argument("--original",action="store_true")
     opts=parser.parse_args()
+    opts.folder=opts.folder.resolve()
+    if not 1<=opts.pairs<=1000:
+        parser.error("invalid sample count")
+    if opts.action=="replay":
+        replay(opts.folder,list(dict.fromkeys(opts.sweep or [opts.workers])),opts.pairs)
+        return 0
+    if opts.action=="compare":
+        return compare([opts.folder,*(opts.against or [])])
+    if opts.action=="gate":
+        return gate(opts.folder)
+    if opts.action=="suite":
+        return suite(opts)
+    if opts.action=="profile":
+        if not opts.scenario:
+            parser.error("choose --scenario")
+        v18.confirmed()
+        opts.folder.mkdir(parents=True,exist_ok=False)
+        arm="original" if opts.original else "v018+"+"+".join(opts.enable or v18.BASE)
+        launch(opts.folder,["live17.py",opts.folder/"run",opts.map.resolve(),arm,"--dll",DLL,
+               "--scenario",opts.scenario,"--etw","--backend","legacy","--workers",str(opts.workers)],os.environ.copy())
+        return 0
     if opts.action=="run":
-        if opts.pairs<1:parser.error("--pairs must be positive")
-        if len(pilot(opts.folder,opts.pairs,opts.map.resolve(strict=True)))!=opts.pairs:
+        v18.confirmed()
+        if len(pilot(opts.folder,opts.pairs,opts.map.resolve(strict=True),workers=opts.workers))!=opts.pairs:
             raise SystemExit("incomplete series")
-    result=review(opts.folder)
-    if not result["no_observed_slowdown"]:
-        raise SystemExit("Preview: at least one action was slower")
+    return int(not review(opts.folder)["no_observed_slowdown"])
+
+
+if __name__=="__main__":
+    sys.exit(main())
