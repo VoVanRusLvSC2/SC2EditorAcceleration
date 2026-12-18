@@ -1,0 +1,208 @@
+#pragma once
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#include <shellapi.h>
+#include <commdlg.h>
+#include <commctrl.h>
+#include <bcrypt.h>
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <future>
+#include <iostream>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <set>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace app {
+namespace fs=std::filesystem;
+using Path=fs::path;
+using W=std::wstring;
+using Words=std::vector<W>;
+using Clock=std::chrono::steady_clock;
+using Time=Clock::time_point;
+using namespace std::chrono_literals;
+inline double ms(Time t){return std::chrono::duration<double,std::milli>(Clock::now()-t).count();}
+inline W env(const wchar_t* name,W fallback=L""){
+    auto size=GetEnvironmentVariableW(name,nullptr,0);
+    if(!size)return fallback;
+    W value(size,0);
+    auto n=GetEnvironmentVariableW(name,value.data(),size);
+    if(n>=size)throw std::runtime_error("Environment changed");
+    value.resize(n);
+    return value;
+}
+inline Path binary(){
+    W name(32768,0);
+    auto n=GetModuleFileNameW(nullptr,name.data(),DWORD(name.size()));
+    if(!n || n>=name.size())throw std::runtime_error("No executable path");
+    return Path(name.substr(0,n)).parent_path();
+}
+inline Path home(){return fs::absolute(env(L"SC2_V18_HOME",binary().wstring()));}
+inline Path game(){return fs::absolute(env(L"SC2_INSTALL",LR"(C:\Program Files (x86)\StarCraft II)"));}
+inline Path editor(){return game()/L"Support64"/L"SC2Editor_x64.exe";}
+inline Path library(){return home()/L"bin"/L"SC2EditorCatalog018.dll";}
+inline W lower(W s){for(auto& c:s)if(c>=L'A' && c<=L'Z')c+=32;return s;}
+inline W quote(const W& s){
+    W out=L"\"";
+    unsigned slash=0;
+    for(auto c:s){
+        if(c==L'\\'){++slash;continue;}
+        out.append(c==L'"'?2*slash+1:slash,L'\\');
+        slash=0;out+=c;
+    }
+    out.append(2*slash,L'\\');
+    return out+L'"';
+}
+inline W line(const Words& args){
+    W out;
+    for(auto& a:args){if(!out.empty())out+=L' ';out+=quote(a);}
+    return out;
+}
+inline const Words modes={L"Auto",L"Original",L"Experimental",L"Performance",L"Maximum"};
+inline const Words widths={L"1",L"2",L"4",L"8",L"12"};
+struct Module { const wchar_t *name,*alias,*flag; };
+inline constexpr Module modules[]={
+    {L"Terrain",L"Рельеф",L"-modterrain"},{L"Triggers",L"Триггеры",L"-modtrigger"},
+    {L"Data",L"Данные",L"-moddata"},{L"Text",L"Текст",L"-modtext"},
+    {L"Import",L"Импорт",L"-modimport"},{L"AI",L"ИИ",L"-modai"},
+    {L"UI",L"Интерфейс",L"-modui"},{L"Cutscenes",L"Кат-сцены",L"-modcutscene"},
+    {L"Overview Manager",L"Обзор",L"-modoverview"}
+};
+struct Feature {const wchar_t *name,*title,*variable;};
+inline constexpr Feature features[]={
+    {L"assets",L"Пути ресурсов",L"SC2_V17_ASSETS"},
+    {L"grid",L"Таблица Data",nullptr},
+    {L"links",L"Связи UI и Triggers",L"SC2_V16_LINKS"},
+    {L"jump",L"Переход в Data",nullptr},
+    {L"scene",L"Каталог Cutscenes",nullptr},
+    {L"priority",L"Приоритет команд",L"SC2_V16_COMMANDS"},
+    {L"archive",L"Console → Browse",L"SC2_V17_ARCHIVE"},
+    {L"layout-index",L"UI · сверка индекса",L"SC2_V17_LAYOUT_INDEX"},
+    {L"trigger-index",L"Triggers · сверка индекса",L"SC2_V17_TRIGGER_INDEX"},
+    {L"layout-tree",L"UI · ветви по запросу",L"SC2_V17_LAYOUT_TREE"},
+    {L"trigger-tree",L"Triggers · ветви по запросу",L"SC2_V17_TRIGGER_TREE"},
+    {L"data-index",L"Data · индекс",L"SC2_V17_DATA_INDEX"},
+    {L"data-parallel",L"Data · потоки",L"SC2_V17_DATA_PARALLEL"},
+    {L"data-labels",L"Data · подписи",L"SC2_V16_CELLS"},
+    {L"data-visible",L"Data · видимые строки",L"SC2_V17_DATA_VISIBLE"},
+    {L"map-open",L"Чтение карты",L"SC2_V17_MAP_OPEN"},
+    {L"scene-reuse",L"Повтор каталога",L"SC2_V17_SCENE_REUSE"},
+    {L"captions",L"Подписи деревьев",L"SC2_V18_CAPTIONS"},
+    {L"reserve",L"Резерв памяти",L"SC2_V18_RESERVE"},
+    {L"data-snapshot",L"Снимок Data",L"SC2_V18_SNAPSHOT"},
+    {L"tree-pages",L"Страницы подписей",L"SC2_V18_TREE_PAGES"},
+    {L"tree-params",L"Параметры узлов",L"SC2_V18_TREE_PARAMS"},
+    {L"asset-groups",L"Группы ресурсов",L"SC2_V18_ASSET_GROUPS"},
+    {L"startup-index",L"Индексы при запуске",nullptr}
+};
+inline bool known(const W& text){
+    for(auto& f:features)if(text==f.name)return true;
+    return false;
+}
+inline void require(bool test,const char* why){if(!test)throw std::invalid_argument(why);}
+struct Plan {
+    W mode=L"Auto",module=L"Text";
+    Path map;
+    int workers=0;
+    bool monitor=false,preview=false,preload=false;
+    std::set<W> selected;
+    bool has(const W& feature)const{return selected.count(feature)!=0;}
+    bool extension()const{
+        return selected.size()>size_t(has(L"startup-index"))+size_t(!map.empty() && has(L"map-open"));
+    }
+    const Module& target()const{
+        for(auto& m:modules)if(module==m.name)return m;
+        throw std::invalid_argument("Unknown initial module");
+    }
+    Words command()const{
+        Words cmd={editor().wstring(),L"-product",L"SC2"};
+        if(!map.empty())cmd.insert(cmd.end(),{L"-loadfile",map.wstring(),target().flag});
+        return cmd;
+    }
+    void validate(){
+        require(std::find(modes.begin(),modes.end(),mode)!=modes.end(),"Unknown mode");
+        target();
+        if(!map.empty()){
+            auto ext=lower(map.extension().wstring());
+            require((ext==L".sc2map" || ext==L".sc2mod") && fs::is_regular_file(map),"Expected an existing SC2Map or SC2Mod");
+            map=fs::canonical(map);
+        }
+        if(mode==L"Experimental"){
+            require(!selected.empty(),"Select at least one experiment");
+            if(!workers)workers=2;
+        }else{
+            require(selected.empty() && !workers,"Overrides require Experimental");
+            if(mode==L"Maximum" || mode==L"Performance"){
+                selected={L"layout-tree",L"trigger-tree",L"data-visible",L"priority",L"captions",
+                          L"reserve",L"data-snapshot",L"data-index",L"data-parallel"};
+                workers=mode==L"Maximum"?12:8;
+            }
+        }
+        if(workers)require(std::find(widths.begin(),widths.end(),std::to_wstring(workers))!=widths.end(),"Invalid worker count");
+        for(auto& f:selected)require(known(f),"Unknown experiment");
+        require(!has(L"asset-groups") || has(L"assets"),"asset-groups requires assets");
+        require(!has(L"data-snapshot") || (has(L"data-visible") && has(L"data-parallel")),
+                "data-snapshot requires data-visible and data-parallel");
+        require(!(has(L"captions") || has(L"reserve") || has(L"tree-pages") || has(L"tree-params")) ||
+                has(L"layout-tree") || has(L"trigger-tree"),"Choose layout-tree or trigger-tree");
+        for(W prefix:{L"layout",L"trigger"})
+            require(has(L"links")+has(prefix+L"-tree")+has(prefix+L"-index")<=1,"Conflicting tree modes");
+        require(!preload || preview,"Offline reads require --dry-run");
+    }
+    std::map<W,W> flags()const{
+        std::map<W,W> result;
+        auto put=[&](const W& key,bool on){result[key]=on?L"1":L"0";};
+        for(auto& f:features)if(f.variable)put(f.variable,has(f.name));
+        bool jump=has(L"jump")||has(L"data-index")||has(L"data-parallel");
+        bool first=has(L"grid")||has(L"data-labels")||has(L"data-visible");
+        bool scene=has(L"scene")||has(L"scene-reuse");
+        put(L"SC2_V17_JUMP",jump);put(L"SC2_V16_JUMP",jump);
+        put(L"SC2_V16_FIRST_GRID",first);put(L"SC2_V16_GRID",first||jump);
+        put(L"SC2_SCENE15",scene);put(L"SC2_V14_ASSETS",has(L"assets")||scene);
+        put(L"SC2_V17_BROWSE",has(L"archive"));
+        for(auto key:{L"SC2_ACCEL_CATALOG",L"SC2_V11_DISPATCH",L"SC2_V18_READS",L"SC2_V18_FONT"})put(key,true);
+        for(auto key:{L"SC2_V16_TREE",L"SC2_V14_DISK",L"SC2_V18_METRICS",L"SC2_V17_DATA_AUDIT"})put(key,false);
+        result[L"SC2_V17_WORKERS"]=std::to_wstring(workers);
+        return result;
+    }
+};
+inline Plan parse(const Words& args){
+    Plan p;std::set<W> found;
+    for(size_t i=0;i<args.size();++i){
+        auto arg=args[i];
+        if(arg.substr(0,2)!=L"--"){
+            require(p.map.empty() && !arg.empty(),"Unexpected positional argument");
+            p.map=arg;continue;
+        }
+        require(found.insert(arg).second,"Repeated option");
+        if(arg==L"--monitor"){p.monitor=true;continue;}
+        if(arg==L"--dry-run"){p.preview=true;continue;}
+        if(arg==L"--read-ahead"){p.preload=true;continue;}
+        require(++i<args.size(),"Missing option value");
+        if(arg==L"--module")p.module=args[i];
+        else if(arg==L"--mode")p.mode=args[i];
+        else if(arg==L"--workers"){
+            require(std::find(widths.begin(),widths.end(),args[i])!=widths.end(),"Invalid workers");
+            p.workers=std::stoi(args[i]);
+        }else if(arg==L"--enable"){
+            do{
+                require(known(args[i]) && p.selected.insert(args[i]).second,"Unknown or repeated feature");
+            }while(i+1<args.size() && known(args[i+1]) && ++i);
+        }else throw std::invalid_argument("Unknown option");
+    }
+    p.validate();return p;
+}
+}

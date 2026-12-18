@@ -1,0 +1,290 @@
+#pragma once
+#include "config.hpp"
+
+namespace app {
+struct Handle {
+    HANDLE value;
+    explicit Handle(HANDLE h=nullptr):value(h){}
+    Handle(const Handle&)=delete;
+    Handle& operator=(const Handle&)=delete;
+    explicit operator bool()const{return value && value!=INVALID_HANDLE_VALUE;}
+    ~Handle(){if(*this)CloseHandle(value);}
+};
+struct Library{
+    HMODULE h;
+    explicit Library(const Path& path):h(LoadLibraryExW(path.c_str(),nullptr,LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_SYSTEM32)){}
+    Library(const Library&)=delete;
+    ~Library(){if(h)FreeLibrary(h);}
+    template<class T>T get(const char* name)const{
+        auto proc=h?GetProcAddress(h,name):nullptr;
+        if(!proc)throw std::runtime_error("Missing native library or export");
+        T result;
+        static_assert(sizeof(result)==sizeof(proc));
+        memcpy(&result,&proc,sizeof(result));
+        return result;
+    }
+};
+inline constexpr char supported[]="c31f1ac714f237a0190179f5dbb49298c8e2dbcbda30008297a316b1b18394c4";
+struct Hash {
+    BCRYPT_ALG_HANDLE alg=nullptr;
+    BCRYPT_HASH_HANDLE hash=nullptr;
+    ~Hash(){if(hash)BCryptDestroyHash(hash);if(alg)BCryptCloseAlgorithmProvider(alg,0);}
+};
+inline std::string digest(HANDLE file){
+    Hash h;
+    if(BCryptOpenAlgorithmProvider(&h.alg,BCRYPT_SHA256_ALGORITHM,nullptr,0)<0 ||
+       BCryptCreateHash(h.alg,&h.hash,nullptr,0,nullptr,0,0)<0)throw std::runtime_error("SHA-256 unavailable");
+    std::unique_ptr<BYTE[]> buf(new BYTE[1024*1024]);
+    for(;;){
+        DWORD n=0;
+        if(!ReadFile(file,buf.get(),1024*1024,&n,nullptr))throw std::runtime_error("Read error");
+        if(!n)break;
+        if(BCryptHashData(h.hash,buf.get(),n,0)<0)throw std::runtime_error("Digest update failed");
+    }
+    BYTE raw[32];
+    if(BCryptFinishHash(h.hash,raw,32,0)<0)throw std::runtime_error("Digest failed");
+    std::string out;
+    for(auto byte:raw){
+        static constexpr char hex[]="0123456789abcdef";
+        out+=hex[byte>>4];out+=hex[byte&15];
+    }
+    return out;
+}
+// Hold the file against writes and replacement until CreateProcess returns.
+struct Identity {
+    Handle lock;
+    bool valid=false;
+    explicit Identity(const Path& exe):lock(CreateFileW(exe.c_str(),GENERIC_READ,FILE_SHARE_READ,
+              nullptr,OPEN_EXISTING,FILE_FLAG_SEQUENTIAL_SCAN,nullptr)){
+        if(lock)try{valid=digest(lock.value)==supported;}catch(...){}
+    }
+};
+constexpr uint64_t MiB=1024*1024;
+inline bool local(const Path& path){
+    auto drive=path.root_path().wstring();
+    return drive.size()==3 && drive[1]==L':' && GetDriveTypeW(drive.c_str())==DRIVE_FIXED;
+}
+inline bool ordinary(const Path& path){
+    DWORD attr=GetFileAttributesW(path.c_str());
+    return attr!=INVALID_FILE_ATTRIBUTES && !(attr&(FILE_ATTRIBUTE_DIRECTORY|FILE_ATTRIBUTE_REPARSE_POINT|
+           FILE_ATTRIBUTE_OFFLINE|0x40000|0x400000));
+}
+struct Span {uint64_t offset,length;};
+struct Ranges{
+    uint64_t size,used=0;
+    unsigned matched=0,selected=0;
+    std::set<uint64_t> pages;
+    explicit Ranges(uint64_t bytes):size(bytes){}
+    void add(uint64_t start,uint64_t length){
+        if(start>size || length>size-start)throw std::runtime_error("Invalid MPQ span");
+        if(!length)return;
+        ++matched;
+        if(length>8*MiB)return;
+        auto first=start/4096, last=(start+length-1)/4096;
+        uint64_t extra=0;
+        for(auto i=first;i<=last;++i)if(!pages.count(i))extra+=std::min<uint64_t>(4096,size-i*4096);
+        if(used+extra>8*MiB)return;
+        for(auto i=first;i<=last;++i)pages.insert(i);
+        used+=extra;++selected;
+    }
+    std::vector<Span> merge()const{
+        std::vector<Span> spans;
+        for(auto i:pages){
+            auto start=i*4096,length=std::min<uint64_t>(4096,size-start);
+            if(!spans.empty() && spans.back().offset+spans.back().length==start)spans.back().length+=length;
+            else spans.push_back({start,length});
+        }
+        return spans;
+    }
+};
+struct Storm {
+    Library dll;
+    using Close=bool(WINAPI*)(HANDLE);
+    using Open=bool(WINAPI*)(LPCWSTR,DWORD,DWORD,HANDLE*);
+    using Entry=bool(WINAPI*)(HANDLE,LPCSTR,DWORD,HANDLE*);
+    using Info=bool(WINAPI*)(HANDLE,DWORD,void*,DWORD,DWORD*);
+    using Size=DWORD(WINAPI*)(HANDLE,DWORD*);
+    using Read=bool(WINAPI*)(HANDLE,void*,DWORD,DWORD*,void*);
+    Open open=dll.get<Open>("SFileOpenArchive");
+    Entry entry=dll.get<Entry>("SFileOpenFileEx");
+    Info info=dll.get<Info>("SFileGetFileInfo");
+    Size size=dll.get<Size>("SFileGetFileSize");
+    Read read=dll.get<Read>("SFileReadFile");
+    Close close=dll.get<Close>("SFileCloseArchive"),release=dll.get<Close>("SFileCloseFile");
+    explicit Storm(const Path& file):dll(file){}
+    struct Resource{
+        Close fn; HANDLE value=nullptr;
+        ~Resource(){if(value && value!=INVALID_HANDLE_VALUE)fn(value);}
+    };
+    template<class T>T number(HANDLE file,DWORD field){
+        T out{};
+        if(!info(file,field,&out,sizeof(out),nullptr))throw std::runtime_error("StormLib metadata unavailable");
+        return out;
+    }
+};
+inline std::string asciiLower(std::string name){
+    for(auto& c:name)if(c>='A' && c<='Z')c=char(c+32);
+    return name;
+}
+inline int priority(const std::string& n,const W& m){
+    auto s=asciiLower(n);
+    auto dot=s.rfind('.');
+    auto ext=dot==s.npos?"":s.substr(dot);
+    if((m==L"Terrain" && s.rfind("t3",0)==0) || (m==L"Data" && ext==".xml") ||
+       (m==L"UI" && ext==".sc2layout") || (m==L"Text" && ext==".txt") ||
+       (m==L"Cutscenes" && ext==".sc2cutscene") || (m==L"AI" && ext==".galaxy"))return 0;
+    if(ext==".xml" || ext==".txt" || ext==".galaxy" || ext==".sc2layout" || ext==".sc2cutscene")return 1;
+    return 2;
+}
+inline Ranges mpq(const Path& path,const W& module,uint64_t size,Time deadline){
+    Path dll=env(L"SC2_STORMLIB",(home()/L"bin"/L"StormLib.dll").wstring());
+    if(!dll.is_absolute())throw std::runtime_error("StormLib path must be absolute");
+    Storm s(dll);
+    Storm::Resource archive{s.close};
+    require(s.open(path.c_str(),0,0x100,&archive.value),"Cannot inspect archive");
+    auto header=s.number<uint64_t>(archive.value,5);
+    Ranges ranges(size);
+    ranges.add(header,32);
+    auto tail=std::min<uint64_t>(size,128*1024);
+    ranges.add(size-tail,tail);
+    std::string manifest;
+    {
+        Storm::Resource file{s.release};
+        require(s.entry(archive.value,"(listfile)",0,&file.value),"No file list");
+        DWORD high=0,n=s.size(file.value,&high),got=0;
+        require(!high && n<=2*MiB,"File list too large");
+        manifest.resize(n);
+        require(!n || (s.read(file.value,manifest.data(),n,&got,nullptr) && got==n),"Short file list");
+        require(!n || MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,manifest.data(),int(n),nullptr,0)>0,"Invalid UTF-8");
+        if(manifest.rfind("\xef\xbb\xbf",0)==0)manifest.erase(0,3);
+    }
+    std::vector<std::string> ordered;
+    if(module==L"Triggers")ordered={"Triggers","MapScript.galaxy"};
+    if(module==L"Terrain")ordered={"t3Terrain.xml","Objects"};
+    if(module==L"AI")ordered={"MapScript.galaxy","Triggers"};
+    if(module==L"Overview Manager")ordered={"MapInfo","Objects"};
+    if(module==L"Import")ordered={"(listfile)"};
+    if(module==L"Cutscenes")ordered={"Objects"};
+    ordered.insert(ordered.end(),{"DocumentHeader","DocumentInfo","MapInfo","Preload.xml","MapScript.galaxy",
+                                    "Triggers","Objects","Regions","Attributes","(listfile)"});
+    std::vector<std::string> classes[2];
+    std::istringstream input(manifest);
+    std::string name;
+    unsigned count=0;
+    while(std::getline(input,name)){
+        require(++count<=4096,"Too many archive entries");
+        if(!name.empty() && name.back()=='\r')name.pop_back();
+        if(name.empty() || name.size()>258 || name.find('\0')!=name.npos)continue;
+        int rank=priority(name,module);
+        if(rank<2)classes[rank].push_back(name);
+    }
+    for(auto& group:classes)ordered.insert(ordered.end(),group.begin(),group.end());
+    std::set<std::string> seen;
+    for(auto n:ordered){
+        if(seen.size()>=512)break;
+        if(!seen.insert(asciiLower(n)).second)continue;
+        require(Clock::now()<deadline,"MPQ timeout");
+        std::replace(n.begin(),n.end(),'/','\\');
+        Storm::Resource file{s.release};
+        if(!s.entry(archive.value,n.c_str(),0,&file.value))continue;
+        auto at=s.number<uint64_t>(file.value,49);
+        require(at<=size-header,"Invalid entry offset");
+        ranges.add(header+at,s.number<DWORD>(file.value,52));
+    }
+    return ranges;
+}
+struct Reading {
+    uint64_t bytes=0;
+    unsigned regions=0,matched=0,selected=0;
+    bool complete=false;
+};
+inline Reading warm(const Path& path,const W& module,uint64_t limit,Time deadline,bool map){
+    Reading result;
+    if(!local(path) || !ordinary(path) || Clock::now()>=deadline)return result;
+    Handle f(CreateFileW(path.c_str(),GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,
+                          nullptr,OPEN_EXISTING,FILE_FLAG_OPEN_REPARSE_POINT,nullptr));
+    BY_HANDLE_FILE_INFORMATION a{},b{};
+    if(!f || !GetFileInformationByHandle(f.value,&a) || (a.dwFileAttributes&FILE_ATTRIBUTE_REPARSE_POINT))return result;
+    const auto size=(uint64_t(a.nFileSizeHigh)<<32)|a.nFileSizeLow;
+    if(!size || (!map && size>limit))return result;
+    std::vector<Span> spans;
+    if(map && size>2*MiB){
+        auto ranges=mpq(path,module,size,deadline);
+        result.matched=ranges.matched;result.selected=ranges.selected;
+        spans=ranges.merge();
+    }else spans.push_back({0,size});
+    result.regions=unsigned(spans.size());
+    std::unique_ptr<BYTE[]> buffer(new BYTE[256*1024]);
+    for(auto span:spans){
+        LARGE_INTEGER at{};at.QuadPart=LONGLONG(span.offset);
+        if(!SetFilePointerEx(f.value,at,nullptr,FILE_BEGIN))return result;
+        while(span.length){
+            if(Clock::now()>=deadline)return result;
+            DWORD got=0,n=DWORD(std::min<uint64_t>(256*1024,span.length));
+            if(!ReadFile(f.value,buffer.get(),n,&got,nullptr) || !got)return result;
+            span.length-=got;result.bytes+=got;
+        }
+    }
+    Handle current(CreateFileW(path.c_str(),FILE_READ_ATTRIBUTES,7,nullptr,OPEN_EXISTING,FILE_FLAG_OPEN_REPARSE_POINT,nullptr));
+    result.complete=current && GetFileInformationByHandle(current.value,&b) &&
+        a.dwVolumeSerialNumber==b.dwVolumeSerialNumber && a.nFileIndexLow==b.nFileIndexLow &&
+        a.nFileIndexHigh==b.nFileIndexHigh && a.nFileSizeHigh==b.nFileSizeHigh &&
+        a.nFileSizeLow==b.nFileSizeLow && CompareFileTime(&a.ftLastWriteTime,&b.ftLastWriteTime)==0;
+    return result;
+}
+inline Reading installed(bool index){
+    auto end=Clock::now()+1500ms;
+    auto root=fs::canonical(game());
+    if(!local(root))return {};
+    std::vector<Path> paths;
+    if(index){
+        for(auto& f:fs::directory_iterator(root/L"SC2Data"/L"data")){
+            auto n=f.path().filename().wstring();
+            if(n.size()==14 && lower(n.substr(10))==L".idx")paths.push_back(f.path());
+        }
+        std::sort(paths.begin(),paths.end());
+        if(paths.size()>32)paths.resize(32);
+    }else for(auto n:{L"icuuc52.dll",L"icuin52.dll",L"icudt52.dll"})paths.push_back(root/L"Support64"/n);
+    Reading total;
+    for(auto& p:paths){
+        if(Clock::now()>=end)return total;
+        if(!ordinary(p))continue;
+        auto relative=fs::canonical(p).lexically_relative(root);
+        if(relative.empty() || *relative.begin()==L"..")continue;
+        auto r=warm(p,L"",16*MiB-total.bytes,end,false);
+        total.bytes+=r.bytes;
+        total.regions+=r.regions;
+        if(!r.complete && r.bytes)return total;
+    }
+    total.complete=total.bytes>0;return total;
+}
+struct Startup {
+    std::array<Reading,3> results{};
+    std::future<void> lanes[2];
+    std::atomic<unsigned> next{0};
+    std::vector<unsigned> jobs;
+    Plan plan;
+    explicit Startup(const Plan& p):plan(p){
+        if(!p.map.empty() && p.has(L"map-open"))jobs.push_back(0);
+        if(p.has(L"startup-index") && env(L"SC2_V13_PRELOAD",L"1")==L"1")jobs.insert(jobs.end(),{1,2});
+    }
+    void start()noexcept{
+        for(unsigned i=0;i<std::min({unsigned(jobs.size()),unsigned(plan.workers),2u});++i){
+            try{
+                lanes[i]=std::async(std::launch::async,[this]{
+                    for(;;){
+                        auto at=next.fetch_add(1);
+                        if(at>=jobs.size())break;
+                        auto job=jobs[at];
+                        try{
+                            results[job]=job?installed(job==1):warm(plan.map,plan.module,8*MiB,Clock::now()+2s,true);
+                        }catch(...){results[job]={};}
+                    }
+                });
+            }catch(...){break;}
+        }
+    }
+    void finish(){for(auto& worker:lanes)if(worker.valid())worker.wait();}
+    ~Startup(){finish();}
+};
+}

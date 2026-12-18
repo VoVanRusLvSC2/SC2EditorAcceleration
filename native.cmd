@@ -1,0 +1,45 @@
+@echo off
+setlocal
+cd /d "%~dp0"
+if not defined SC2_V18_HOME set "SC2_V18_HOME=L:\SC2_Acceleration\P279\0.18\cpu\native"
+if not defined SC2_RESEARCH set "SC2_RESEARCH=E:\SK2\Decompilator Blizzards\IDA\SC2Editor-RecoveredCpp\Shared\Research"
+set "OUT=%SC2_V18_HOME%"
+if not exist "%OUT%\bin" mkdir "%OUT%\bin" || exit /b 1
+if not exist "%OUT%\obj" mkdir "%OUT%\obj" || exit /b 1
+for /f "usebackq tokens=*" %%I in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSROOT=%%I"
+if not defined VSROOT exit /b 2
+call "%VSROOT%\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
+set "CC=cl /nologo /utf-8 /std:c++17 /EHsc /O2 /MT /W4 /WX /DUNICODE /D_UNICODE /DSC2_V18 /DSC2_V17"
+set "NATIVE_LINK=/link /Brepro /MANIFEST:EMBED user32.lib shell32.lib comctl32.lib bcrypt.lib comdlg32.lib gdi32.lib"
+if not defined SC2_STORMLIB set "SC2_STORMLIB=%~dp0bin\StormLib.dll"
+if exist "%SC2_STORMLIB%" if /i not "%SC2_STORMLIB%"=="%OUT%\bin\StormLib.dll" (
+    copy /y "%SC2_STORMLIB%" "%OUT%\bin\StormLib.dll" >nul || exit /b 1
+)
+set "TEMP=%OUT%\obj"
+set "TMP=%TEMP%"
+if "%~1"=="fixture" (
+    if not exist "%OUT%\fixture\Support64" mkdir "%OUT%\fixture\Support64" || exit /b 1
+    %CC% src\fixture.cpp /Fo"%TEMP%\fixture.obj" /Fe"%OUT%\fixture\Support64\SC2Editor_x64.exe" %NATIVE_LINK% || exit /b 1
+    exit /b 0
+)
+if "%~1"=="research" goto research
+if "%~1"=="test" goto test
+if "%~1"=="gui" goto gui
+if "%~1"=="dll" goto dll
+%CC% src\cli.cpp /Fo"%TEMP%\cli.obj" /Fe"%OUT%\acceleration018.exe" %NATIVE_LINK% || exit /b 1
+if "%~1"=="cli" exit /b 0
+:dll
+rc /nologo /d SC2_V18 /d SC2_V17 /d CATALOG_DLL /fo "%TEMP%\catalog.res" src\versions.rc || exit /b 1
+%CC% /DSC2_GRID16 /DSC2_INDEX14 /DSC2_SCENE15 /DSC2_ASSET_PREVIEW /LD src\catalog\catalog_controls.cpp "%TEMP%\catalog.res" /Fo"%TEMP%\catalog.obj" /Fe"%OUT%\bin\SC2EditorCatalog018.dll" %NATIVE_LINK% /IMPLIB:"%TEMP%\catalog.lib" || exit /b 1
+if "%~1"=="dll" exit /b 0
+:gui
+rc /nologo /d SC2_V18 /d LAUNCHER_EXE /d FAST_EDITOR /fo "%TEMP%\gui.res" src\versions.rc || exit /b 1
+%CC% src\panel.cpp "%TEMP%\gui.res" /Fo"%TEMP%\panel.obj" /Fe"%OUT%\SC2 Editor Acceleration.exe" %NATIVE_LINK% /SUBSYSTEM:WINDOWS || exit /b 1
+if "%~1"=="gui" exit /b 0
+:test
+%CC% src\bench.cpp /Fo"%TEMP%\bench.obj" /Fe"%OUT%\bench018.exe" %NATIVE_LINK% || exit /b 1
+exit /b 0
+:research
+for %%F in (replay_assets018 replay_activation018 replay_tree018 replay_order018 replay018) do (
+    %CC% /I"%SC2_RESEARCH%" src\catalog\%%F.cpp /Fo"%TEMP%\%%F.obj" /Fe"%OUT%\%%F.exe" || exit /b 1
+)

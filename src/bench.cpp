@@ -1,0 +1,110 @@
+// Standalone CPU checks. No editor or UI callbacks are started by this tool.
+#include "session.hpp"
+#include <cmath>
+
+using namespace app;
+namespace {
+int checked=0;
+void check(bool ok,const char* why){require(ok,why);++checked;}
+void reject(const Words& args){
+    try{parse(args);}catch(const std::invalid_argument&){++checked;return;}
+    throw std::runtime_error("Invalid option accepted");
+}
+const Words names={L"DustlineJunction",L"NightfallEvacuation",L"DangerZone"};
+Path fixture(const Path& root,int i){return root/(names.at(i)+L".SC2Map");}
+void verify(const Path& root){
+    check(!parse({}).extension(),"Auto must stay stock");
+    check(parse({L"--mode",L"Original"}).workers==0,"Stock workers");
+    check(parse({L"--mode",L"Performance"}).workers==8,"Performance workers");
+    check(parse({L"--mode",L"Maximum"}).workers==12,"Maximum workers");
+    reject({L"--workers",L"2"});reject({L"--mode",L"Experimental"});
+    reject({L"--mode",L"Experimental",L"--enable",L"asset-groups"});
+    reject({L"--mode",L"Experimental",L"--enable",L"data-snapshot",L"data-visible"});
+    reject({L"--mode",L"Experimental",L"--enable",L"layout-tree",L"layout-index"});
+    reject({L"--mode",L"Experimental",L"--enable",L"links",L"trigger-tree"});
+    reject({L"--mode",L"Experimental",L"--enable",L"tree-pages"});
+    reject({L"--mode",L"Experimental",L"--enable",L"grid",L"grid"});
+    reject({L"--mode",L"Experimental",L"--enable",L"test"});
+    reject({L"--module",L"Fake"});reject({L"--read-ahead"});
+    reject({L"--mode",L"Experimental",L"--workers",L"3",L"--enable",L"jump"});
+    for(auto& f:features){
+        Words args={L"--mode",L"Experimental",L"--enable",f.name};
+        W k=f.name;
+        if(k==L"asset-groups")args.push_back(L"assets");
+        if(k==L"data-snapshot"){args.push_back(L"data-parallel");args.push_back(L"data-visible");}
+        if(k==L"tree-params" || k==L"reserve" || k==L"captions" || k==L"tree-pages")args.push_back(L"layout-tree");
+        auto p=parse(args);
+        check(p.has(k) && p.extension()==(k!=L"startup-index"),"Incorrect extension policy");
+        if(f.variable)check(p.flags().at(f.variable)==L"1","Missing switch");
+    }
+    Words quoted={L"app.exe",L"C:\\Моя карта\\a.SC2Map",L"",L"with \"quotes\"",L"end\\"};
+    int argc=0;
+    auto argv=CommandLineToArgvW(line(quoted).c_str(),&argc);
+    check(argv && Words(argv,argv+argc)==quoted,"Command line roundtrip");
+    LocalFree(argv);
+    check(label(L"Триггеры - Пример - StarCraft II Editor")==L"Triggers","Russian module");
+    check(label(L"Archive Browser")==L"Browse","Browser title");
+    check(label(L"Unknown").empty(),"Unexpected title");
+    Ranges r(8200);
+    r.add(0,1);r.add(2,1);r.add(4090,12);r.add(8199,1);
+    check(r.merge().size()==1 && r.used==8200 && r.selected==4,"Page merge");
+    Ranges cap(12*MiB);
+    cap.add(0,8*MiB);cap.add(8*MiB,1);cap.add(0,4096);
+    check(cap.used==8*MiB && cap.selected==2,"Read cap");
+    bool thrown=false;
+    try{r.add(8199,2);}catch(const std::runtime_error&){thrown=true;}
+    check(thrown,"Bounds");
+    check(Identity(editor()).valid,"Unknown editor digest");
+    check(!Identity(library()).valid,"Wrong image accepted");
+    Library dll(library());
+    check(dll.get<HOOKPROC>("EditorLayoutTest") && dll.get<HOOKPROC>("EditorCommands16"),"Missing exports");
+    for(int i=0;i<3;++i){
+        auto path=fixture(root,i);
+        Handle input(CreateFileW(path.c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,0,nullptr));
+        check(bool(input),"Missing map");
+        auto before=digest(input.value);
+        for(auto& m:modules){
+            auto p=parse({path,L"--module",m.name,L"--mode",L"Experimental",L"--enable",L"map-open"});
+            check(!p.extension() && p.command().back()==m.flag,"Direct map launch");
+            auto data=warm(path,m.name,8*MiB,Clock::now()+2s,true);
+            check(data.complete && data.bytes<=8*MiB && data.selected==data.matched,"Short read");
+            std::wcout<<names[i]<<L","<<m.name<<L","<<data.bytes<<L","<<data.regions<<L","<<data.matched<<L","<<data.selected<<L"\n";
+        }
+        check(SetFilePointerEx(input.value,{},nullptr,FILE_BEGIN) && before==digest(input.value),"Map changed");
+    }
+    std::wcout<<L"OK "<<checked<<L"\n";
+}
+void startup(const Path& root,int pairs){
+    std::wcout<<L"mode,pair,workers,ms,index,runtime,archive\n";
+    for(int pair=1;pair<=pairs;++pair){
+        for(int k=0;k<2;++k)for(bool map:{false,true}){
+            int lanes=(pair%2==1)?k+1:2-k;
+            Plan p;
+            p.mode=L"Experimental";p.selected={L"startup-index",L"map-open"};p.workers=lanes;
+            if(map)p.map=fixture(root,2);
+            p.validate();
+            auto begin=Clock::now();
+            Startup tasks(p);
+            tasks.start();tasks.finish();
+            auto elapsed=ms(begin);
+            auto& out=tasks.results;
+            require(out[1].complete && out[2].complete && (!map || out[0].complete),"Incomplete startup job");
+            std::wcout<<(map?L"map":L"install")<<L","<<pair<<L","<<lanes<<L","<<elapsed<<L","
+                      <<out[1].bytes<<L","<<out[2].bytes<<L","<<out[0].bytes<<L"\n";
+        }
+    }
+}
+}
+int wmain(int argc,wchar_t** argv){
+    try{
+        require(argc==3 || argc==4,"bench018 verify FIXTURES | startup FIXTURES [PAIRS]");
+        W cmd=argv[1];
+        if(cmd==L"verify" && argc==3)verify(argv[2]);
+        else if(cmd==L"startup"){
+            int pairs=argc==4?std::stoi(argv[3]):20;
+            require(pairs>=1 && pairs<=1000,"Invalid pairs");
+            startup(argv[2],pairs);
+        }else throw std::invalid_argument("Unknown CPU test");
+        return 0;
+    }catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}
+}

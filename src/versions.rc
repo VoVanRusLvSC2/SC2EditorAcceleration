@@ -1,0 +1,83 @@
+#include <winver.h>
+#ifdef LAUNCHER_EXE
+#define INTERNAL "SC2EditorAcceleration"
+#define DESC "SC2 Editor Acceleration launcher"
+#ifdef FAST_EDITOR
+#ifdef WARM_START
+#define BINARY "SC2 Editor Warm Start.exe"
+#else
+#define BINARY "SC2 Editor Acceleration.exe"
+#endif
+#else
+#define BINARY "SC2EditorAccelerator.exe"
+#endif
+#elif defined(CATALOG_DLL)
+#define INTERNAL "SC2EditorCatalog"
+#define DESC "Galaxy Editor catalog controls"
+#ifdef SC2_V18
+#define BINARY "SC2EditorCatalog018.dll"
+#elif defined(SC2_V17)
+#define BINARY "SC2EditorCatalog17.dll"
+#else
+#define BINARY "SC2EditorCatalog.dll"
+#endif
+#else
+#define INTERNAL "SC2EditorAccelerator"
+#define DESC "SC2 document indexing, search and preview"
+#define BINARY "SC2EditorAccelerator.dll"
+#endif
+1 VERSIONINFO
+#ifdef SC2_V18
+FILEVERSION 0,18,0,0
+PRODUCTVERSION 0,18,0,0
+#define SC2_VERSION "0.18.0.0\0"
+#elif defined(SC2_V17)
+FILEVERSION 17,0,0,0
+PRODUCTVERSION 17,0,0,0
+#define SC2_VERSION "17.0.0.0\0"
+#else
+FILEVERSION 16,0,0,0
+PRODUCTVERSION 16,0,0,0
+#define SC2_VERSION "16.0.0.0\0"
+#endif
+FILEFLAGSMASK 0x3fL
+FILEFLAGS 0
+FILEOS VOS_NT_WINDOWS32
+#ifdef LAUNCHER_EXE
+FILETYPE VFT_APP
+#else
+FILETYPE VFT_DLL
+#endif
+FILESUBTYPE 0
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904b0"
+    BEGIN
+      VALUE "FileDescription", DESC "\0"
+      VALUE "FileVersion", SC2_VERSION
+      VALUE "InternalName", INTERNAL "\0"
+      VALUE "OriginalFilename", BINARY "\0"
+      VALUE "ProductName", "SC2 Editor Acceleration\0"
+      VALUE "ProductVersion", SC2_VERSION
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END
+#ifdef CATALOG_DLL
+#include <windows.h>
+160 DIALOGEX 0,0,290,206
+STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Data - Quick jump"
+FONT 10, "Segoe UI"
+BEGIN
+    EDITTEXT 161, 9, 9, 272, 16, ES_AUTOHSCROLL
+    LISTBOX 162, 9, 31, 272, 139, LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_TABSTOP | WS_BORDER
+    LTEXT "", 163, 9, 182, 134, 15
+    DEFPUSHBUTTON "Go to", IDOK, 147, 177, 64, 20
+    PUSHBUTTON "Cancel", IDCANCEL, 217, 177, 64, 20
+END
+#endif
