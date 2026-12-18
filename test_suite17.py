@@ -1,4 +1,6 @@
 import unittest
+from unittest.mock import patch
+import foreground17 as fg
 
 import bench17
 import suite17
@@ -47,6 +49,28 @@ class Suite(unittest.TestCase):
         b["endToEnd"]=4
         b["activated"]=False
         with self.assertRaisesRegex(ValueError,"primary"):pair(set())
+
+    def test_tree_digest(self):
+        class Tree:
+            branches={0:[10,20],10:[30,40]}
+            def children(self,parent=0):return iter(self.branches.get(parent,()))
+            def label(self,item):return "same" if item in (20,40) else str(item)
+        tree=Tree()
+        with patch.object(fg.ui,"NativeTree",return_value=tree), \
+             patch.object(fg.ui,"children",return_value=[11]), \
+             patch.object(fg.ui,"cls",return_value="SysTreeView32"), \
+             patch.object(fg.ui,"control_id",return_value=18), \
+             patch.object(fg.ui,"pid_of",return_value=99), \
+             patch.object(fg.ui,"tree_message",return_value=4), \
+             patch.object(fg.gui,"GetForegroundWindow",return_value=5):
+            def read():return fg.content_digest(5,"UI",lambda:None)
+            before=read()
+            tree.branches={0:[10,20],10:[30],20:[40]}
+            self.assertNotEqual(before,read())
+            tree.branches={0:[10],10:[10]}
+            with self.assertRaisesRegex(ValueError,"duplicate"):read()
+            tree.branches={0:[10,20]}
+            with self.assertRaisesRegex(ValueError,"length"):read()
 
     def test_fallback(self):
         self.assertFalse(activation("Triggers","scene-eager,3344,0\ntrigger17-built,3344,3344"))

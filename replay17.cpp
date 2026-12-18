@@ -6,7 +6,10 @@
 #include "objects215.hpp"
 #include "objects269.hpp"
 #include "objects279.hpp"
+#include "objects797.hpp"
+#include "objects814.hpp"
 #include <iostream>
+#include <cstring>
 #include <chrono>
 #include <tuple>
 #include <array>
@@ -193,8 +196,52 @@ static void workers(){
         }
     }
 }
+// Invoke the recovered two layers with mock UI events. A child being
+// unchanged only eliminates its own refresh, not its parent's notifications.
+static void triggerContracts(){
+    using U=uint32_t;
+    struct Events {
+        const trigger797::ElementView* view=nullptr;
+        triggers814::Child child{};
+        unsigned allocations=0,updates=0,finished=0,slot43s=0,slot64s=0;
+        uint64_t allocate(U size){check(size>0);return ++allocations;}
+        uint64_t construct(U,uint64_t p,U,U){return p;}
+        void attach(uint64_t){}
+        void context(uint64_t,uint64_t ctx,int){child.attach(ctx,false,*this);}
+        void enable(uint64_t,uint8_t v){child.setFlag(v,*this);}
+        uint64_t target(){return 1;}
+        int query(uint64_t ctx,int id,uint64_t* arg){check(ctx==7 && id==12 && *arg==2);return 1;}
+        uint8_t apply(uint64_t,int value){return uint8_t(value);}
+        void slot(int s){if(s==64)++slot64s;}
+        void update(uint64_t,const U* p){
+            ++updates;
+            triggers814::Words words{};
+            static_assert(sizeof(words)==68);
+            // The input starts at the 4-byte subtype followed by 64 state bytes.
+            words[0]=*p;
+            check(view && p==&view->subtype);
+            std::memcpy(words.data()+1,view->state,64);
+            child.update(words,*this);
+        }
+        void slot43(){++slot43s;}
+        void finish(){++finished;}
+    };
+    for(U k=0;k<23;++k){
+        trigger797::ElementView v{};
+        v.context=7;
+        if(k<14)v.kind=k;else v.subtype=k-13;
+        v.state[24]=std::byte{1};
+        Events e;e.view=&v;
+        v.refresh(e);v.refresh(e);
+        check(v.cache[k]!=0 && e.allocations==1 && e.updates==2 && e.slot64s==1);
+        check(e.finished==2 && e.slot43s==2 && e.child.mirror[0]==1);
+        v.state[24]=std::byte{2};v.refresh(e);
+        check(e.slot64s==2 && e.finished==3 && e.slot43s==3 && e.child.mirror[0]==2);
+    }
+    std::cout<<"trigger_slots,23,refreshes,69,child_notifications,46\n";
+}
 int main(int argc,char** argv){
     if(argc!=2)return 2;
-    try{localization(argv[1]);registry();workers();}
+    try{localization(argv[1]);registry();triggerContracts();workers();}
     catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}
 }
