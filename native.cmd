@@ -22,6 +22,10 @@ if "%~1"=="fixture" (
     %CC% src\fixture.cpp /Fo"%TEMP%\fixture.obj" /Fe"%OUT%\fixture\Support64\SC2Editor_x64.exe" %NATIVE_LINK% || exit /b 1
     exit /b 0
 )
+if "%~1"=="trace" (
+    %CC% src\catalog\trace17.cpp /Fo"%TEMP%\trace17.obj" /Fe"%OUT%\trace17.exe" /link /Brepro advapi32.lib || exit /b 1
+    exit /b 0
+)
 if "%~1"=="research" goto research
 if "%~1"=="test" goto test
 if "%~1"=="gui" goto gui

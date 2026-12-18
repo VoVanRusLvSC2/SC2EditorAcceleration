@@ -67,6 +67,22 @@ void browse(HWND h){
 }
 Plan selected;
 bool launch=false;
+bool checking=false;
+bool controlsOK(HWND h){
+    if(IsWindowVisible(h) || choice(h,Mode)!=0 || choice(h,First)!=3 ||
+       choice(h,Workers)!=1 || IsWindowEnabled(GetDlgItem(h,Workers)))return false;
+    for(int mode=0;mode<int(modes.size());++mode){
+        SendDlgItemMessageW(h,Mode,CB_SETCURSEL,mode,0);refresh(h);
+        if(bool(IsWindowEnabled(GetDlgItem(h,Workers)))!=(mode==2))return false;
+        for(int i=0;i<int(std::size(features));++i){
+            auto child=GetDlgItem(h,Feature0+i);
+            if(!child || bool(IsWindowEnabled(child))!=(mode==2))return false;
+            RECT r{};GetWindowRect(child,&r);
+            if(r.right<=r.left || r.bottom<=r.top)return false;
+        }
+    }
+    return SendDlgItemMessageW(h,First,CB_GETCOUNT,0,0)==std::size(modules);
+}
 void submit(HWND h){
     Plan p;
     std::vector<wchar_t> path(32768);
@@ -103,7 +119,7 @@ LRESULT CALLBACK window(HWND h,UINT message,WPARAM wp,LPARAM lp){
         case WM_DESTROY:PostQuitMessage(0);return 0;
         }
     }catch(const std::exception& e){
-        MessageBoxA(h,e.what(),"SC2 Editor Acceleration",MB_ICONERROR);
+        if(!checking)MessageBoxA(h,e.what(),"SC2 Editor Acceleration",MB_ICONERROR);
         return message==WM_CREATE?-1:0;
     }
     return DefWindowProcW(h,message,wp,lp);
@@ -115,7 +131,8 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
         int argc=0;auto args=CommandLineToArgvW(GetCommandLineW(),&argc);
         if(!args)return 2;
         app::Words flags(args+1,args+argc);LocalFree(args);
-        if(!flags.empty())return app::run(app::parse(flags),started);
+        checking=flags==Words{L"--check-panel"};
+        if(!flags.empty() && !checking)return app::run(app::parse(flags),started);
         SetProcessDPIAware();
         auto dc=GetDC(nullptr);dpi=GetDeviceCaps(dc,LOGPIXELSY);ReleaseDC(nullptr,dc);
         RECT desktop{};SystemParametersInfoW(SPI_GETWORKAREA,0,&desktop,0);
@@ -128,6 +145,11 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
         HWND h=CreateWindowExW(WS_EX_CONTROLPARENT,cls.lpszClassName,L"SC2 Editor Acceleration · 0.18 Preview",
           style,CW_USEDEFAULT,CW_USEDEFAULT,rect.right-rect.left,rect.bottom-rect.top,nullptr,nullptr,instance,nullptr);
         if(!h)return 2;
+        if(checking){
+            bool ok=controlsOK(h);
+            DestroyWindow(h);DeleteObject(normal);DeleteObject(headline);
+            return ok?0:4;
+        }
         ShowWindow(h,SW_SHOWNORMAL);
         MSG msg{};
         while(GetMessageW(&msg,nullptr,0,0)>0){
@@ -135,5 +157,5 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
         }
         DeleteObject(normal);DeleteObject(headline);
         return launch?app::run(selected,app::Clock::now()):0;
-    }catch(const std::exception& e){MessageBoxA(nullptr,e.what(),"SC2 Editor Acceleration",MB_ICONERROR);return 2;}
+    }catch(const std::exception& e){if(!checking)MessageBoxA(nullptr,e.what(),"SC2 Editor Acceleration",MB_ICONERROR);return 2;}
 }

@@ -18,7 +18,7 @@ inline W title(HWND h){
 }
 struct Report {
     Time start;
-    std::ofstream out;
+    std::ofstream out,summary;
     W marks;
     Report(bool enabled,Time began):start(began){
         if(!enabled)return;
@@ -28,6 +28,10 @@ struct Report {
         marks=base.wstring()+L".csv";
         out.open(base.wstring()+L".jsonl");
         if(!out)throw std::runtime_error("Cannot write observations");
+        summary.open(base.wstring()+L"-RU.txt");
+        summary<<"\xef\xbb\xbfSC2 Editor Acceleration 0.18\n"
+               <<"Время в миллисекундах от запуска до ответа активного окна.\n"
+               <<"Отклик не подтверждает заполнение данных и возможность редактирования.\n\n"<<std::flush;
     }
     void event(const char* type,const std::string& extra={}){
         if(out.is_open())out<<"{\"event\":\""<<type<<"\",\"sinceLaunchMs\":"<<ms(start)<<extra<<"}\n"<<std::flush;
@@ -62,9 +66,12 @@ struct Report {
             if(SendMessageTimeoutW(h,WM_NULL,0,0,SMTO_ABORTIFHUNG,50,&result) &&
                 GetGUIThreadInfo(tid,&info) && info.hwndActive==h && title(h)==caption){
                 event("window-replied",fields+",\"sinceSeenMs\":"+std::to_string(ms(began)));
+                summary<<ascii<<(seen.count(name)?" · повторный показ":" · первое наблюдение")
+                       <<" · от запуска "<<ms(start)<<" мс · после появления "<<ms(began)<<" мс\n"<<std::flush;
                 seen.insert(name);replied=true;
             }
         }
+        if(seen.empty())summary<<"Ответов распознанных окон не зафиксировано.\n";
         event("session-ended");
     }
 };
@@ -124,7 +131,8 @@ inline int run(const Plan& plan,Time start){
     bool valid=false;
     if(extended){
         identity=std::make_unique<Identity>(exe);
-        valid=identity->valid && fs::is_regular_file(library());
+        std::error_code ec;
+        valid=identity->valid && fs::is_regular_file(library(),ec);
         report.event(valid?"compatible":"extension-unavailable");
         if(valid && !plan.preview){
             try{
