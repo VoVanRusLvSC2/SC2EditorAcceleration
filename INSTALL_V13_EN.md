@@ -1,12 +1,12 @@
-# V13.1 first-window comparison
+# 0.13.1 first-window comparison
 
 After setup, run **Compare All Windows.cmd** on a local map copy. Confirm each run individually. Leave the Editor in front without input until notified, then close without saving. The test visibly opens available modules in sequence using the Editor menu. Normal launcher behavior remains manual.
 
 The first pair starts in Text (Original then V13.1). In the development build the second starts in Triggers (V13.1 then Original). Complete four launches to time Text separately. See V13 Reports/Windows-*.txt. Start includes launching with the map. Window times span command dispatch through first responsive active document with 150 ms follow-up confirmation excluded. Polling interval is 25 ms plus checks. The development build verifies stable control and row counts. Terrain and AI may omit the filename and require an existing confirmed document in this process. This cannot prove content readiness. Already visible windows and unavailable commands are skipped. The comparison excludes mismatched prior module sequences. Activity can interrupt the run. OS caches are retained.
 
-SC2_V131_EARLY=0 restores V13 batching. Small trees can regress. [All control measurements](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/tree/v13.1/evidence-v131). Full live sessions remain unverified.
+SC2_V131_EARLY=0 restores V13 batching. Small trees can regress. [All control measurements](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/tree/v0.13.1/evidence-v131). Full live sessions remain unverified.
 
-# SC2 Editor Acceleration V13 preview
+# SC2 Editor Acceleration 0.13 preview
 
 Use a copy of your map and keep the previous version separately. V13 has no live Editor timing or shutdown validation yet. A previous V11 run stopped at an unidentified exit dialog.
 
@@ -24,4 +24,4 @@ See V13 Reports/Compare-*.txt for individual times and ratios of medians over co
 
 Ordinary sessions save local reports in V13 Reports. SC2_V13_REPORT=0 disables those reports. SC2_V13_PRELOAD=0 disables parallel installation reads. SC2_V12_MAP_READ=0 disables direct launcher map reads. SC2_V13_DENSE=0 restores flat-only batching. SC2_ACCEL_CATALOG=0 disables the native extension.
 
-[Benchmarks and limitations](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/tree/v13/evidence-v13)
+[Benchmarks and limitations](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/tree/v0.13/evidence-v13)

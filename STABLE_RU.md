@@ -1,4 +1,4 @@
-# SC2 Editor Acceleration V17 Preview · CPU
+# SC2 Editor Acceleration 0.17 Preview · CPU
 
 Ветка `codex/v17-stable` создана от `2f6362c`. Релиза Stable пока нет. В режиме Auto редактор запускается штатно. Тестовые DLL не устанавливаются в каталог игры.
 
