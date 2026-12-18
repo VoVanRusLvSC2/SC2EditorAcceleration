@@ -104,6 +104,20 @@ def main():
         process=subprocess.Popen(cmd,cwd=Path(cmd[0]).parent)
         if opts.monitor:monitor(process.pid,started,catalog_launch.record,identify=window_label)
         return
+    # Map-only read-ahead has no in-process component. Launch the stock
+    # command immediately and avoid preparing a DLL that would only measure
+    # future File/Open dialogs. Keep the optional monitored path below.
+    if opts.map and set(features)=={"map-open"} and not opts.monitor:
+        from opening_io import prepare
+        if opts.preload:warm_install(catalog_launch.record)
+        stop=prepare(opts.map,catalog_launch.record)
+        try:
+            process=subprocess.Popen(cmd,cwd=Path(cmd[0]).parent)
+            try:process.wait(timeout=2)
+            except subprocess.TimeoutExpired:pass
+        finally:
+            stop.set()
+        return
     os.environ.update(settings(features,opts.workers))
     print("V17 Experimental",*features,flush=True)
     if not opts.monitor:

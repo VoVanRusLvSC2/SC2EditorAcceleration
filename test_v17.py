@@ -55,6 +55,23 @@ class Guard(unittest.TestCase):
                     run.assert_called_once_with(command,cwd=Path(command[0]).parent)
                     registered.assert_not_called()
 
+    def test_map_only_launch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            doc=Path(tmp)/"test map.SC2Map"
+            doc.touch()
+            args=["launcher",str(doc),"--module","Cutscenes","--mode","Experimental","--enable","map-open"]
+            cmd=app.command(doc,"Cutscenes")
+            with patch.object(sys,"argv",args),patch("opening_io.prepare") as prepare, \
+                 patch.object(app.subprocess,"Popen") as run,patch.object(app,"OpeningIdentity") as identity, \
+                 patch.object(app.catalog_launch,"start_editor") as registered:
+                run.return_value.wait.side_effect=app.subprocess.TimeoutExpired(cmd,2)
+                app.main()
+                run.assert_called_once_with(cmd,cwd=Path(cmd[0]).parent)
+                prepare.assert_called_once_with(doc,app.catalog_launch.record)
+                prepare.return_value.set.assert_called_once()
+                registered.assert_not_called()
+                identity.assert_not_called()
+
     def test_personal_report(self):
         import json
         import primary17
