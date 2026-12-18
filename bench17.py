@@ -51,6 +51,12 @@ def validate(a,b):
             if (name not in SCENARIOS or [s["name"] for s in r["samples"]]!=expected
                     or r["samples"][-1]["check"]!="priority-action"):
                 raise ValueError("wrong priority workflow")
+        if any(s["name"]=="File/Open" for s in r["samples"]):
+            last=r["samples"][-1]
+            if ([s["name"] for s in r["samples"]]!=["Text","Triggers","File/Open"]
+                    or last.get("check")!="active-map" or not last.get("command")
+                    or not last.get("cycles") or len(last["evidence"][0])!=64):
+                raise ValueError("unverified second document")
         if r["actions"] and "Data" in r["modules"]:
             expected=["Actors","Effects","Abilities","Behaviors","Models","Weapons","Validators","Units",
                       "search","clear","fields","XML View","Table View"]
@@ -75,6 +81,7 @@ def validate(a,b):
     if len(a["samples"])!=len(b["samples"]):
         raise ValueError("missing action")
     for x,y in zip(a["samples"],b["samples"]):
+        if x["name"]=="File/Open" and x["command"]!=y["command"]:raise ValueError("different open command")
         if x.get("xml_before")!=y.get("xml_before"):
             raise ValueError("different starting view")
         for key in ("name","check","evidence"):
@@ -218,6 +225,9 @@ def verify():
 
 
 def baseline(opts):
+    target=getattr(opts,"open_map",None)
+    if target and (opts.scenario or opts.modules is not None or opts.actions or opts.reopen or opts.browse):
+        raise ValueError("--open-map uses the dedicated Text → Triggers → File/Open workflow")
     if opts.scenario and (opts.actions or opts.reopen or opts.browse or opts.modules is not None):
         raise ValueError("use one scenario per fresh process")
     if opts.variant=="v17+archive" and not opts.browse:
@@ -242,6 +252,7 @@ def baseline(opts):
         args=[sys.executable,"-X","utf8","-B",ROOT/"live17.py",folder,opts.map.resolve(),variant,"--dll",DLL]
         args.extend(["--backend",opts.backend])
         if opts.scenario:args.extend(["--scenario",opts.scenario])
+        if target:args.extend(["--open-map",target.resolve(strict=True)])
         if opts.etw:args.append('--etw')
         if opts.actions:args.append("--actions")
         if opts.reopen:args.append("--reopen")
@@ -270,6 +281,7 @@ def main():
     diagnostic.set_defaults(actions=False,reopen=False,browse=False,modules=None,etw=True,pairs=0)
     run=subs.add_parser("baseline")
     run.add_argument("--scenario",choices=SCENARIOS)
+    run.add_argument("--open-map",type=Path,help="second private archive in the same instance")
     run.add_argument("--backend",choices=("legacy","vulkan"),default="legacy")
     run.add_argument("--map",type=Path,default=DUST)
     run.add_argument("--etw",action="store_true")
@@ -294,6 +306,7 @@ def main():
         return gate(opts,validate,digest)
     if opts.action=="baseline":
         if opts.suite:
+            if opts.open_map:parser.error("--open-map requires a separate series")
             from suite17 import run as suite
             return suite(opts,validate,digest)
         if opts.primary or opts.cold:parser.error("--primary / --cold require --suite priority")

@@ -36,6 +36,10 @@ def run(args):
     from priority17 import first_use, CATEGORIES as TARGETS
     if args.scenario:
         args.modules=["Data" if args.scenario in TARGETS else args.scenario]
+    if args.open_map:
+        if args.scenario or args.actions or args.reopen or args.browse or args.console:
+            raise ValueError("use a separate map opening workflow")
+        args.modules=["Triggers"]
     folder = args.folder.resolve()
     lab.directory = folder
     lab.toolkit.SDK = lab.ROOT/".work/sdk-lab15"
@@ -73,7 +77,7 @@ def run(args):
         save()
         return 2
 
-    def measure(pid,desk,started):
+    def measure(pid,desk,started,worker=None):
         bg.attach(pid)
         def record(name,elapsed,evidence,kind,**extra):
             sample = dict(name=name,seconds=round(elapsed,5),evidence=evidence,check=kind,
@@ -181,6 +185,9 @@ def run(args):
                     def action(label,t,*parts):
                         record(label,t,parts[:-2],"data-action",cycles=parts[-1])
                     data16.data_actions(base,pid,action,lambda k:ui.pid_of(k)==pid,responsive,CATEGORIES)
+            if args.open_map:
+                from map_open17 import measure_map
+                measure_map(args.open_map,args.backend,pid,base,worker,record,folder)
             if args.console or args.browse:
                 choices=[x[-2] for x in menu_lines(m.get_menu(base)) if x[:-2]==["Window","Console"] and not x[-1]]
                 if len(choices)!=1 or ui.pid_of(base)!=pid:
@@ -267,7 +274,7 @@ def run(args):
         from profile17 import profile
         result["instrumented"]=args.etw or os.getenv("SC2_V17_DATA_AUDIT")=="1"
         with profile(folder.parent,args.etw and not args.scenario):
-            lab.run(path, folder/'asset-test.dat' if dll else None, backend=args.backend)
+            lab.run(path, folder/'asset-test.dat' if dll else None, backend=args.backend,expose_worker=bool(args.open_map))
         result["complete"]=True
         trace=(folder/"trace.txt").read_text(encoding="utf8")
         result["valid"]=bg.valid and "closed True" in trace
@@ -300,6 +307,7 @@ if __name__=="__main__":
     p.add_argument("--scenario",choices=SCENARIOS)
     p.add_argument("--etw",action="store_true")
     p.add_argument("--browse",action="store_true")
+    p.add_argument("--open-map",type=Path)
     p.add_argument("--console",action="store_true")
     p.add_argument("--actions",action="store_true")
     p.add_argument("--reopen",action="store_true")
