@@ -31,7 +31,41 @@ struct DataCatalogIndex17 {
     std::unordered_map<Id,Positions> byId;
     std::unordered_map<std::string,Positions> byType;
     std::unordered_map<std::wstring,Positions> byName;
-    std::vector<Positions> children,reverse;
+    // Compressed sparse rows. The fill cursors advance in original partition
+    // order, including duplicates. Empty rows require no heap allocation.
+    struct Graph {
+        std::vector<size_t> offsets;
+        Positions entries;
+        struct Slice {
+            Positions::const_iterator first,last;
+            auto begin()const{return first;}
+            auto end()const{return last;}
+        };
+        Slice operator[](size_t i)const{
+            return {entries.begin()+offsets.at(i),entries.begin()+offsets.at(i+1)};
+        }
+        size_t size()const{return offsets.empty()?0:offsets.size()-1;}
+        bool operator==(const Graph& rhs)const{return offsets==rhs.offsets && entries==rhs.entries;}
+        template<class Parts,class Member>
+        void build(size_t n,const Parts& parts,Member edges,Ticket ticket){
+            offsets.assign(n+1,0);
+            for(auto& part:parts){
+                if(ticket.stale())throw std::runtime_error("obsolete");
+                for(auto [from,to]:part.*edges){
+                    if(from>=n || to>=n)throw std::invalid_argument("bad position");
+                    ++offsets[from+1];
+                }
+            }
+            for(size_t i=1;i<=n;++i)offsets[i]+=offsets[i-1];
+            entries.resize(offsets.back());
+            auto cursor=offsets;
+            for(auto& part:parts){
+                if(ticket.stale())throw std::runtime_error("obsolete");
+                for(auto [from,to]:part.*edges)entries[cursor[from]++]=to;
+            }
+        }
+    };
+    Graph children,reverse;
     std::unordered_map<std::string,std::unordered_map<std::string,Ordinal>> fieldIndex;
     struct Part {
         size_t begin=0,end=0;
@@ -62,7 +96,9 @@ struct DataCatalogIndex17 {
     }
     template<class Map> static void merge(Map& destination,Map& part){
         for(auto& [key,values]:part){
-            auto& rows=destination[key];
+            auto [it,inserted]=destination.try_emplace(key,std::move(values));
+            if(inserted)continue;
+            auto& rows=it->second;
             rows.insert(rows.end(),values.begin(),values.end());
         }
     }
@@ -71,19 +107,21 @@ struct DataCatalogIndex17 {
     explicit DataCatalogIndex17(Source data,std::vector<Part> parts,Ticket ticket):source(std::move(data)){
         if(!source || ticket.stale() || source->objects.size()>500000)throw std::invalid_argument("missing snapshot");
         auto n=source->objects.size();
-        children.resize(n);reverse.resize(n);
+        byType.reserve(source->fields.size());
         size_t expected=0;
         for(auto& part:parts){
             if(ticket.stale() || part.begin!=expected || part.end<part.begin || part.end>n)
                 throw std::invalid_argument("invalid partition");
             expected=part.end;
             merge(byId,part.ids);merge(byType,part.types);merge(byName,part.labels);
-            for(auto [parent,i]:part.parents)children.at(parent).push_back(i);
-            for(auto [to,i]:part.edges)reverse.at(to).push_back(i);
         }
         if(expected!=n)throw std::invalid_argument("incomplete partition");
+        children.build(n,parts,&Part::parents,ticket);
+        reverse.build(n,parts,&Part::edges,ticket);
+        fieldIndex.reserve(source->fields.size());
         for(auto& [kind,fields]:source->fields){
             auto& map=fieldIndex[kind];
+            map.reserve(fields.size());
             for(Ordinal i=0;i<fields.size();++i)
                 if(!map.emplace(fields[i].name,i).second)throw std::invalid_argument("ambiguous field");
         }
@@ -105,8 +143,8 @@ struct DataCatalogIndex17 {
             if(i>=seen.size())return {};
             if(seen[i])continue;
             seen[i]=true;
-            for(auto links:{&children[i],&reverse[i]})
-                for(auto to:*links)if(!seen[to])seeds.push_back(to);
+            for(auto links:{children[i],reverse[i]})
+                for(auto to:links)if(!seen[to])seeds.push_back(to);
         }
         seeds.clear();
         for(Ordinal i=0;i<seen.size();++i)if(seen[i])seeds.push_back(i);

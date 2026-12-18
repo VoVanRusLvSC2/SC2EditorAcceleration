@@ -47,6 +47,21 @@ int main(int argc,char** argv){
     auto src=std::make_shared<const Index::Snapshot>(std::move(input));
     Index serial(src,{Index::prepare(*src,0,src->objects.size(),{})},{});
     assert(!serial.affected({0},0));
+    // Independent vector-of-vectors oracle, including empty and duplicate edges.
+    auto checkGraph=[](const Index& idx){
+        auto& rows=idx.source->objects;
+        std::vector<Index::Positions> parents(rows.size()),references(rows.size());
+        for(unsigned i=0;i<rows.size();++i){
+            if(rows[i].parent)parents.at(*rows[i].parent).push_back(i);
+            for(auto target:rows[i].references)references.at(target).push_back(i);
+        }
+        for(unsigned i=0;i<rows.size();++i){
+            auto p=idx.children[i],r=idx.reverse[i];
+            assert(std::equal(p.begin(),p.end(),parents[i].begin(),parents[i].end()));
+            assert(std::equal(r.begin(),r.end(),references[i].begin(),references[i].end()));
+        }
+    };
+    checkGraph(serial);
     for(auto& [type,props]:src->fields){
         for(auto& field:props){
             auto v=serial.property(type,field.name);
@@ -78,10 +93,11 @@ int main(int argc,char** argv){
         }
     }
     Index::Snapshot fixture;
-    fixture.objects={{3,"a",L"x",{},{2}},{3,"b",L"x",0,{}},{4,"a",L"y",{},{1}},{5,"b",L"z",{},{}}};
+    fixture.objects={{3,"a",L"x",{},{2,2}},{3,"b",L"x",0,{}},{4,"a",L"y",{},{1}},{5,"b",L"z",{},{}}};
     fixture.complete=true;
     auto s=std::make_shared<const Index::Snapshot>(fixture);
     Index test(s,{Index::prepare(*s,0,4,{})},{});
+    checkGraph(test);
     assert(test.affected({2,2},0).value()==Index::Positions({0,1,2}));
     assert(!test.affected({4},0) && !test.affected({0},1));
     fixture.objects[0].references.push_back(4);
