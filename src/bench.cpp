@@ -192,6 +192,7 @@ void verify(const Path& root){
         reject({L"--mode",L"Experimental",L"--workers",count,L"--enable",L"data-parallel"});
     for(auto mode:{L"Performance",L"Maximum"}){
         auto p=parse({L"--mode",mode});
+        check(!p.has(L"captions") && p.has(L"tree-pages"),"Unverified parallel captions in preset");
         check(!p.has(L"tree-inserts"),"Unverified tree path in preset");
         check(p.flags().at(L"SC2_V18_SNAPSHOT")== (p.workers==16?L"1":L"0") && p.has(L"data-parallel"),"Snapshot profile");
     }
