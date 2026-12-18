@@ -93,6 +93,16 @@ class Pool {
 #endif
         }
     }
+    // Every worker can service an urgent block when unrestricted. When
+    // throttled or when posting optional work, a random waiter may be
+    // ineligible. In those cases re-evaluate all predicates as before.
+    void signalWork(bool urgent,size_t count){
+        if(!urgent || allowed.load()!=threads.size() || count>=threads.size()){
+            changed.notify_all();
+            return;
+        }
+        for(size_t i=0;i<count;++i)changed.notify_one();
+    }
     void close(){
         {
             std::lock_guard<std::mutex> guard(lock);
@@ -180,10 +190,10 @@ private:
                 return std::future<Result>{};
             auto& q=urgent?foreground:background;
             auto size=q.size();
-            try{while(lanes--)q.push_back({ticket,lane});}
+            try{for(size_t i=0;i<lanes;++i)q.push_back({ticket,lane});}
             catch(...){while(q.size()>size)q.pop_back();throw;}
         }
-        changed.notify_all();
+        signalWork(urgent,lanes);
         return future;
     }
 public:
@@ -199,7 +209,7 @@ public:
                 return std::future<T>{};
             (urgent?foreground:background).push_back({ticket,[task]{(*task)();}});
         }
-        changed.notify_all();
+        signalWork(urgent,1);
         return result;
     }
 };

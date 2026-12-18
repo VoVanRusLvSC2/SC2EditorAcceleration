@@ -97,11 +97,15 @@ struct Grid {
         unsigned reads=0;
         void begin(){
             bank.streaming();pages.reset();reads=0;
-            pool=accel17::requestRuntime();
+            pool=accel17::available();
             if(pool)accel17::samplePressure(*pool);
         }
         opening018::Captions::Label get(std::wstring_view text){
-            if(!((reads++)%64) && !pool)pool=accel17::available();
+            // Tiny fills and repeated captions should not start a pool.
+            if(!(reads++%64) && !pool && bank.staged()>=256){
+                pool=accel17::requestRuntime();
+                if(pool)accel17::samplePressure(*pool);
+            }
             if(auto found=bank.find(text))return found;
             auto next=pages.make(text);
             bank.add(pool,next);

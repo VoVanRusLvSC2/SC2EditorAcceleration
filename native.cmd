@@ -26,6 +26,10 @@ if "%~1"=="replay" (
     %CC% /I"%SC2_RESEARCH%" src\catalog\replay018.cpp /Fo"%TEMP%\replay018.obj" /Fe"%OUT%\replay018.exe" || exit /b 1
     exit /b 0
 )
+if "%~1"=="labelcheck" (
+    cl /nologo /utf-8 /std:c++17 /EHsc /Od /MT /W4 /WX /DUNICODE /D_UNICODE src\labelcheck.cpp /Fo"%TEMP%\labelcheck.obj" /Fe"%OUT%\labelcheck018.exe" /link /Brepro || exit /b 1
+    exit /b 0
+)
 if "%~1"=="paralleltest" (
     %CC% src\paralleltest.cpp /Fo"%TEMP%\paralleltest.obj" /Fe"%OUT%\paralleltest018.exe" %NATIVE_LINK% || exit /b 1
     exit /b 0

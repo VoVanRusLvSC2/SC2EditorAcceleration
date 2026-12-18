@@ -6,6 +6,77 @@
 #include <string_view>
 
 namespace opening018 {
+// Append-only caption index for a single control fill. Only the UI appends;
+// workers receive disjoint sealed ranges and publish their ordinals. No
+// worker reads the cursor. A failed or not-yet-published lookup is a miss.
+class CaptionDirectory {
+public:
+    using Label=std::shared_ptr<const std::wstring>;
+    static constexpr unsigned limit=32768, pageSize=256, buckets=4096;
+private:
+    struct Page {
+        std::array<Label,pageSize> labels;
+        // Only a published entry can be read. An ordinal is stored plus one.
+        std::array<uint16_t,pageSize> next,tag;
+    };
+    using Head=std::atomic<unsigned>;
+    std::array<std::unique_ptr<Page>,limit/pageSize> pages{};
+    std::unique_ptr<Head[]> heads;
+    unsigned used=0;
+    static unsigned hash(std::wstring_view key) noexcept{
+        return unsigned(std::hash<std::wstring_view>{}(key));
+    }
+    const Label& label(unsigned i)const{return pages[i/pageSize]->labels[i%pageSize];}
+public:
+    unsigned size()const noexcept{return used;}
+    size_t reservedBytes()const noexcept{
+        return sizeof(*this)+((used+pageSize-1)/pageSize)*sizeof(Page)+(heads?buckets*sizeof(Head):0);
+    }
+    bool append(Label value){
+        if(!value || used==limit)return false;
+        auto& page=pages[used/pageSize];
+        if(!page)page=std::make_unique<Page>();
+        page->labels[used%pageSize]=std::move(value);
+        ++used;
+        return true;
+    }
+    // Called on the UI thread, once, only when there is a batch to send.
+    void prepare(){
+        if(heads)return;
+        auto table=std::make_unique<Head[]>(buckets);
+        for(unsigned i=0;i<buckets;++i)table[i].store(0,std::memory_order_relaxed);
+        heads=std::move(table);
+    }
+    // Exactly one worker owns i. The release publishes label, tag AND next.
+    // On a CAS failure acquire the new head before linking to its chain.
+    void publish(unsigned i){
+        auto& page=*pages[i/pageSize];
+        const auto pos=i%pageSize;
+        const auto code=hash(*page.labels[pos]);
+        auto& head=heads[code&(buckets-1)];
+        page.tag[pos]=uint16_t(code>>12);
+        auto prior=head.load(std::memory_order_acquire);
+        do{
+            if(prior && *label(prior-1)==*page.labels[pos])return;
+            page.next[pos]=uint16_t(prior);
+        }while(!head.compare_exchange_weak(prior,i+1,std::memory_order_acq_rel,std::memory_order_acquire));
+    }
+    Label find(std::wstring_view key)const{
+        if(!heads)return {};
+        const auto code=hash(key);
+        auto link=heads[code&(buckets-1)].load(std::memory_order_acquire);
+        // Keep collision cost bounded even for pathological editor content.
+        for(unsigned probes=0;link && probes<64;++probes){
+            auto i=link-1;
+            const auto& page=*pages[i/pageSize];
+            const auto pos=i%pageSize;
+            if(page.tag[pos]==uint16_t(code>>12) && *page.labels[pos]==key)return page.labels[pos];
+            link=page.next[pos];
+        }
+        return {};
+    }
+};
+
 // The only cross-thread values are immutable, reference-counted captions.
 // Identical text never implies identical items, parents, sort order or IDs.
 class Captions {
@@ -24,10 +95,8 @@ private:
     // The UI owns the append cursor. Each immutable slot is assigned once
     // before dispatch. The table publishes its ordinal with release ordering.
     struct Stream {
-        static constexpr unsigned limit=32768;
-        Batch labels;
-        TextSlots slots;
-        unsigned written=0,queued=0;
+        CaptionDirectory directory;
+        unsigned queued=0,retryAt=0;
         std::atomic<unsigned> active{0},peak{0};
         struct Activity {
             Stream& stream;
@@ -38,8 +107,6 @@ private:
             }
             ~Activity(){--stream.active;}
         };
-        Stream():labels(limit),slots(limit){}
-        std::wstring_view operator()(unsigned i)const{return *labels[i];}
     };
     std::shared_ptr<Stream> stream;
     std::future<size_t> pending;
@@ -47,24 +114,27 @@ private:
     void append(accel17::Pool* pool,Label label){
         if(!stream)stream=std::make_shared<Stream>();
         auto& table=*stream;
-        if(table.written>=Stream::limit)return;
-        table.labels[table.written++]=std::move(label);
-        auto count=table.written-table.queued;
-        if(!pool || count<(table.queued==0?512u:batchSize))return;
+        if(!table.directory.append(std::move(label)))return;
+        auto written=table.directory.size();
+        auto count=written-table.queued;
+        if(!pool || count<(table.queued==0?512u:batchSize) || written<table.retryAt)return;
+        // Never poll a busy future or re-submit a full queue on every row.
+        table.retryAt=written+64;
         if(pending.valid()){
             if(pending.wait_for(std::chrono::seconds(0))!=std::future_status::ready)return;
             pending.get();
         }
+        table.directory.prepare();
         if(!version)version=std::make_shared<std::atomic<uint64_t>>(1);
         auto offset=table.queued;
         auto dest=stream;
         pending=pool->blocks({version,version->load()},true,count,128,
             [dest,offset](size_t a,size_t b){
                 Stream::Activity running(*dest);
-                for(auto i=a;i<b;++i)dest->slots.intern(offset+unsigned(i),*dest);
+                for(auto i=a;i<b;++i)dest->directory.publish(offset+unsigned(i));
                 return b;
             },[](std::vector<size_t> ends){return ends.size();});
-        if(pending.valid()){table.queued=table.written;++submitted;}
+        if(pending.valid()){table.queued=written;++submitted;}
         else ++missed;
     }
     using Ready=std::shared_ptr<const Index>;
@@ -86,11 +156,12 @@ private:
     }
 public:
     unsigned hits=0,submitted=0,missed=0,nearby=0;
+    unsigned staged()const{return stream?stream->directory.size():0;}
     unsigned peak()const{return stream?stream->peak.load():0;}
     void streaming(bool value=true){clear();continuous=value;}
     void clear(){
-        pending={};stream.reset();
         if(version)++*version;
+        pending={};stream.reset();
         buffer.clear();ready.reset();building={};recent.fill({});
         check=hits=submitted=missed=nearby=0;
     }
@@ -100,10 +171,10 @@ public:
         if(last && text==*last){++hits;++nearby;return last;}
         if(continuous){
             if(!stream || !stream->queued)return {};
-            auto id=stream->slots.find(text,*stream);
-            if(!id)return {};
+            auto match=stream->directory.find(text);
+            if(!match)return {};
             ++hits;
-            return last=stream->labels[id-1];
+            last=std::move(match);return last;
         }
         if(!(check++%32))poll();
         if(!ready)return {};

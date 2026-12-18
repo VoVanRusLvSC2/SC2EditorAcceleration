@@ -1,0 +1,73 @@
+// Functional checks only. No Editor, files, window creation or timing loop.
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#include "catalog/captions018.h"
+#include <iostream>
+
+namespace {
+using namespace opening018;
+void check(bool ok,const char* why){
+    if(!ok)throw std::runtime_error(why);
+}
+auto make(const wchar_t* s){return std::make_shared<const std::wstring>(s);}
+
+void directory(){
+    CaptionDirectory d;
+    auto first=make(L"Модель");
+    const auto empty=d.reservedBytes();
+    check(d.append(first),"first");
+    auto page=d.reservedBytes();
+    check(page>empty && !d.find(*first),"early lookup");
+    for(unsigned i=1;i<256;++i)check(d.append(make(L"A")),"append");
+    check(d.reservedBytes()==page,"page grew early");
+    check(d.append(make(L"Actor")) && d.reservedBytes()>page,"second page");
+    d.prepare();
+    check(!d.find(*first),"unpublished value");
+    d.publish(256);
+    d.publish(0);
+    check(d.find(L"Модель")==first && !d.find(L"модель"),"case");
+    auto actor=d.find(L"Actor");
+    check(actor && *actor==L"Actor" && !d.find(L"A"),"selective publication");
+    // Publishing the same text twice must preserve exact matching.
+    d.publish(1);d.publish(2);
+    check(d.find(L"A") && !d.find(L"AA"),"duplicate");
+    for(unsigned i=257;i<512;++i)check(d.append(first),"append after publish");
+    const auto previous=32768*sizeof(CaptionDirectory::Label)+65536*sizeof(std::atomic<unsigned>);
+    check(d.reservedBytes()<previous,"allocation regression");
+    std::cout<<"reserved: empty="<<empty<<" one="<<page<<" at512="<<d.reservedBytes()
+             <<" old_arrays="<<previous<<'\n';
+}
+void functional(){
+    accel17::Pool pool(2);
+    Captions bank;
+    bank.streaming();
+    // Equal length, first, middle and last characters force a recent-hint
+    // collision. Only the worker index can supply the first caption.
+    auto first=make(L"x1value"),later=make(L"x2value");
+    bank.add(pool,first);
+    for(unsigned i=1;i<511;++i)bank.add(pool,later);
+    check(bank.submitted==0 && !bank.find(*first),"short fill");
+    bank.add(pool,later);
+    check(bank.submitted==1,"first batch");
+    using namespace std::chrono_literals;
+    auto limit=std::chrono::steady_clock::now()+2s;
+    while(!bank.find(*first)){
+        check(std::chrono::steady_clock::now()<limit,"publication");
+        Sleep(5);
+    }
+    check(bank.hits>bank.nearby && bank.find(*first)==first,"worker result");
+    bank.clear();
+    check(!bank.find(*first) && bank.staged()==0 && *first==L"x1value","reset");
+    pool.adapt(90,60,false,false);
+    auto single=pool.submit({},true,[]{return 17;});
+    check(single.wait_for(2s)==std::future_status::ready && single.get()==17,"restricted wake");
+    pool.adapt(0,0,false,false);
+    auto task=pool.submit({},true,[]{return 19;});
+    check(task.wait_for(2s)==std::future_status::ready && task.get()==19,"single wake");
+}
+}
+int main(){
+    try{directory();functional();std::cout<<"OK offline functional checks\n";return 0;}
+    catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
+}
