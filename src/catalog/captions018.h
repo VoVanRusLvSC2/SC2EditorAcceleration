@@ -1,6 +1,7 @@
 #pragma once
 #include "scheduler17.h"
 #include "text_slots018.h"
+#include <algorithm>
 #include <array>
 #include <string>
 #include <string_view>
@@ -83,6 +84,11 @@ class Captions {
 public:
     using Label=std::shared_ptr<const std::wstring>;
     static constexpr unsigned batchSize=2048;
+    // Keep the second wave reachable on short fills. For longer fills,
+    // ramp to eight and then sixteen 128-entry blocks per submission.
+    static constexpr unsigned threshold(unsigned queued) noexcept{
+        return queued<1024?512u:queued<2048?1024u:batchSize;
+    }
 private:
     using Batch=std::vector<Label>;
     struct Index {
@@ -109,7 +115,9 @@ private:
         };
     };
     std::shared_ptr<Stream> stream;
-    std::future<size_t> pending;
+    // At most two disjoint ranges in flight. They can publish in either
+    // order: each ordinal has one writer, and heads are updated by CAS.
+    std::array<std::future<size_t>,2> pending;
     bool continuous=false;
     void append(accel17::Pool* pool,Label label){
         if(!stream)stream=std::make_shared<Stream>();
@@ -117,24 +125,25 @@ private:
         if(!table.directory.append(std::move(label)))return;
         auto written=table.directory.size();
         auto count=written-table.queued;
-        if(!pool || count<(table.queued==0?512u:batchSize) || written<table.retryAt)return;
+        if(!pool || count<threshold(table.queued) || written<table.retryAt)return;
         // Never poll a busy future or re-submit a full queue on every row.
         table.retryAt=written+64;
-        if(pending.valid()){
-            if(pending.wait_for(std::chrono::seconds(0))!=std::future_status::ready)return;
-            pending.get();
-        }
+        auto slot=std::find_if(pending.begin(),pending.end(),[](auto& job){
+            return !job.valid() || job.wait_for(std::chrono::seconds(0))==std::future_status::ready;
+        });
+        if(slot==pending.end())return;
+        if(slot->valid())slot->get();
         table.directory.prepare();
         if(!version)version=std::make_shared<std::atomic<uint64_t>>(1);
         auto offset=table.queued;
         auto dest=stream;
-        pending=pool->blocks({version,version->load()},true,count,128,
+        *slot=pool->blocks({version,version->load()},true,count,128,
             [dest,offset](size_t a,size_t b){
                 Stream::Activity running(*dest);
                 for(auto i=a;i<b;++i)dest->directory.publish(offset+unsigned(i));
                 return b;
             },[](std::vector<size_t> ends){return ends.size();});
-        if(pending.valid()){table.queued=written;++submitted;}
+        if(slot->valid()){table.queued=written;++submitted;}
         else ++missed;
     }
     using Ready=std::shared_ptr<const Index>;
@@ -156,6 +165,7 @@ private:
     }
 public:
     unsigned hits=0,submitted=0,missed=0,nearby=0;
+    unsigned queued()const{return stream?stream->queued:0;}
     unsigned staged()const{return stream?stream->directory.size():0;}
     unsigned peak()const{return stream?stream->peak.load():0;}
     void streaming(bool value=true){clear();continuous=value;}

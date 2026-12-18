@@ -49,15 +49,23 @@ void functional(){
     for(unsigned i=1;i<511;++i)bank.add(pool,later);
     check(bank.submitted==0 && !bank.find(*first),"short fill");
     bank.add(pool,later);
-    check(bank.submitted==1,"first batch");
+    check(bank.submitted==1 && bank.queued()==512,"first batch");
+    auto second=make(L"x3value");
+    bank.add(pool,second);
+    for(unsigned i=1;i<512;++i)bank.add(pool,later);
+    check(bank.submitted==2 && bank.queued()==1024,"short fill second batch");
+    static_assert(Captions::threshold(1024)==1024 && Captions::threshold(2048)==2048);
+
     using namespace std::chrono_literals;
     auto limit=std::chrono::steady_clock::now()+2s;
-    while(!bank.find(*first)){
+    while(!bank.find(*first) || !bank.find(*second)){
         check(std::chrono::steady_clock::now()<limit,"publication");
         Sleep(5);
     }
     check(bank.hits>bank.nearby && bank.find(*first)==first,"worker result");
+    check(bank.find(*second)==second,"second worker result");
     bank.clear();
+    check(!bank.queued() && !bank.find(*second),"stale range");
     check(!bank.find(*first) && bank.staged()==0 && *first==L"x1value","reset");
     pool.adapt(90,60,false,false);
     auto single=pool.submit({},true,[]{return 17;});

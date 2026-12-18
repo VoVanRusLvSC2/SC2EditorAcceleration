@@ -285,6 +285,8 @@ struct Scene15 {
                     sessionMark(module==1?"layout18-recent":"trigger18-recent",int(captions.nearby),captions.missed);
                     sessionMark(module==1?"layout18-index":"trigger18-index",int(captions.hits-captions.nearby),
                                 lanes?lanes->metrics().lanes:0);
+                    sessionMark(module==1?"layout18-queued":"trigger18-queued",
+                                int(captions.queued()),captions.staged());
                     if(captions.peak())sessionMark(module==1?"layout18-lanes":"trigger18-lanes",
                                                    int(captions.peak()),captions.submitted);
                 }

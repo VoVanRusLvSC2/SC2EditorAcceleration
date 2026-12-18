@@ -115,6 +115,7 @@ struct Grid {
             if(reads){
                 catalog::sessionMark("data18-pool",int(bank.hits-bank.nearby),bank.submitted);
                 catalog::sessionMark("data18-nearby",int(bank.nearby),reads);
+                catalog::sessionMark("data18-queued",int(bank.queued()),bank.staged());
                 if(pool)catalog::sessionMark("data18-lanes",int(bank.peak()),pool->metrics().lanes);
             }
             bank.clear();pages.reset();reads=0;
