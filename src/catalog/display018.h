@@ -12,9 +12,15 @@ struct DisplayIndex {
     Names names;
     std::vector<unsigned> first,group;
     using Result=std::shared_ptr<const DisplayIndex>;
+    struct Tables {
+        std::shared_ptr<TextSlots> slots;
+        std::vector<unsigned> positions;
+        explicit Tables(size_t count):slots(std::make_shared<TextSlots>(count)),positions(count){}
+    };
     // No UI objects. Each lane writes only its disjoint range. The worker
     // winning a slot is arbitrary; the final ordinal always follows row order.
-    static std::future<Result> parallel(accel17::Pool& pool,accel17::Ticket ticket,Names&& names){
+    static std::future<Result> parallel(accel17::Pool& pool,accel17::Ticket ticket,Names&& names,
+                                        std::unique_ptr<Tables> prepared={}){
         auto index=std::make_shared<DisplayIndex>();
         index->names=std::move(names);
         const size_t count=index->names.size();
@@ -25,8 +31,9 @@ struct DisplayIndex {
                 return index;
             });
         }
-        auto slots=std::make_shared<TextSlots>(count);
-        index->group.resize(count);
+        if(!prepared || prepared->positions.size()!=count)prepared=std::make_unique<Tables>(count);
+        auto slots=std::move(prepared->slots);
+        index->group=std::move(prepared->positions);
         return pool.blocks(ticket,true,count,256,
             [index,slots](size_t begin,size_t end){
                 auto read=[&](unsigned i)->std::wstring_view{return index->names[i];};
@@ -113,13 +120,48 @@ class Display {
     using Result=std::shared_ptr<const DisplayIndex>;
     std::future<Result> building;
     Result completed;
-    unsigned filled=0;
-    bool valid=false,started=false;
+    struct Storage {
+        DisplayIndex::Names rows;
+        std::vector<unsigned char> marks;
+        explicit Storage(size_t n):rows(n),marks(n){}
+    };
+    std::future<std::unique_ptr<Storage>> rowsJob;
+    std::future<std::unique_ptr<DisplayIndex::Tables>> tablesJob;
+    unsigned filled=0,extent=0,hint=0;
+    template<class T>
+    static std::unique_ptr<T> take(std::future<std::unique_ptr<T>>& job)noexcept{
+        if(job.valid() && job.wait_for(std::chrono::seconds(0))==std::future_status::ready){
+            try{return job.get();}catch(...){}
+        }
+        return {};
+    }
+    bool valid=false,started=false,staged=false;
 public:
     unsigned repeats=0;
+    bool usedRows=false,usedTables=false;
+    // 98745 0x1F2FEF0 announces capacity before the native insert loop.
+    // The value is not a trusted row count or a signal to skip any write.
+    void announce(size_t count)noexcept{
+        if(valid && !filled && !hint && !staged && count>=1024 && count<=50000)hint=unsigned(count);
+    }
+    bool needsPool()const noexcept{return hint!=0 && valid && !filled;}
+    void stage(accel17::Pool* pool)noexcept{
+        if(!needsPool() || !pool)return;
+        auto n=hint;
+        hint=0;staged=true;
+        try{
+            if(!epoch)epoch=std::make_shared<std::atomic<uint64_t>>(1);
+            accel17::Ticket ticket{epoch,epoch->load()};
+            if(input.capacity()<n)
+                rowsJob=pool->submit(ticket,true,[n]{return std::make_unique<Storage>(n);});
+            if(n>=2048)
+                tablesJob=pool->submit(ticket,true,[n]{return std::make_unique<DisplayIndex::Tables>(n);});
+        }catch(...){ /* Growth on demand is still valid. */ }
+    }
     ~Display(){if(epoch)++*epoch;}
     void begin()noexcept{
         if(epoch)++*epoch;
+        rowsJob={};tablesJob={};hint=extent=0;staged=usedRows=usedTables=false;
         building={};completed.reset();input.clear();seen.clear();filled=repeats=0;valid=true;started=false;
     }
     void capture(int row,const wchar_t* text)noexcept{
@@ -128,6 +170,14 @@ public:
         const auto length=wcsnlen_s(text,512);
         if(length>=511){valid=false;return;}
         try{
+            if(!filled){
+                if(auto storage=take(rowsJob)){
+                    input.swap(storage->rows);seen.swap(storage->marks);
+                    usedRows=true;
+                }
+                rowsJob={};
+            }
+            extent=(std::max)(extent,unsigned(row)+1);
             if(input.size()<=unsigned(row)){
                 input.resize(size_t(row)+1);
                 seen.resize(input.size());
@@ -141,14 +191,19 @@ public:
         if(!valid || started || filled<512)return false;
         started=true;return true;
     }
-    bool eligible()const noexcept{return valid && filled>=1024 && filled==input.size();}
+    bool eligible()const noexcept{return valid && filled>=1024 && filled==extent;}
     unsigned finish(accel17::Pool* pool)noexcept{
-        if(!pool || !eligible()){valid=false;return 0;}
+        rowsJob={};
+        if(!pool || !eligible()){valid=false;tablesJob={};return 0;}
         valid=false;
         try{
             if(!epoch)epoch=std::make_shared<std::atomic<uint64_t>>(1);
             accel17::Ticket ticket{epoch,epoch->load()};
-            building=DisplayIndex::parallel(*pool,ticket,std::move(input));
+            auto prepared=take(tablesJob);
+            tablesJob={};
+            usedTables=prepared && prepared->positions.size()==extent;
+            input.resize(extent);
+            building=DisplayIndex::parallel(*pool,ticket,std::move(input),std::move(prepared));
             return building.valid()?filled:0;
         }catch(...){return 0;}
     }

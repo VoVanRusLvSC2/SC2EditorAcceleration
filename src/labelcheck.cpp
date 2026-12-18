@@ -5,6 +5,7 @@
 #include "catalog/captions018.h"
 #include "catalog/row_cells018.h"
 #include "catalog/tree_cpu018.h"
+#include "catalog/display018.h"
 #include <iostream>
 
 namespace {
@@ -14,6 +15,38 @@ void check(bool ok,const char* why){
 }
 auto make(const wchar_t* s){return std::make_shared<const std::wstring>(s);}
 
+void capacity(){
+    // One worker and a FIFO barrier, only in this test. Never time a fill.
+    accel17::Pool pool(1);
+    Display display;
+    display.begin();
+    display.announce(50001);
+    check(!display.needsPool(),"unbounded count");
+    display.announce(2048);
+    display.stage(nullptr);
+    check(display.needsPool(),"cold pool");
+    display.stage(&pool);
+    display.announce(8192);
+    check(!display.needsPool(),"duplicate announcement");
+    pool.submit({},true,[]{return true;}).get();
+    for(int i=0;i<2048;++i)display.capture(i,i%2?L"A":L"B");
+    check(display.finish(&pool)==2048 && display.usedRows && display.usedTables,"staged storage");
+    pool.submit({},true,[]{return true;}).get();
+    check(display.prepared()==2048,"prepared display");
+    display.begin();
+    display.announce(2048);display.stage(&pool);
+    pool.submit({},true,[]{return true;}).get();
+    for(int i=0;i<1024;++i)display.capture(i,L"Y");
+    check(display.finish(&pool)==1024 && !display.usedTables,"overestimate");
+    pool.submit({},true,[]{return true;}).get();
+    check(bool(display.verified(DisplayIndex::Names(1024,L"Y"))),"wrong actual length");
+    display.begin();
+    display.announce(1024);display.stage(&pool);
+    display.capture(1024,L"last");
+    check(!display.eligible() && !display.finish(&pool),"incomplete estimate");
+    display.begin();
+    check(!display.needsPool() && !display.usedRows && !display.prepared(),"reset");
+}
 void siblings(){
     struct Model {
         bool valid=true;
@@ -168,6 +201,6 @@ void functional(){
 }
 }
 int main(){
-    try{siblings();cells();directory();functional();std::cout<<"OK offline functional checks\n";return 0;}
+    try{capacity();siblings();cells();directory();functional();std::cout<<"OK offline functional checks\n";return 0;}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }

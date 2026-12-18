@@ -384,6 +384,8 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
                 if(p->display.eligible() && !pool)catalog::sessionMark("display18-cold",0);
                 if(pool)accel17::samplePressure(*pool);
                 auto queued=p->display.finish(pool);
+                if(p->display.usedRows || p->display.usedTables)
+                    catalog::sessionMark("display18-capacity",int(p->display.usedRows),p->display.usedTables);
                 if(queued)catalog::sessionMark("display18-queued",int(queued),p->display.repeats);
             }
         }
@@ -403,6 +405,15 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
         memset(p->hints->seen,0,sizeof(p->hints->seen));
 #endif
     if(!p->blocked)return pass();
+#ifdef SC2_V18
+    if(p->capture && m==LVM_SETITEMCOUNT && !lp){
+        p->display.announce(wp);
+        if(p->display.needsPool())p->display.stage(accel17::requestRuntime());
+    }
+    // A cold pool can become ready while native rows are being inserted.
+    if(p->capture && m==LVM_INSERTITEMW && p->display.needsPool())
+        p->display.stage(accel17::available());
+#endif
 #ifdef SC2_GRID_AUDIT17
     if(p->audit && lp && (m==LVM_GETITEMTEXTW || m==LVM_GETITEMW) &&
        !reinterpret_cast<const LVITEMW*>(lp)->iSubItem)++p->requests;
