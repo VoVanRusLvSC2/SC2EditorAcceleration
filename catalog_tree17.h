@@ -7,7 +7,7 @@ struct Shadow {
     std::unordered_map<HTREEITEM,Row> rows;
     Row root;
     unsigned count=0,misses=0,matched=0,changes=0,invalid=0,other=0;
-    unsigned first=0,explicitAfter=0;
+    unsigned first=0,explicitAfter=0,foreign=0,unknown=0,modeError=0;
     bool valid=true,busy=false,dead=false;
     void append(HTREEITEM id,HTREEITEM parent,HTREEITEM after,UINT mask){
         ++count;
@@ -23,8 +23,10 @@ struct Shadow {
         if(after==TVI_FIRST){previous=nullptr;++first;}
         else if(after && after!=TVI_LAST){
             ++explicitAfter;
-            if(rows.at(after).parent!=parent){valid=false;++invalid;return;}
-            previous=after;
+            auto it=rows.find(after);
+            if(it==rows.end())++unknown;
+            else if(it->second.parent!=parent)++foreign;
+            else previous=after;
         }
         auto& next=previous?rows.at(previous).next:p.first;
         row.next=next;
@@ -38,13 +40,15 @@ struct Shadow {
         if(it==rows.end()){++misses;return;}
         auto& r=it->second;
         if(got==(mode==TVGN_CHILD?r.first:mode==TVGN_NEXT?r.next:r.parent))++matched;
-        else{++invalid;valid=false;}
+        else{++invalid;modeError=unsigned(mode);valid=false;}
     }
     void report(){
         catalog::sessionMark("tree17-rows",count,other);
         catalog::sessionMark("tree17-reads",matched,invalid);
         catalog::sessionMark("tree17-stop",changes,misses);
         catalog::sessionMark("tree17-order",first,explicitAfter);
+        catalog::sessionMark("tree17-other",foreign,unknown);
+        catalog::sessionMark("tree17-mode",modeError,unsigned(rows.size()));
     }
 };
 static LRESULT CALLBACK observe(HWND h,UINT m,WPARAM wp,LPARAM lp,UINT_PTR tag,DWORD_PTR data){

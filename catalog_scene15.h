@@ -283,6 +283,17 @@ struct Scene15 {
         if(msg==TVM_INSERTITEMW || msg==TVM_INSERTITEMA){
             if(!lp || clearing)return 0;
             auto& src=*reinterpret_cast<TVINSERTSTRUCTW*>(lp);
+#ifdef SC2_V17
+            // The Layout builder passes the previous global handle even
+            // when it is not a sibling. The reference appends in that case.
+            if(module==1 && !flat && msg==TVM_INSERTITEMW && owns(src.hInsertAfter) &&
+               (!src.hParent || src.hParent==TVI_ROOT || owns(src.hParent)) &&
+               model->rows[index(src.hInsertAfter)].parent!=(owns(src.hParent)?unsigned(index(src.hParent))+1:0)){
+                TVINSERTSTRUCTW local{};
+                local.hParent=src.hParent;local.hInsertAfter=TVI_LAST;local.item=src.item;
+                if(src.item.mask==TVIF_TEXT)return route(owner,msg,wp,LPARAM(&local));
+            }
+#endif
             if(!flat && model->valid && msg==TVM_INSERTITEMW &&
 #ifdef SC2_V17
                (src.hInsertAfter==TVI_LAST || (module && (!src.hInsertAfter || src.hInsertAfter==TVI_FIRST ||
@@ -299,6 +310,9 @@ struct Scene15 {
                100000u &&
 #endif
                (!owns(src.hParent)||model->depth[index(src.hParent)]<32))return append(src);
+#ifdef SC2_V17
+            if(module && !flat)sessionMark("tree17-insert-fallback",int(src.item.mask),unsigned(slots.size()));
+#endif
             if(!flush())return 0;
             auto parent=src.hParent,after=src.hInsertAfter;
             src.hParent=native(parent);src.hInsertAfter=native(after);

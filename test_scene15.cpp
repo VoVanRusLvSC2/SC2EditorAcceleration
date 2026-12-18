@@ -169,16 +169,18 @@ static void check(){
         append(reference,left,1234,TVI_FIRST);append(lazy,right,1234,TVI_FIRST);
         append(reference,left,3456,TreeView_GetChild(reference,left));
         append(lazy,right,3456,TreeView_GetChild(lazy,right));
-        assert(TreeView_GetCount(lazy)==803 && module->created==1);
+        append(reference,left,9999,left);
+        append(lazy,right,9999,right);
+        assert(TreeView_GetCount(lazy)==804 && module->created==1);
         auto a=TreeView_GetChild(reference,left),b=TreeView_GetChild(lazy,right);
-        for(int i=0;i<802;++i){
+        for(int i=0;i<803;++i){
             assert(a && b && label(reference,a)==label(lazy,b));
             assert(TreeView_GetParent(lazy,b)==right);
             a=TreeView_GetNextSibling(reference,a);b=TreeView_GetNextSibling(lazy,b);
         }
         assert(!a && !b);
         assert(TreeView_Expand(lazy,right,TVE_EXPAND));
-        assert(module->created==803);
+        assert(module->created==804);
         assert(TreeView_DeleteAllItems(reference) && TreeView_DeleteAllItems(lazy));
     }
     DestroyWindow(reference);DestroyWindow(lazy);
