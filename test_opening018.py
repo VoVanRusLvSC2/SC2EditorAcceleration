@@ -21,6 +21,18 @@ def fixture():
 
 
 class Gates(unittest.TestCase):
+    def test_host_instability_stops_before_launch(self):
+        with tempfile.TemporaryDirectory() as d,patch.object(b,"host_events",return_value=[37,4101]), \
+             patch.object(b.bench17,"digest",return_value="test"),patch.object(b,"run") as run, \
+             patch.object(b,"Background") as load:
+            load.return_value.failure=False
+            load.return_value.samples=[2]
+            target=Path(d)/"series"
+            with self.assertRaises(RuntimeError):b.pilot(target,2,Path("empty"))
+            run.assert_not_called()
+            self.assertEqual(json.loads((target/"excluded-system.json").read_text()),[37,4101])
+            with self.assertRaises(ValueError):b.review(target)
+
     def test_strict_actions(self):
         a,c=fixture()
         self.assertEqual(len(b.compare_actions(a,c)),3)
@@ -42,6 +54,8 @@ class Gates(unittest.TestCase):
             (f/'pairs.json').write_text('[["a","b"]]')
             log=f/'b/events.csv'
             log.write_text("0,trigger17-built,5,1\n0,layout17-built,8,2\n0,grid16-attached,1025,1\n")
+            with self.assertRaisesRegex(ValueError,"fast paths"):b.review(f)
+            log.write_text(log.read_text()+"1,trigger18-read,2,1\n1,layout18-read,5,0\n1,data18-font,2,3\n")
             result=b.review(f)
             self.assertFalse(result["no_observed_slowdown"])
             self.assertFalse(result['automatic'])

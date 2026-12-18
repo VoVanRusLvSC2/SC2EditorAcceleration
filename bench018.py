@@ -22,6 +22,35 @@ def read(path):
     return json.loads((path/"run.json").read_text(encoding="utf8"))
 
 
+def host_events(window_ms):
+    """Read only event identifiers. Never store event payloads or user information."""
+    import win32evtlog as ev
+    import xml.etree.ElementTree as xml
+    window_ms=max(1,int(window_ms))
+    filters=[]
+    for provider,code in (("Display",4101),("Microsoft-Windows-Kernel-Power",41),
+                          ("Microsoft-Windows-Kernel-Processor-Power",37)):
+        filters.append(f"(Provider[@Name='{provider}'] and EventID={code})")
+    query=f"*[System[TimeCreated[timediff(@SystemTime) <= {window_ms}] and ({' or '.join(filters)})]]"
+    stream=ev.EvtQuery('System',ev.EvtQueryChannelPath|ev.EvtQueryReverseDirection,query)
+    records=set()
+    while True:
+        batch=ev.EvtNext(stream,32)
+        if not batch:break
+        for event in batch:
+            elem=xml.fromstring(ev.EvtRender(event,ev.EvtRenderEventXml))
+            records.add(int(elem.findtext('./{*}System/{*}EventID')))
+    return sorted(records)
+
+
+def require_stable(folder,elapsed=0):
+    # Lab-only exclusion, never called when launching a user's editor.
+    events=host_events(max(300_000,int(1000*elapsed)+1000))
+    if events:
+        (folder/'excluded-system.json').write_text(json.dumps(events),encoding="utf8")
+        raise RuntimeError(f"unscored system events {events}, stopping the series")
+
+
 def run(folder,variant,modules,fixture):
     args=[sys.executable,"-B","-X","utf8",bench17.ROOT/"live17.py",folder,fixture,variant,
           "--dll",DLL,"--backend","legacy","--workflow018","--modules",*modules]
@@ -50,7 +79,10 @@ def pilot(folder,pairs,fixture,attempts=3,wait=90):
                 f=folder/f'{i+1:02d}-{"trial" if trial else "stock"}-{attempt+1}'
                 if bench17.digest(DLL)!=before:raise ValueError("DLL changed")
                 print(f,modules,flush=True)
+                require_stable(folder)
+                started=time.monotonic()
                 ret=run(f,variant,modules,fixture)
+                require_stable(folder,time.monotonic()-started)
                 data=read(f)
                 if ret==0 and data["valid"]:
                     pair.append(f)
@@ -84,7 +116,24 @@ def compare_actions(stock,trial):
     return checks
 
 
+def verify_opening(log):
+    for label in ('trigger17-built','layout17-built','grid16-attached'):
+        if label+',' not in log:raise ValueError("not activated "+label)
+    if any(label in log for label in ('visible17-mismatch','scene-failure','scene-eager')):
+        raise ValueError("control fallback or mismatch")
+    hits={}
+    for row in csv.reader(log.splitlines()):
+        if len(row)!=4:continue
+        _,label,n,count=row
+        if label in ("trigger18-read","layout18-read","data18-font"):
+            hits[label]=hits.get(label,0)+int(n)+(int(count) if label!="data18-font" else 0)
+    if any(hits.get(k,0)<=0 for k in ("trigger18-read","layout18-read","data18-font")):
+        raise ValueError("unverified 0.18 fast paths")
+    return hits
+
+
 def review(folder):
+    if (folder/'excluded-system.json').exists():raise ValueError("system events invalidate this series")
     pairs=json.loads((folder/"pairs.json").read_text(encoding="utf8"))
     seen=set()
     rows=[]
@@ -100,10 +149,7 @@ def review(folder):
             if len(ids)!=1 or ids&seen:raise ValueError("repeated process")
             seen.update(ids)
         log=(folder/b/'events.csv').read_text(encoding='utf8')
-        for label in ('trigger17-built','layout17-built','grid16-attached'):
-            if label+',' not in log:raise ValueError("not activated "+label)
-        if any(label in log for label in ('visible17-mismatch','scene-failure','scene-eager')):
-            raise ValueError("control fallback or mismatch")
+        verify_opening(log)
         for name,metrics in checks.items():
             rows.append([number,name,stock['modules'].index(name)+1,*metrics])
     if not rows:raise ValueError("no measurements")

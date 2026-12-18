@@ -80,10 +80,7 @@ def run(args):
         (folder/"run.json").write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding="utf8")
     bg = Background()
     bg.before()
-    diagnostic=getattr(args,"pressure018",False)
-    if diagnostic and not getattr(args,"workflow018",False):
-        raise ValueError("pressure data requires the dedicated workflow")
-    if bg.failure or bg.samples[0]>(75 if diagnostic else LIMIT):
+    if bg.failure or bg.samples[0]>LIMIT:
         folder.mkdir(parents=True)
         result.update(load=bg.samples,error="background CPU")
         save()
@@ -288,7 +285,7 @@ def run(args):
     lab.measure=measure
     try:
         from profile17 import profile
-        result["instrumented"]=diagnostic or args.etw or os.getenv("SC2_V17_DATA_AUDIT")=="1"
+        result["instrumented"]=args.etw or os.getenv("SC2_V17_DATA_AUDIT")=="1"
         with profile(folder.parent,args.etw and not args.scenario):
             lab.run(path, folder/'asset-test.dat' if dll else None, backend=args.backend,expose_worker=bool(args.open_map))
         result["complete"]=True
@@ -303,9 +300,6 @@ def run(args):
                 events=(folder/"events.csv").read_text(encoding="utf8")
                 result["archive_verified"]=("archive17-built," in events and "scene-failure" not in events)
                 result["valid"] &= result["archive_verified"]
-        if diagnostic:
-            result["pressure_only"]=True
-            result["valid"]=False
     except Exception as exc:
         result["error"]=str(exc)
         raise
@@ -329,7 +323,6 @@ if __name__=="__main__":
     p.add_argument("--open-map",type=Path)
     p.add_argument("--console",action="store_true")
     p.add_argument("--workflow018",action="store_true")
-    p.add_argument("--pressure018",action="store_true")
     p.add_argument("--actions",action="store_true")
     p.add_argument("--reopen",action="store_true")
     p.add_argument("--modules",nargs="*",choices=tuple(FLAGS),default=DEFAULT)
