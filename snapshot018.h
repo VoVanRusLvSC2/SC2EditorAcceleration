@@ -7,8 +7,30 @@ using Index=accel17::DataCatalogIndex17;
 using accel17::Ticket;
 using accel17::Pool;
 
-// The caller supplies the verified prefix boundary. Never guess a drive,
-// virtual root, encoding or UNC boundary in a live Blizzard string.
+// 98745 0x256230, only when the prefix in the original descriptor is unset.
+inline size_t prefixLength(std::string_view s){
+    auto sep=[](char c){return c=='/' || c=='\\';};
+    if(s.size()<2)return 0;
+    if(s[1]==':')return s.size()>2 && sep(s[2])?3:2;
+    if(!sep(s[0]) || !sep(s[1]))return 0;
+    size_t i=2;
+    for(int j=0;j<2 && i<s.size();++j){
+        while(i<s.size() && !sep(s[i]))++i;
+        if(i<s.size())++i;
+    }
+    return i;
+}
+// 0x295FB0 -> 0x206980 (flag 1) -> 0x221FB30. A matched NUL ends
+// the common-prefix comparison, then the original lengths break ties.
+inline int bytesCompare(std::string_view a,std::string_view b){
+    auto n=(std::min)(a.size(),b.size());
+    for(size_t i=0;i<n;++i){
+        auto x=static_cast<unsigned char>(a[i]),y=static_cast<unsigned char>(b[i]);
+        if(x!=y)return int(x)-int(y);
+        if(!x)break;
+    }
+    return (a.size()>b.size())-(a.size()<b.size());
+}
 struct PathKey {
     std::string bytes;
     size_t root=0,leaf=0,extension=0;
@@ -43,7 +65,7 @@ inline PathKey pathKey(std::string_view input,size_t prefix){
 }
 struct KeyRow {
     std::string path,caption,overrideName;
-    size_t prefix=0;
+    size_t prefix=std::string_view::npos;
 };
 struct Prepared {
     PathKey path;
@@ -53,7 +75,7 @@ using Rows=std::vector<KeyRow>;
 using Keys=std::vector<Prepared>;
 inline Prepared prepare(const KeyRow& row){
     Prepared key;
-    key.path=pathKey(row.path,row.prefix);
+    key.path=pathKey(row.path,row.prefix==std::string_view::npos?prefixLength(row.path):row.prefix);
     key.folded=key.path.bytes;
     for(auto& c:key.folded)if(c>='A' && c<='Z')c+='a'-'A';
     key.display=row.overrideName.empty()?row.path+row.caption:row.overrideName;

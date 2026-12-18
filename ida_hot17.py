@@ -20,6 +20,13 @@ def main():
             item=dict(rva=hex(first),end=hex(end))
             try:
                 f=ida_funcs.get_func(ea)
+                # For leaf routines without .pdata, request IDA's own bound
+                # only in the explicitly selected scratch-owner workflow.
+                if not f and first==end and len(idc.ARGV)>2 and idc.ARGV[2]=="owner":
+                    ida_funcs.add_func(ea)
+                    f=ida_funcs.get_func(ea)
+                    if not f:raise ValueError("no leaf boundary")
+                    end=f.end_ea-base
                 if not f:
                     address=ea
                     while address<base+end:

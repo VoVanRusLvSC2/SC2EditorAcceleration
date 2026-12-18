@@ -10,6 +10,9 @@ struct Search {
     HWND table;
     std::vector<Row> rows;
     bool russian;
+#ifdef SC2_V18
+    std::shared_ptr<const accel17::DataCatalogIndex17> display;
+#endif
     static bool read(HWND table,int index,Row& row){
         wchar_t label[512]{};
         LVITEMW value{};
@@ -29,7 +32,18 @@ struct Search {
            ListView_GetEditControl(table))return false;
         rows.resize(count);
         for(int i=0;i<count;++i)if(!read(table,i,rows[i]))return false;
-        return ListView_GetItemCount(table)==count;
+        if(ListView_GetItemCount(table)!=count)return false;
+#ifdef SC2_V18
+        if(auto grid=reinterpret_cast<grid16::Grid*>(GetPropW(table,grid16::prop))){
+            if(grid->capture){
+                display=grid->display.verified(rows);
+                if(display)catalog::sessionMark("display18-verified",count,display->byName.size());
+                // Only search unique keys when there is meaningful repetition.
+                if(display && display->byName.size()*2>rows.size())display.reset();
+            }
+        }
+#endif
+        return true;
     }
     bool valid(int i)const{
         Row now;
@@ -94,7 +108,19 @@ struct Search {
                     const size_t count=limit?limit->size():names->size();
                     accel17::samplePressure(*pool);
 #ifdef SC2_V18
-                    if(count>=512 && accel17::option(L"SC2_V17_DATA_PARALLEL")){
+                    if(display && !limit){
+                        pending=pool->submit(ticket,true,[data=display,text=current,ticket]{
+                            Matches result;
+                            for(auto& entry:data->byName){
+                                if(ticket.stale())break;
+                                if(!entry.first.empty() && FindStringOrdinal(FIND_FROMSTART,entry.first.c_str(),-1,
+                                         text.c_str(),-1,TRUE)>=0)
+                                    for(auto i:entry.second)result.push_back(int(i));
+                            }
+                            std::sort(result.begin(),result.end());
+                            return result;
+                        });
+                    }else if(count>=512 && accel17::option(L"SC2_V17_DATA_PARALLEL")){
                         pending=pool->blocks(ticket,true,count,256,
                             [data=names,text=current,limit](size_t first,size_t end){
                                 Matches matches;

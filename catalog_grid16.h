@@ -63,6 +63,8 @@ struct Grid {
     }
 #ifdef SC2_V18
     opening018::Phase phase;
+    opening018::Display display;
+    bool capture=enabled(L"SC2_V18_SNAPSHOT");
     bool opening=false;
     LRESULT font=0;
     unsigned fontHits=0,queries=0,writes=0,changes=0;
@@ -263,6 +265,17 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
     }
     if(m==WM_SETREDRAW){
         p->report();
+#ifdef SC2_V18
+        if(p->capture){
+            if(!wp)p->display.begin();
+            else if(p->blocked){
+                auto pool=accel17::runtime();
+                if(pool)accel17::samplePressure(*pool);
+                auto queued=p->display.finish(pool);
+                if(queued)catalog::sessionMark("display18-queued",int(queued),p->display.repeats);
+            }
+        }
+#endif
         p->blocked=!wp;
 #ifdef SC2_V17
         if(!wp && p->geometry && !GetClientRect(h,&p->viewport))p->geometry=false;
@@ -341,6 +354,9 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
         if(item.mask==LVIF_TEXT && catalog::validText(item.pszText)){
             p->empty=false;
             auto version=++p->version;
+#ifdef SC2_V18
+            if(!item.iSubItem && p->capture)p->display.capture(item.iItem,item.pszText);
+#endif
 #ifdef SC2_GRID_AUDIT17
             if(!item.iSubItem && p->audit){
                 auto begin=Grid::Timer::now();

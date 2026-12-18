@@ -2,6 +2,7 @@
 #include <windows.h>
 #include "snapshot018.h"
 #include "captions018.h"
+#include "display018.h"
 #include "objects594.hpp"
 #include <fstream>
 #include <sstream>
@@ -46,15 +47,24 @@ static void scheduler(Pool& pool){
     assert(!single.submit({},true,[]{}).valid());
     go.set_value();hold.get();
 }
+static bool trialFirst=false;
 static void check(Pool& pool,Index::Source s,const char* label){
-    auto t=Clock::now();
-    std::vector<Index::Part> parts;
-    parts.push_back(Index::prepare(*s,0,s->objects.size(),{}));
-    auto serial=Index(s,std::move(parts),{});
-    auto scalar=elapsed(t);
-    t=Clock::now();
-    auto parallel=Index::parallel(pool,s,{}).get();
-    auto ms=elapsed(t);
+    std::optional<Index> arm[2];
+    double msByArm[2]{};
+    for(unsigned i=0;i<2;++i){
+        auto which=i^unsigned(trialFirst);
+        auto t=Clock::now();
+        // Never run this blocking collector from a window procedure.
+        if(which && s->objects.size()>=1024)arm[which].emplace(Index::parallel(pool,s,{}).get());
+        else{
+            std::vector<Index::Part> parts;
+            parts.push_back(Index::prepare(*s,0,s->objects.size(),{}));
+            arm[which].emplace(s,std::move(parts),accel17::Ticket{});
+        }
+        msByArm[which]=elapsed(t);
+    }
+    auto& serial=*arm[0];auto& parallel=*arm[1];
+    double scalar=msByArm[0],ms=msByArm[1];
     assert(serial.byId==parallel.byId && serial.byType==parallel.byType && serial.byName==parallel.byName);
     assert(serial.children==parallel.children && serial.reverse==parallel.reverse);
     assert(serial.fieldIndex==parallel.fieldIndex && !parallel.affected({0},s->revision));
@@ -65,6 +75,10 @@ static void check(Pool& pool,Index::Source s,const char* label){
     std::cout<<"catalog,"<<label<<","<<s->objects.size()<<","<<scalar<<","<<ms<<"\n";
 }
 static void pathTest(Pool& pool,unsigned n){
+    assert(prefixLength("C:") == 2 && prefixLength("1:/a")==3 && prefixLength("/a")==0);
+    assert(prefixLength("\\/a/b/leaf")==6 && prefixLength("//one")==5);
+    assert(bytesCompare("\xFF","\x01")==254 && bytesCompare("x","xy")==-1);
+    assert(bytesCompare({"x\0a",3},{"x\0b",3})==0 && bytesCompare({"x\0a",3},{"x\0",2})==1);
     Rows data;
     std::mt19937 rnd(98745);
     const char* part[]={"UI/","a\\","./","../","//","Models\\","ACTORS/","a.b/","B/"};
@@ -72,13 +86,6 @@ static void pathTest(Pool& pool,unsigned n){
         KeyRow row;
         for(int j=0;j<4;++j)row.path+=part[rnd()%9];
         row.path+="unit.sc2";
-        if(row.path.rfind("//",0)==0){
-            row.prefix=2;
-            for(int j=0;j<2 && row.prefix<row.path.size();++j){
-                auto end=row.path.find_first_of("/\\",row.prefix);
-                row.prefix=end==std::string::npos?row.path.size():end+1;
-            }
-        }
         row.caption=std::to_string(i%641);
         if(i%71==0)row.overrideName="special";
         data.push_back(std::move(row));
@@ -97,7 +104,6 @@ static void pathTest(Pool& pool,unsigned n){
     std::vector<std::pair<unsigned,unsigned>> queries;
     for(unsigned i=0;i<count;++i)queries.emplace_back(rnd()%n,rnd()%n);
     std::vector<int> reference(count);
-    auto t=Clock::now();
     for(unsigned i=0;i<count;++i){
         auto& a=rows[queries[i].first];auto& b=rows[queries[i].second];
         const char* args[]={a.path.c_str(),a.caption.c_str(),a.overrideName.c_str(),
@@ -106,19 +112,32 @@ static void pathTest(Pool& pool,unsigned n){
         reference[i]=recovered::comparePaths(args,log,&calls);
         assert(calls<=5 && reference[i]!=-999);
     }
-    double scalar=elapsed(t);
-    t=Clock::now();
-    auto prepared=keys(pool,input,{}).get();
-    double build=elapsed(t);
-    auto cmp=[](std::string_view a,std::string_view b){return (a>b)-(a<b);};
-    for(unsigned i=0;i<count;++i){
-        auto [a,b]=queries[i];
-        if(compare(rows[a],prepared->at(a),rows[b],prepared->at(b),cmp)!=reference[i]){
-            std::cerr<<i<<" "<<rows[a].path<<" "<<rows[b].path<<"\n";
-            throw std::logic_error("comparison mismatch");
+    auto cmp=[](std::string_view a,std::string_view b){
+        int delta=bytesCompare(a,b);
+        return (delta>0)-(delta<0);
+    };
+    double scalar=0,build=0,total=0;
+    std::shared_ptr<const Keys> prepared;
+    for(unsigned arm=0;arm<2;++arm){
+        bool cached=(arm!=0)!=trialFirst;
+        auto t=Clock::now();
+        if(cached){
+            prepared=keys(pool,input,{}).get();
+            build=elapsed(t);
         }
+        for(unsigned i=0;i<count;++i){
+            auto [a,b]=queries[i];
+            auto& x=rows[a];auto& y=rows[b];
+            int result;
+            if(cached)result=compare(x,prepared->at(a),y,prepared->at(b),cmp);
+            else if(!x.overrideName.empty() || !y.overrideName.empty())
+                result=cmp(x.overrideName.empty()?x.path+x.caption:x.overrideName,
+                           y.overrideName.empty()?y.path+y.caption:y.overrideName);
+            else result=compare(x,prepare(x),y,prepare(y),cmp);
+            if(result!=reference[i])throw std::logic_error("comparison mismatch");
+        }
+        (cached?total:scalar)=elapsed(t);
     }
-    double total=elapsed(t);
     for(unsigned i=0;i<n;++i)assert(prepared->at(i).path.bytes==recovered::normalize(rows[i].path).full);
     std::cout<<"paths,"<<n<<","<<count<<","<<scalar<<","<<build<<","<<total<<"\n";
 }
@@ -152,6 +171,7 @@ int main(int argc,char** argv){
     wchar_t stable[2]{};
     unsigned n=std::stoul(argv[1]);
     if(n!=1 && n!=2 && n!=4 && n!=8 && !(n==12 && GetEnvironmentVariableW(L"SC2_V18_STABLE_HOST",stable,2)==1 && stable[0]==L'1'))return 2;
+    trialFirst=GetEnvironmentVariableW(L"SC2_REPLAY_TRIAL_FIRST",nullptr,0)>0;
     Pool pool(n);
     scheduler(pool);
     {
@@ -165,6 +185,32 @@ int main(int argc,char** argv){
         assert(label && *label==L"1");
         bank.clear();
         assert(!bank.find(L"1") && *label==L"1");
+    }
+    {
+        opening018::Display display;
+        std::vector<Index::Object> rows(1024);
+        for(unsigned test=0;test<3;++test){
+            display.begin();
+            for(unsigned i=0;i<rows.size();++i){
+                rows[i].name=std::to_wstring(i%17);
+                display.capture(int(i),rows[i].name.c_str());
+                display.capture(int(i),rows[i].name.c_str());
+            }
+            assert(display.finish(&pool)==1024 && display.repeats==1024);
+            if(test==1){
+                std::swap(rows[0],rows[1]);
+                for(unsigned i=0;i<100 && !display.ready();++i)Sleep(1);
+                assert(display.ready());
+            }
+            if(test==2)display.begin();
+            std::shared_ptr<const Index> verified;
+            for(unsigned i=0;i<(test?1u:100u) && !verified;++i){
+                verified=display.verified(rows);
+                if(!verified)Sleep(1);
+            }
+            assert(bool(verified)==(test==0));
+            if(verified)assert(verified->byName.size()==17 && !verified->source->complete);
+        }
     }
     Index::Snapshot input;
     size_t fields=0;
@@ -193,5 +239,5 @@ int main(int argc,char** argv){
     for(int i=3;i<argc;++i)fixture(pool,argv[i]);
     for(unsigned rows:{6720u,10142u})pathTest(pool,rows);
     auto m=pool.metrics();
-    std::cout<<"pool,"<<n<<","<<m.high<<","<<m.completed<<","<<m.waitUs<<","<<m.cpu<<"\n";
+    std::cout<<"pool,"<<n<<","<<m.high<<","<<m.completed<<","<<m.waitUs<<","<<m.cpu<<","<<m.cycles<<"\n";
 }

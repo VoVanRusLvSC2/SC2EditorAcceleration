@@ -27,7 +27,14 @@ class Pool {
     using Clock=std::chrono::steady_clock;
     struct Work { Ticket ticket; std::function<void()> invoke; Clock::time_point queued=Clock::now(); };
     std::atomic<unsigned> active{0},peak{0},allowed;
-    std::atomic<uint64_t> queueUs{0},cpu100ns{0},jobs{0};
+    std::atomic<uint64_t> queueUs{0},cpu100ns{0},jobs{0},workerCycles{0};
+    static uint64_t cycles(){
+#ifdef _WIN32
+        ULONG64 value=0;
+        if(QueryThreadCycleTime(GetCurrentThread(),&value))return value;
+#endif
+        return 0;
+    }
     static uint64_t ticks(){
 #ifdef _WIN32
         FILETIME a{},b{},k{},u{};
@@ -72,10 +79,13 @@ class Pool {
             unsigned old=peak;
             while(old<running && !peak.compare_exchange_weak(old,running)){}
             queueUs+=std::chrono::duration_cast<std::chrono::microseconds>(Clock::now()-work.queued).count();
+            auto first=cycles();
             auto start=ticks();
             work.invoke();
             auto end=ticks();
             if(end>=start)cpu100ns+=end-start;
+            auto last=cycles();
+            if(last>=first)workerCycles+=last-first;
             ++jobs;
             --active;
 #ifdef _WIN32
@@ -105,8 +115,8 @@ public:
         changed.notify_all();
     }
     size_t capacity(bool urgent)const{return limit-(!urgent && limit>=16?4:0);}
-    struct Metrics {unsigned running,high,lanes;uint64_t completed,waitUs,cpu;};
-    Metrics metrics()const{return {active,peak,allowed,jobs,queueUs,cpu100ns};}
+    struct Metrics {unsigned running,high,lanes;uint64_t completed,waitUs,cpu,cycles;};
+    Metrics metrics()const{return {active,peak,allowed,jobs,queueUs,cpu100ns,workerCycles};}
     void adapt(unsigned external,unsigned lagMs,bool limited,bool slower){
         {
             std::lock_guard<std::mutex> guard(lock);
