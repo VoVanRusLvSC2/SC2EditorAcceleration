@@ -122,7 +122,7 @@ struct Plan {
     W mode=L"Auto",module=L"Text";
     Path map;
     int workers=0;
-    bool monitor=false,preview=false,preload=false;
+    bool monitor=false,preview=false,preload=false,metrics=false;
     std::set<W> selected;
     bool has(const W& feature)const{return selected.count(feature)!=0;}
     bool extension()const{
@@ -167,6 +167,7 @@ struct Plan {
                 has(L"layout-tree") || has(L"trigger-tree"),"Choose layout-tree or trigger-tree");
         for(W prefix:{L"layout",L"trigger"})
             require(has(L"links")+has(prefix+L"-tree")+has(prefix+L"-index")<=1,"Conflicting tree modes");
+        require(!metrics || (mode==L"Experimental" && extension()),"Metrics require an Experimental DLL feature");
         require(!preload || preview,"Offline reads require --dry-run");
     }
     std::map<W,W> flags()const{
@@ -181,7 +182,8 @@ struct Plan {
         put(L"SC2_SCENE15",scene);put(L"SC2_V14_ASSETS",has(L"assets")||scene);
         put(L"SC2_V17_BROWSE",has(L"archive"));
         for(auto key:{L"SC2_ACCEL_CATALOG",L"SC2_V11_DISPATCH",L"SC2_V18_READS",L"SC2_V18_FONT"})put(key,true);
-        for(auto key:{L"SC2_V16_TREE",L"SC2_V14_DISK",L"SC2_V18_METRICS",L"SC2_V17_DATA_AUDIT"})put(key,false);
+        for(auto key:{L"SC2_V16_TREE",L"SC2_V14_DISK",L"SC2_V17_DATA_AUDIT"})put(key,false);
+        put(L"SC2_V18_METRICS",metrics);
         result[L"SC2_V17_WORKERS"]=std::to_wstring(workers);
         return result;
     }
@@ -195,6 +197,7 @@ inline Plan parse(const Words& args){
             p.map=arg;continue;
         }
         require(found.insert(arg).second,"Repeated option");
+        if(arg==L"--metrics"){p.metrics=true;p.monitor=true;continue;}
         if(arg==L"--monitor"){p.monitor=true;continue;}
         if(arg==L"--dry-run"){p.preview=true;continue;}
         if(arg==L"--read-ahead"){p.preload=true;continue;}

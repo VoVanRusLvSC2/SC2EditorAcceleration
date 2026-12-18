@@ -2,6 +2,9 @@
 // Only the primary, non-owner-data report in the Data dialog is eligible.
 // No deferred writes. During redraw suppression, remember successful literal
 // writes to subitems. Column zero can trigger LVN_ITEMCHANGING even on repeats.
+#ifdef SC2_V18
+#include "grid_meter018.h"
+#endif
 namespace grid16 {
 #ifdef SC2_GRID_AUDIT17
 // Observe the parent path without changing its result. Only the private lab
@@ -63,6 +66,7 @@ struct Grid {
     }
 #ifdef SC2_V18
     opening018::Phase phase;
+    std::shared_ptr<GridMeter> meter;
     opening018::Display display;
     bool capture=enabled(L"SC2_V18_SNAPSHOT");
     #ifdef SC2_GRID_BENCH18
@@ -240,7 +244,17 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
     if(!p)return DefWindowProcW(h,m,wp,lp);
     recent=h;value=p;
     auto original=p->original;
-    auto pass=[=](){return CallWindowProcW(original,h,m,wp,lp);};
+    auto direct=[=](){return CallWindowProcW(original,h,m,wp,lp);};
+    auto pass=[=]()->LRESULT{
+#ifdef SC2_V18
+        // A parent notification may destroy the Grid synchronously.
+        if(m!=WM_NCDESTROY && recent==h && value==p && p->meter && p->blocked){
+            auto lifetime=p->meter;
+            return lifetime->forward(m,lp,direct);
+        }
+#endif
+        return direct();
+    };
     if(m==WM_NCDESTROY){
         p->report();
         if(GetWindowLongPtrW(h,GWLP_WNDPROC)==LONG_PTR(grid))
@@ -281,6 +295,10 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
     if(m==WM_SETREDRAW){
         p->report();
 #ifdef SC2_V18
+        if(p->meter){
+            p->meter->end(catalog::sessionMark);
+            if(!wp)p->meter->begin();
+        }
         if(p->capture){
             if(!wp)p->display.begin();
             else if(p->blocked){
@@ -558,6 +576,9 @@ static bool attach(HWND h,bool initial=false){
 #ifdef SC2_GRID_BENCH18
     if(Grid::enabled(L"SC2_V18_LITERALS"))p->hints.reset(new(std::nothrow) Grid::LiteralHints);
 #endif
+    if(Grid::enabled(L"SC2_V18_METRICS")){
+        try{p->meter=std::make_shared<GridMeter>();}catch(...){delete p;return false;}
+    }
     p->opening=initial && Grid::enabled(L"SC2_V18_FONT");
     if(p->opening)p->phase.begin(nullptr,3);
 #endif

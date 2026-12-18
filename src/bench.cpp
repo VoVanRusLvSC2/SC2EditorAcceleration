@@ -132,6 +132,14 @@ void verify(const Path& root){
         try{pilot::validate(bad);}catch(const std::invalid_argument&){refused=true;}
         check(refused,"Invalid trial accepted");
     }
+    auto diagnostic=parse({L"--mode",L"Experimental",L"--metrics",L"--enable",L"data-visible"});
+    check(diagnostic.monitor && diagnostic.flags().at(L"SC2_V18_METRICS")==L"1","No metrics");
+    check(parse({L"--mode",L"Performance"}).flags().at(L"SC2_V18_METRICS")==L"0","Metrics by default");
+    reject({L"--metrics"});reject({L"--metrics",L"--mode",L"Experimental",L"--enable",L"startup-index"});
+    log["diagnostic"]="1";
+    bool excluded=false;
+    try{pilot::validate(log);}catch(const std::invalid_argument&){excluded=true;}
+    check(excluded,"Diagnostic included");
     check(!parse({}).extension(),"Auto must stay stock");
     check(parse({L"--mode",L"Original"}).workers==0,"Stock workers");
     check(parse({L"--mode",L"Performance"}).workers==8,"Performance workers");

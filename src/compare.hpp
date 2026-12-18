@@ -27,6 +27,7 @@ inline double number(const Log& r,const char* key){
     return v;
 }
 inline void validate(const Log& r){
+    require(!r.count("diagnostic") || r.at("diagnostic")=="0","Diagnostic timings excluded");
     require(r.at("complete")=="1" && r.at("unchanged")=="1","Unconfirmed map");
     require(r.at("editor_sha256")==supported && r.at("map_sha256").size()==64 &&
             r.at("sample_sha256").size()==64,"Missing content check");

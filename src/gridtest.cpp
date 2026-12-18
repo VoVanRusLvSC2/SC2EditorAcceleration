@@ -107,6 +107,35 @@ Notes verify(unsigned arm){
     require(UnhookWinEvent(events)!=FALSE,"Listener cleanup");
     return notes;
 }
+void verifyMetrics(){
+    SetEnvironmentVariableW(L"SC2_V18_METRICS",L"1");
+    Table t(1,3);
+    auto meter=t.state->meter;
+    require(bool(meter),"Missing metrics");
+    using M=grid16::GridMeter;
+    for(int pass=0;pass<2;++pass){
+        SendMessageW(list,WM_SETREDRAW,FALSE,0);
+        if(!pass)t.insert(4);
+        for(int i=0;i<4;++i){
+            require(t.put(i,0,L"primary") && t.put(i,1,L"other"),"Meter pass");
+            RECT r{};require(ListView_GetItemRect(list,i,&r,LVIR_BOUNDS),"Item bounds");
+            require(t.get(i,0)==L"primary" && t.get(i,1)==L"other","Changed labels");
+        }
+        SendMessageW(list,WM_SETREDRAW,TRUE,0);
+        require(!meter->began && meter->data[M::Primary].calls==4 && meter->data[M::Other].calls==4 &&
+                meter->data[M::Bounds].calls==4 && meter->data[M::Resize].calls==(pass?0:5),"Wrong bucket");
+        t.put(0,0,L"outside");
+        require(meter->data[M::Primary].calls==4,"Counted outside batch");
+    }
+    meter->begin();
+    auto result=meter->forward(WM_GETFONT,0,[&]{
+        return meter->forward(WM_GETFONT,0,[]{return LRESULT(19);});
+    });
+    require(result==19 && meter->nested==1 && meter->data[M::Font].calls==1,"Nested messages counted twice");
+    meter->forward(LVM_GETITEMRECT,0,[&]{meter->begin();return 0;});
+    require(!meter->data[M::Bounds].calls,"Stale duration retained");
+    SetEnvironmentVariableW(L"SC2_V18_METRICS",L"0");
+}
 void bench(int n,int width,int pair,unsigned arm,const Words& labels){
     Table t(arm,width);
     auto start=Clock::now();
@@ -145,6 +174,7 @@ int main(int argc,char** argv){
         SetEnvironmentVariableW(L"SC2_V18_SNAPSHOT",L"0");
         int pairs=argc==2?std::stoi(argv[1]):1;
         require(pairs>=0 && pairs<=30,"Expected 0 to 30 repetitions");
+        verifyMetrics();
         auto a=verify(0),b=verify(2);
         for(auto v:{a,b})std::cerr<<"notifications "<<v.changing<<"/"<<v.changed<<" display "<<v.callback
                                   <<" accessibility "<<v.renamed<<"\n";

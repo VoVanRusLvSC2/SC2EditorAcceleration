@@ -480,7 +480,7 @@ int wmain(int argc,wchar_t** argv){
         require(fs::copy_file(original,plan.map) && fileHash(plan.map)==sha,"Fixture mismatch");
         require(Identity(editor()).valid,"Unverified editor");
         if(plan.extension())out<<"dll_sha256,"<<fileHash(library())<<'\n';
-        out<<"features,";
+        out<<"diagnostic,"<<plan.metrics<<"\nfeatures,";
         for(auto& feature:plan.selected)out<<ascii(feature)<<" ";
         out<<'\n';
         out<<"mode,"<<ascii(plan.mode)<<"\nworkers,"<<plan.workers<<'\n'<<std::flush;
