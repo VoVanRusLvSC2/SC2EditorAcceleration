@@ -7,7 +7,7 @@
 
 namespace opening018 {
 // Index positions in one immutable batch. Empty = 0. Workers publish an
-// ordinal only; all strings exist before dispatch, and slots never change
+// ordinal only. Each referenced string exists before dispatch, and slots never change
 // once filled. Equal hashes must still pass an exact UTF-16 comparison.
 class TextSlots {
     using Slot=std::atomic<unsigned>;
@@ -30,8 +30,8 @@ public:
         auto at=bucket(key);
         for(unsigned k=0;k<256;++k,at=(at+1)&mask){
             auto& cell=slots[at];
-            auto v=cell.load(std::memory_order_relaxed);
-            if(!v && cell.compare_exchange_strong(v,i+1,std::memory_order_relaxed))return i;
+            auto v=cell.load(std::memory_order_acquire);
+            if(!v && cell.compare_exchange_strong(v,i+1,std::memory_order_acq_rel,std::memory_order_acquire))return i;
             if(key==read(v-1))return v-1;
         }
         throw std::runtime_error("text collision limit");
@@ -39,7 +39,7 @@ public:
     template<class Read> unsigned find(std::wstring_view key,const Read& read)const{
         auto at=bucket(key);
         for(unsigned k=0;k<256;++k,at=(at+1)&mask){
-            auto v=slots[at].load(std::memory_order_relaxed);
+            auto v=slots[at].load(std::memory_order_acquire);
             if(!v)break;
             if(key==read(v-1))return v;
         }

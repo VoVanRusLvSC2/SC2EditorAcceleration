@@ -35,6 +35,7 @@ struct Scene15 {
         levelSort=accel17::option(L"SC2_V18_TREE_LEVEL");
         usePages=accel17::option(L"SC2_V18_TREE_PAGES");
         if(accel17::option(L"SC2_V18_CAPTIONS")){
+            captions.streaming(accel17::option(L"SC2_V18_OPENING_POOL"));
             lanes=accel17::requestRuntime();
             awaiting=!lanes;
             if(lanes)accel17::samplePressure(*lanes);
@@ -284,6 +285,8 @@ struct Scene15 {
                     sessionMark(module==1?"layout18-recent":"trigger18-recent",int(captions.nearby),captions.missed);
                     sessionMark(module==1?"layout18-index":"trigger18-index",int(captions.hits-captions.nearby),
                                 lanes?lanes->metrics().lanes:0);
+                    if(captions.peak())sessionMark(module==1?"layout18-lanes":"trigger18-lanes",
+                                                   int(captions.peak()),captions.submitted);
                 }
                 phase.end(sessionMark);
 #endif

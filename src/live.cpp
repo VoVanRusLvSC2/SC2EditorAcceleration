@@ -711,7 +711,7 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
             }
             bool activated=false,localTree=false,hostReady=false;
             uint64_t directInserts=0,captionHits=0,displayQueued=0,displayReady=0;
-            uint64_t avoided=0,categoryFonts=0;
+            uint64_t avoided=0,categoryFonts=0,poolHits=0,peakWorkers=0;
             if(loaded && fs::is_regular_file(marks)){
                 fs::copy_file(marks,dest/L"events.csv");
                 std::ifstream events(dest/L"events.csv");
@@ -725,6 +725,16 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
                     require(event!="scene-failure" && event!="visible17-mismatch","Module failure");
                     if(event=="extension18-ready")hostReady=true;
                     if(tick<test.actionBegin || tick>test.actionEnd)continue;
+                    const bool tree=scenario==L"UI" || scenario==L"Triggers";
+                    if((!tree && (event=="data18-pool" || event=="data18-lanes")) ||
+                       (scenario==L"UI" && event=="layout18-lanes") ||
+                       (scenario==L"Triggers" && event=="trigger18-lanes")){
+                        auto count=std::stoull(row.substr(end+1));
+                        if(event=="data18-pool")poolHits+=count;
+                        else peakWorkers=(std::max)(peakWorkers,count);
+                    }
+                    if(event=="data18-pool-fallback" || event=="captions18-fallback")
+                        throw std::runtime_error("Worker index fallback");
                     if(event=="tree18-sort-fallback")throw std::runtime_error("Sort order fallback");
                     if((scenario==L"UI" && event=="layout18-level") ||
                        (scenario==L"Triggers" && event=="trigger18-level") || event=="data18-category-font"){
@@ -761,6 +771,7 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
             if(plan.has(L"tree-local") && (scenario==L"UI" || scenario==L"Triggers"))
                 activated=activated && localTree;
             if(loaded && !hostReady)activated=false;
+            out<<"pool_cell_hits,"<<poolHits<<"\npeak_index_workers,"<<peakWorkers<<'\n';
             out<<"remaining_virtual,"<<avoided<<"\ncategory_font_hits,"<<categoryFonts<<'\n';
             out<<"parallel_caption_hits,"<<captionHits<<"\ndisplay_queued_rows,"<<displayQueued
                <<"\ndisplay_ready_rows,"<<displayReady<<'\n';

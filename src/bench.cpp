@@ -162,6 +162,10 @@ void verify(const Path& root){
     accelerated["features"]="data-fill data-visible ";
     accelerated["category_font_hits"]="0";inactiveJob();
     accelerated["category_font_hits"]="50";pilot::validate(accelerated);
+    accelerated["features"]="data-labels opening-pool ";
+    accelerated["peak_index_workers"]="0";accelerated["pool_cell_hits"]="2";inactiveJob();
+    accelerated["peak_index_workers"]="2";accelerated["pool_cell_hits"]="0";inactiveJob();
+    accelerated["pool_cell_hits"]="200";pilot::validate(accelerated);
     accelerated["scenario"]="UI";
     accelerated["features"]="layout-tree captions ";
     accelerated["parallel_caption_hits"]="0";inactiveJob();
@@ -240,6 +244,7 @@ void verify(const Path& root){
             continue;
         }
         if(k==L"asset-groups")args.push_back(L"assets");
+        if(k==L"opening-pool"){reject(args);args.push_back(L"data-labels");}
         if(k==L"data-fill"){reject(args);args.push_back(L"data-visible");}
         if(k==L"data-snapshot"){args.push_back(L"data-parallel");args.push_back(L"data-visible");}
         if(k==L"tree-inserts" || k==L"tree-level" || k==L"tree-local")reject(args);

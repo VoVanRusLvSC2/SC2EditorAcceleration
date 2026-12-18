@@ -114,6 +114,7 @@ inline constexpr Feature features[]={
     {L"map-3",L"Карта · третий поток",nullptr},
     {L"tree-level",L"Сортировка одной ветви",L"SC2_V18_TREE_LEVEL"},
     {L"data-fill",L"Data · шрифт категории",L"SC2_V18_DATA_FILL"},
+    {L"opening-pool",L"Потоки при заполнении окон",L"SC2_V18_OPENING_POOL"},
     {L"tree-local",L"UI и Triggers · локально",L"SC2_V18_TREE_LOCAL"}
 };
 inline bool known(const W& text){
@@ -165,6 +166,8 @@ struct Plan {
         require(!has(L"map-3") || (!map.empty() && workers>=4 && has(L"startup-index") && has(L"map-open")),
                 "map-3 requires a map, map-open, startup-index and at least four workers");
         require(!has(L"asset-groups") || has(L"assets"),"asset-groups requires assets");
+        require(!has(L"opening-pool") || has(L"captions") || has(L"data-labels"),
+                "opening-pool requires captions or data-labels");
         require(!has(L"data-fill") || has(L"data-visible"),"data-fill requires data-visible");
         require(!has(L"data-snapshot") || (has(L"data-visible") && has(L"data-parallel")),
                 "data-snapshot requires data-visible and data-parallel");

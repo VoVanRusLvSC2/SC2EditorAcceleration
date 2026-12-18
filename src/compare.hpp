@@ -57,6 +57,10 @@ inline void validate(const Log& r){
             require(number(r,"remaining_virtual")>0,"No selective tree sort");
         if((scenario=="Actors" || scenario=="Models") && r.at("features").find("data-fill")!=std::string::npos)
             require(number(r,"category_font_hits")>0,"No font reuse during category fill");
+        if(r.at("features").find("opening-pool")!=std::string::npos){
+            require(number(r,"peak_index_workers")>0,"No index workers during opening");
+            require(number(r,tree?"parallel_caption_hits":"pool_cell_hits")>0,"No opening index reuse");
+        }
         if(tree && r.at("features").find("captions")!=std::string::npos)
             require(number(r,"parallel_caption_hits")>0,"No parallel caption reuse");
         if(!tree && r.at("features").find("data-snapshot")!=std::string::npos)

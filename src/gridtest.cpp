@@ -107,6 +107,33 @@ Notes verify(unsigned arm){
     require(UnhookWinEvent(events)!=FALSE,"Listener cleanup");
     return notes;
 }
+void verifyOpening(){
+    for(auto key:{L"SC2_V18_OPENING_POOL",L"SC2_V16_CELLS",L"SC2_V18_DATA_FILL"})
+        SetEnvironmentVariableW(key,L"1");
+    SetEnvironmentVariableW(L"SC2_V17_WORKERS",L"8");
+    Table t(1,3);
+    auto g=t.state;
+    require(g->labels && g->cells,"Missing pool mode");
+    const int count=4096;
+    auto key=[](int i){return L"Объект / "+std::to_wstring(i+10000)+L"/Model";};
+    SendMessageW(list,WM_SETREDRAW,FALSE,0);
+    t.insert(count);
+    SendMessageW(list,WM_PAINT,0,0);
+    for(int i=0;i<count;++i)require(t.put(i,1,key(i).c_str()),"First column of labels");
+    require(g->opening && g->categoryFill,"Missed fill after paint");
+    for(int i=0;i<count;++i)require(t.put(i,2,key(i%512).c_str()),"Second column of labels");
+    auto& bank=g->labels->bank;
+    auto hits=bank.hits-bank.nearby;
+    require(bank.submitted && hits,"No labels prepared in time");
+    std::cout<<"Subitems "<<count*2<<" worker matches "<<hits<<" batches "<<bank.submitted<<" peak "<<bank.peak()<<"\n";
+    SendMessageW(list,WM_SETREDRAW,TRUE,0);
+    require(!g->opening && !bank.find(key(0)),"Stale fill");
+    for(int i=0;i<count;++i)
+        require(t.get(i,1)==key(i) && t.get(i,2)==key(i%512),"Wrong text");
+    SendMessageW(list,WM_SETREDRAW,FALSE,0);
+    require(t.put(0,1,L"Изменено") && t.get(0,1)==L"Изменено","Changed cell");
+    SendMessageW(list,WM_SETREDRAW,TRUE,0);
+}
 void verifyFill(){
     SetEnvironmentVariableW(L"SC2_V18_DATA_FILL",L"1");
     Table t(1,3);
@@ -244,6 +271,7 @@ int main(int argc,char** argv){
         SetEnvironmentVariableW(L"SC2_V16_CELLS",L"0");
         SetEnvironmentVariableW(L"SC2_V17_DATA_VISIBLE",L"1");
         SetEnvironmentVariableW(L"SC2_V18_SNAPSHOT",L"0");
+        if(argc==2 && std::string(argv[1])=="--opening"){verifyOpening();return 0;}
         if(argc==2 && std::string(argv[1])=="--fill"){
             std::cout<<"rows,queries,hits\n";
             verifyFill();return 0;

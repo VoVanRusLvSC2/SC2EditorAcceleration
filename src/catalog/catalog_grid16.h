@@ -54,7 +54,19 @@ static LRESULT CALLBACK observePrimary(HWND h,UINT m,WPARAM wp,LPARAM lp,UINT_PT
 #endif
 struct Grid {
     WNDPROC original=nullptr;
-    struct Cell { unsigned long long generation=0; std::wstring text; };
+    struct Cell {
+        unsigned long long generation=0;
+        std::wstring text;
+#ifdef SC2_V18
+        opening018::Captions::Label label;
+#endif
+        bool matches(std::wstring_view key)const{
+#ifdef SC2_V18
+            if(label)return key==*label;
+#endif
+            return key==text;
+        }
+    };
     struct Page { Cell cells[128][6]; };
     std::unique_ptr<Page> pages[128];
     unsigned long long generation=1,version=0;
@@ -78,6 +90,38 @@ struct Grid {
     };
     std::unique_ptr<LiteralHints> hints;
     #endif
+    struct FillLabels {
+        opening018::Captions bank;
+        opening018::CaptionPages pages;
+        accel17::Pool* pool=nullptr;
+        unsigned reads=0;
+        void begin(){
+            bank.streaming();pages.reset();reads=0;
+            pool=accel17::requestRuntime();
+            if(pool)accel17::samplePressure(*pool);
+        }
+        opening018::Captions::Label get(std::wstring_view text){
+            if(!((reads++)%64) && !pool)pool=accel17::available();
+            if(auto found=bank.find(text))return found;
+            auto next=pages.make(text);
+            bank.add(pool,next);
+            return next;
+        }
+        void finish(){
+            if(reads){
+                catalog::sessionMark("data18-pool",int(bank.hits-bank.nearby),bank.submitted);
+                catalog::sessionMark("data18-nearby",int(bank.nearby),reads);
+                if(pool)catalog::sessionMark("data18-lanes",int(bank.peak()),pool->metrics().lanes);
+            }
+            bank.clear();pages.reset();reads=0;
+        }
+    };
+    std::unique_ptr<FillLabels> labels;
+    void startFontPass(){
+        categoryFill=opening=true;
+        fontHits=queries=changes=writes=0;
+        font=0;++fontEpoch;
+    }
     bool opening=false;
     bool fillEnabled=enabled(L"SC2_V18_DATA_FILL"),categoryFill=false;
     LRESULT font=0;
@@ -275,6 +319,10 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
        p->display.ready()){
         if(auto rows=p->display.prepared())catalog::sessionMark("display18-ready",int(rows));
     }
+    // A paint can end the initial query burst before any items arrive.
+    // Only resume on a new native write while redraw remains suppressed.
+    if(p->labels && p->fillEnabled && !p->opening && p->blocked && m==LVM_SETITEMW && lp)
+        p->startFontPass();
     if(p->opening){
         if(m==WM_GETFONT && !wp && !lp){
             ++p->queries;
@@ -307,11 +355,11 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
 #ifdef SC2_V18
         if(p->fillEnabled){
             if(wp && p->categoryFill)p->finishOpening();
-            if(!wp && !p->opening){
-                p->categoryFill=p->opening=true;
-                p->fontHits=p->queries=p->changes=p->writes=0;
-                p->font=0;++p->fontEpoch;
-            }
+            if(!wp && !p->opening)p->startFontPass();
+        }
+        if(p->labels){
+            if(p->blocked)p->labels->finish();
+            if(!wp)p->labels->begin();
         }
         if(p->meter){
             p->meter->end(catalog::sessionMark);
@@ -524,7 +572,7 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
                 cell=p->slot(item);
                 if(cell){
                     auto n=wcsnlen_s(item.pszText,129);
-                    if(n<=128 && cell->generation && cell->text==item.pszText){
+                    if(n<=128 && cell->generation && cell->matches(std::wstring_view(item.pszText,n))){
                         if(cell->generation==p->generation){
                             ++p->skipped;
                             return TRUE;
@@ -569,8 +617,17 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
                         }
                     }
                     cell->generation=0;
-                    if(n<=128)cell->text.assign(item.pszText,n);
-                    else cell=nullptr;
+                    if(n<=128){
+#ifdef SC2_V18
+                        cell->label.reset();
+                        if(p->labels && n){
+                            try{cell->label=p->labels->get({item.pszText,n});}
+                            catch(...){p->labels.reset();catalog::sessionMark("data18-pool-fallback",0);}
+                        }
+                        if(!cell->label)
+#endif
+                            cell->text.assign(item.pszText,n);
+                    }else cell=nullptr;
                 }
             }catch(const std::bad_alloc&){p->invalidate();cell=nullptr;}
             auto r=pass();
@@ -601,6 +658,8 @@ static bool attach(HWND h,bool initial=false){
     if(Grid::enabled(L"SC2_V18_METRICS")){
         try{p->meter=std::make_shared<GridMeter>();}catch(...){delete p;return false;}
     }
+    if(p->cells && Grid::enabled(L"SC2_V18_OPENING_POOL"))
+        p->labels.reset(new(std::nothrow) Grid::FillLabels);
     p->opening=initial && Grid::enabled(L"SC2_V18_FONT");
     if(p->opening)p->phase.begin(nullptr,3);
 #endif

@@ -78,6 +78,28 @@ void verify(Pool& pool){
     for(unsigned i=0;i<Captions::batchSize;++i)bank.add(pool,saved);
     bank.clear();
     require(!bank.find(*saved),"Late completion");
+    bank.streaming();
+    auto key=[](int i){return L"Класс / "+std::to_wstring(i+10000)+L"/Unit";};
+    for(int i=0;i<8192;++i){
+        bank.add(pool,std::make_shared<const W>(key(i)));
+        auto hit=bank.find(key(i/3));
+        if(hit)require(*hit==key(i/3),"Partial publication");
+    }
+    for(int i=0;i<500 && !bank.find(key(42));++i)Sleep(1);
+    auto first=bank.find(key(42));
+    require(first && *first==key(42) && bank.hits>bank.nearby && bank.submitted>0,"Streaming lookup");
+    for(int i=0;i<512;++i){
+        auto label=bank.find(key(i));
+        require(label && *label==key(i),"First batch lost");
+    }
+    bank.clear();
+    require(!bank.find(key(42)) && *first==key(42),"Retained label after reset");
+    for(int round=0;round<4;++round){
+        for(int i=0;i<512;++i)bank.add(pool,std::make_shared<const W>(key(i)));
+        bank.clear();
+        require(!bank.find(key(82)),"Stale epoch");
+    }
+
 }
 void sample(const char* label,unsigned n,unsigned width,int rep,Pool& pool){
     auto rows=makeRows(n,n/3);
