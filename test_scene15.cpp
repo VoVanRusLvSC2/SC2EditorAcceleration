@@ -122,6 +122,7 @@ static void check(){
     assert(TreeView_DeleteAllItems(tree) && deleted==5034);
     auto priorDeleted=deleted;
     for(int pass=0;pass<3;++pass){
+        if(pass==1)assert(TreeView_DeleteAllItems(tree) && s->recycled.size()==2);
         auto top=add(TVI_ROOT,1);
         auto model=add(top,2000);
         TVITEMW change{};change.hItem=model;change.mask=TVIF_TEXT;

@@ -282,9 +282,13 @@ struct Scene15 {
             if(archive || module)model->dirty=false;
             if(recycle && !archive && !module){
                 moved=renamed=0;
-                recycled.clear();
-                if(!flat && model->valid && model->rows.size()<=50000)
+                // An extra DeleteAll on an already empty tree is not a
+                // new catalog. Retain the last bounded value-only snapshot.
+                if(flat || !model->valid || model->rows.size()>50000)recycled.clear();
+                else if(!model->rows.empty()){
+                    recycled.clear();
                     recycled.swap(model->rows);
+                }
             }
 #endif
             model->reset();
