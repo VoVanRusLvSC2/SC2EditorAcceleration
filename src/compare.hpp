@@ -45,6 +45,8 @@ inline void validate(const Log& r){
         require((r.at("mode")=="Performance" || r.at("mode")=="Experimental") &&
             !r.at("features").empty() && r.at("extension")=="1" &&
             r.at("dll_sha256").size()==64 && r.at("activated")=="1","No module activation evidence");
+        if((scenario=="UI" || scenario=="Triggers") && r.at("features").find("tree-inserts")!=std::string::npos)
+            require(number(r,"virtual_inserts")>0,"Inactive tree experiment");
     }
 }
 inline void same(const Log& a,const Log& b){

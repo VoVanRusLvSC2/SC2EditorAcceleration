@@ -22,6 +22,14 @@ if "%~1"=="fixture" (
     %CC% src\fixture.cpp /Fo"%TEMP%\fixture.obj" /Fe"%OUT%\fixture\Support64\SC2Editor_x64.exe" %NATIVE_LINK% || exit /b 1
     exit /b 0
 )
+if "%~1"=="treetest" (
+    %CC% /DSC2_INDEX14 /DSC2_SCENE15 src\treetest.cpp /Fo"%TEMP%\treetest.obj" /Fe"%OUT%\treetest018.exe" %NATIVE_LINK% || exit /b 1
+    exit /b 0
+)
+if "%~1"=="gridtest" (
+    %CC% src\gridtest.cpp /Fo"%TEMP%\gridtest.obj" /Fe"%OUT%\gridtest018.exe" %NATIVE_LINK% || exit /b 1
+    exit /b 0
+)
 if "%~1"=="live" (
     %CC% src\live.cpp /Fo"%TEMP%\live.obj" /Fe"%OUT%\live018.exe" %NATIVE_LINK% ole32.lib oleaut32.lib oleacc.lib uuid.lib dwmapi.lib || exit /b 1
     exit /b 0

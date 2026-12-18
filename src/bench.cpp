@@ -38,6 +38,7 @@ void verify(const Path& root){
     check(parse({L"--mode",L"Maximum"}).workers==12,"Maximum workers");
     for(auto mode:{L"Performance",L"Maximum"}){
         auto p=parse({L"--mode",mode});
+        check(!p.has(L"tree-inserts"),"Unverified tree path in preset");
         check(p.flags().at(L"SC2_V18_SNAPSHOT")==L"0" && p.has(L"data-parallel"),"Eager capture");
     }
     jump16::DialogRows state;
@@ -75,7 +76,8 @@ void verify(const Path& root){
         }
         if(k==L"asset-groups")args.push_back(L"assets");
         if(k==L"data-snapshot"){args.push_back(L"data-parallel");args.push_back(L"data-visible");}
-        if(k==L"tree-params" || k==L"reserve" || k==L"captions" || k==L"tree-pages")args.push_back(L"layout-tree");
+        if(k==L"tree-inserts")reject(args);
+        if(k==L"tree-inserts" || k==L"tree-params" || k==L"reserve" || k==L"captions" || k==L"tree-pages")args.push_back(L"layout-tree");
         auto p=parse(args);
         check(p.has(k) && p.extension()==(k!=L"startup-index"),"Incorrect extension policy");
         if(f.variable)check(p.flags().at(f.variable)==L"1","Missing switch");

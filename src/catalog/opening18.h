@@ -1,6 +1,6 @@
 #pragma once
-// One opening on the current GUI thread. All operations that can call the
-// owner, allocate, change topology or paint continue down the normal chain.
+// First opening on the owning GUI thread. Only virtual nodes may take
+// the direct insertion path. Painting and native changes stay on the chain.
 namespace opening18 {
 struct Reads {
     HWND h=nullptr;
@@ -8,6 +8,8 @@ struct Reads {
     std::shared_ptr<catalog::Scene15> tree;
     unsigned navigation=0,params=0,captions=0;
     bool direct=false;
+    bool insert=false;
+    unsigned virtualRows=0;
     unsigned firstReads=0,writes=0,images=0,texts=0;
 };
 inline thread_local Reads current;
@@ -24,6 +26,8 @@ static void finish(bool destroy){
                                         int(r.firstReads),r.writes);
         if(r.images || r.texts)catalog::sessionMark(r.tree->module==1?"layout18-content":"trigger18-content",
                                                 int(r.images),r.texts);
+        if(r.insert)catalog::sessionMark(r.tree->module==1?"layout18-insert":"trigger18-insert",
+                                        int(r.virtualRows),r.tree->slots.size());
         catalog::sessionMark("tree18-label",int(r.captions),restored);
     }
     // Never unlink a later subclass. Remain a transparent forwarder until destruction.
@@ -40,6 +44,35 @@ static LRESULT CALLBACK route(HWND h,UINT m,WPARAM wp,LPARAM lp){
        (m>=WM_KEYFIRST && m<=WM_KEYLAST) || (m>=WM_MOUSEFIRST && m<=WM_MOUSELAST)))){
         finish(m==WM_NCDESTROY);
     }else if(s && lp && !s->flat && !s->clearing && s->model->valid){
+        // A collapsed branch can accept a text-only child without any HWND
+        // access. Native parents still need their first expander notification.
+        // Never intercept realization, unsupported insert modes or open branches.
+        if(r.insert && m==TVM_INSERTITEMW && !wp && !s->internal){
+            const auto& src=*reinterpret_cast<const TVINSERTSTRUCTW*>(lp);
+            if(src.item.mask==TVIF_TEXT && s->owns(src.hParent) && s->slots.size()<100000u){
+                auto p=s->index(src.hParent);
+                auto& slot=s->slots[p];
+                auto after=src.hInsertAfter;
+                if(!slot.open && (!slot.actual || s->model->links[p].first) &&
+                    s->model->depth[p]<32 && catalog::validText(src.item.pszText) &&
+                    wcsnlen_s(src.item.pszText,511)<=510){
+                    if(s->owns(after) && s->model->rows[s->index(after)].parent!=p+1){
+                        if(s->module==1)after=TVI_LAST;
+                        else return CallWindowProcW(previous,h,m,wp,lp);
+                    }
+                    if(!after || after==TVI_LAST || after==TVI_FIRST || s->owns(after)){
+                        TVINSERTSTRUCTW local{};
+                        local.hParent=src.hParent;local.hInsertAfter=after;
+                        local.item.mask=TVIF_TEXT;local.item.pszText=src.item.pszText;
+                        try{
+                            auto result=s->append(local);
+                            if(result)++r.virtualRows;
+                            return result;
+                        }catch(...){catalog::sessionMark("scene-failure",m);return 0;}
+                    }
+                }
+            }
+        }
         if(m==TVM_GETNEXTITEM && s->owns(HTREEITEM(lp))){
             auto i=s->index(HTREEITEM(lp));
             if(wp==TVGN_CHILD || wp==TVGN_NEXT){
@@ -102,6 +135,7 @@ static void attach(HWND h,const std::shared_ptr<catalog::Scene15>& tree){
     auto previous=WNDPROC(SetWindowLongPtrW(h,GWLP_WNDPROC,LONG_PTR(route)));
     if(previous){
         current={h,previous,tree};
+        current.insert=accel17::option(L"SC2_V18_TREE_INSERTS");
         current.direct=accel17::option(L"SC2_V18_TREE_PARAMS");
     }
 }

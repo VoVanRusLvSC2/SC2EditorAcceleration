@@ -108,6 +108,7 @@ inline constexpr Feature features[]={
     {L"data-snapshot",L"Снимок Data",L"SC2_V18_SNAPSHOT"},
     {L"tree-pages",L"Страницы подписей",L"SC2_V18_TREE_PAGES"},
     {L"tree-params",L"Параметры узлов",L"SC2_V18_TREE_PARAMS"},
+    {L"tree-inserts",L"Вставка в свёрнутые ветви",L"SC2_V18_TREE_INSERTS"},
     {L"asset-groups",L"Группы ресурсов",L"SC2_V18_ASSET_GROUPS"},
     {L"startup-index",L"Индексы при запуске",nullptr},
     {L"map-3",L"Карта · третий поток",nullptr}
@@ -162,7 +163,7 @@ struct Plan {
         require(!has(L"asset-groups") || has(L"assets"),"asset-groups requires assets");
         require(!has(L"data-snapshot") || (has(L"data-visible") && has(L"data-parallel")),
                 "data-snapshot requires data-visible and data-parallel");
-        require(!(has(L"captions") || has(L"reserve") || has(L"tree-pages") || has(L"tree-params")) ||
+        require(!(has(L"captions") || has(L"reserve") || has(L"tree-pages") || has(L"tree-params") || has(L"tree-inserts")) ||
                 has(L"layout-tree") || has(L"trigger-tree"),"Choose layout-tree or trigger-tree");
         for(W prefix:{L"layout",L"trigger"})
             require(has(L"links")+has(prefix+L"-tree")+has(prefix+L"-index")<=1,"Conflicting tree modes");

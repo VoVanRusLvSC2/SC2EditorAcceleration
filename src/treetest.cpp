@@ -1,0 +1,143 @@
+// Compare the native tree and two acceleration paths on an invisible parent.
+// Use only our thread's own common controls, with no editor or desktop changes.
+#include "config.hpp"
+#include "catalog/catalog_controls.h"
+#include "catalog/catalog_tree17.h"
+#pragma comment(linker,"/manifestdependency:\"type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
+namespace {
+using namespace app;
+struct Tree {
+    HWND root=nullptr,h=nullptr;
+    unsigned removed=0;
+    uint64_t released=0;
+    static LRESULT CALLBACK owner(HWND w,UINT m,WPARAM wp,LPARAM lp,UINT_PTR,DWORD_PTR context){
+        if(m==WM_NOTIFY && lp){
+            auto& hdr=*reinterpret_cast<const NMHDR*>(lp);
+            if(hdr.code==TVN_DELETEITEMW || hdr.code==TVN_DELETEITEMA){
+                auto& t=*reinterpret_cast<Tree*>(context);
+                auto& n=*reinterpret_cast<const NMTREEVIEWW*>(lp);
+                ++t.removed;t.released+=n.itemOld.lParam;
+            }
+        }
+        return DefSubclassProc(w,m,wp,lp);
+    }
+    Tree(unsigned arm,bool layout){
+        root=CreateWindowW(L"STATIC",L"",WS_POPUP,0,0,640,480,nullptr,nullptr,nullptr,nullptr);
+        require(root && SetWindowSubclass(root,owner,1,DWORD_PTR(this)),"Parent");
+        h=CreateWindowW(WC_TREEVIEWW,L"",WS_CHILD|TVS_HASBUTTONS|TVS_HASLINES|TVS_LINESATROOT,
+            0,0,580,420,root,HMENU(18),nullptr,nullptr);
+        require(h && !IsWindowVisible(h),"Hidden tree");
+        if(arm){
+            SetEnvironmentVariableW(L"SC2_V18_TREE_INSERTS",arm==2?L"1":L"0");
+            tree17::attach(h,layout);
+            require(opening18::current.tree && opening18::current.insert==(arm==2),"Tree attachment");
+        }
+    }
+    ~Tree(){DestroyWindow(root);}
+    HTREEITEM add(HTREEITEM p,const W& label,HTREEITEM after=TVI_LAST)const{
+        TVINSERTSTRUCTW x{};x.hParent=p;x.hInsertAfter=after;
+        x.item.mask=TVIF_TEXT;x.item.pszText=const_cast<wchar_t*>(label.c_str());
+        auto id=TreeView_InsertItem(h,&x);
+        require(id && x.hParent==p && x.hInsertAfter==after,"Insert");
+        return id;
+    }
+    W text(HTREEITEM id)const{
+        wchar_t value[512]{};
+        TVITEMW item{};item.mask=TVIF_TEXT;item.hItem=id;item.pszText=value;item.cchTextMax=512;
+        require(TreeView_GetItem(h,&item)!=FALSE,"Caption");
+        return value;
+    }
+};
+void verify(unsigned arm){
+    Tree t(arm,true);
+    auto h=t.h;
+    for(int reset=0;reset<2;++reset){
+        auto root=t.add(nullptr,L"root");
+        auto parent=t.add(root,L"parent");
+        auto a=t.add(parent,L"one");
+        auto b=t.add(parent,L"two",TVI_FIRST);
+        auto c=t.add(parent,L"three",b);
+        auto d=t.add(parent,L"four",a);
+        require(TreeView_GetChild(h,parent)==b && TreeView_GetNextSibling(h,b)==c &&
+                TreeView_GetNextSibling(h,c)==a && TreeView_GetNextSibling(h,a)==d &&
+                !TreeView_GetNextSibling(h,d),"Sibling order");
+        require(TreeView_Expand(h,root,TVE_EXPAND) && TreeView_Expand(h,parent,TVE_EXPAND),"Expansion");
+        auto e=t.add(parent,L"five");
+        require(TreeView_GetPrevSibling(h,e)==d && TreeView_SelectItem(h,e) && TreeView_GetSelection(h)==e,"Selection");
+        require(TreeView_DeleteAllItems(h) && !TreeView_GetCount(h),"Reset");
+    }
+}
+void bench(unsigned count,unsigned arm,int rep,const Words& labels){
+    const bool layout=count>5000;
+    Tree t(arm,layout);
+    HWND h=t.h;
+    const unsigned groups=layout?354:133;
+    std::vector<HTREEITEM> nodes(count);
+    auto start=Clock::now();
+    SendMessageW(h,WM_SETREDRAW,FALSE,0);
+    uint64_t sum=0;
+    for(unsigned i=0;i<count;++i){
+        auto parent=i==0?nullptr:i<=groups?nodes[0]:nodes[1+(i%groups)];
+        auto id=t.add(parent,labels[i]);nodes[i]=id;
+        TVITEMW q{};q.hItem=id;q.mask=TVIF_PARAM;q.lParam=i+10;
+        sum+=q.lParam;
+        require(TreeView_SetItem(h,&q)!=FALSE,"Parameter");
+        q.mask=TVIF_IMAGE|TVIF_SELECTEDIMAGE;q.iImage=i%9;q.iSelectedImage=i%7;
+        require(TreeView_SetItem(h,&q)!=FALSE,"Images");
+        if(i>groups && i%5==0){
+            q.mask=TVIF_TEXT;q.pszText=const_cast<wchar_t*>(labels[i].c_str());
+            require(TreeView_SetItem(h,&q)!=FALSE,"Second caption");
+        }
+    }
+    auto build=ms(start);
+    auto second=Clock::now();
+    unsigned visited=0;
+    for(unsigned p=1;p<=groups;++p){
+        auto child=TreeView_GetChild(h,nodes[p]);
+        unsigned first=groups+p-1;if(first<=groups)first+=groups;
+        for(unsigned i=first;i<count;i+=groups){
+            require(child==nodes[i] && TreeView_GetParent(h,child)==nodes[p],"Navigation");
+            TVITEMW q{};q.hItem=child;q.mask=TVIF_PARAM;
+            require(TreeView_GetItem(h,&q) && q.lParam==i+10,"Parameter changed");
+            q.mask=TVIF_IMAGE|TVIF_SELECTEDIMAGE;
+            require(TreeView_GetItem(h,&q) && unsigned(q.iImage)==i%9 && unsigned(q.iSelectedImage)==i%7,"Images changed");
+            require(t.text(child)==labels[i],"Text mismatch");
+            child=TreeView_GetNextSibling(h,child);++visited;
+        }
+        require(!child,"Extra child");
+    }
+    require(visited+groups+1==count && TreeView_GetCount(h)==count,"Count");
+    const unsigned hits=opening18::current.virtualRows;
+    if(arm==2)require(hits>count/2,"Inactive insertion test");
+    SendMessageW(h,WM_SETREDRAW,TRUE,0);
+    require(TreeView_Expand(h,nodes[0],TVE_EXPAND)!=FALSE,"Expand root");
+    auto parent=nodes[1+((count-1)%groups)];
+    require(TreeView_Expand(h,parent,TVE_EXPAND)!=FALSE,"Expand group");
+    require(TreeView_SelectItem(h,nodes.back()) && TreeView_GetSelection(h)==nodes.back() &&
+            t.text(nodes.back())==labels.back(),"Select");
+    auto use=ms(second);auto total=ms(start);
+    require(!IsWindowVisible(h) && TreeView_DeleteAllItems(h) && t.removed==count && sum==t.released,"Delete notifications");
+    std::cout<<count<<","<<rep<<","<<arm<<","<<build<<","<<use<<","<<total<<","<<hits<<","<<t.removed<<"\n"<<std::flush;
+}
+}
+int main(int argc,char** argv){
+    try{
+        INITCOMMONCONTROLSEX init{sizeof(init),ICC_TREEVIEW_CLASSES};
+        require(InitCommonControlsEx(&init)!=FALSE,"Tree controls");
+        for(auto name:{L"SC2_V17_LAYOUT_TREE",L"SC2_V17_TRIGGER_TREE",L"SC2_V18_READS",
+                       L"SC2_V18_RESERVE",L"SC2_V18_TREE_PAGES",L"SC2_V18_TREE_PARAMS"})
+            SetEnvironmentVariableW(name,L"1");
+        SetEnvironmentVariableW(L"SC2_V18_CAPTIONS",L"0");
+        for(unsigned arm:{0u,1u,2u})verify(arm);
+        int pairs=argc==2?std::stoi(argv[1]):1;
+        require(pairs>=0 && pairs<=30,"Expected 0 to 30 repetitions");
+        std::cout<<"rows,series,arm,first_ms,second_ms,total_ms,hits,removed\n";
+        for(unsigned n:{4263u,21896u}){
+            Words labels;
+            for(unsigned i=0;i<n;++i)labels.push_back(L"Ветка / "+std::to_wstring(i));
+            for(int i=0;i<pairs;++i)for(int k=0;k<3;++k)
+                bench(n,unsigned((i+(i%2?2:1)*k)%3),i+1,labels);
+        }
+        return 0;
+    }catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}
+}

@@ -429,6 +429,7 @@ int wmain(int argc,wchar_t** argv){
             require(loaded==plan.extension(),"Missing extension");
             test.execute(child,pid,begin,loaded);
             bool activated=false;
+            uint64_t directInserts=0;
             if(loaded && fs::is_regular_file(marks)){
                 fs::copy_file(marks,dest/L"events.csv");
                 std::ifstream events(dest/L"events.csv");
@@ -441,11 +442,20 @@ int wmain(int argc,wchar_t** argv){
                     auto event=row.substr(start+1,end-start-1);
                     require(event!="scene-failure" && event!="visible17-mismatch","Module failure");
                     if(tick<test.actionBegin || tick>test.actionEnd)continue;
+                    if((scenario==L"UI" && event=="layout18-insert") ||
+                       (scenario==L"Triggers" && event=="trigger18-insert")){
+                        const auto split=row.find(',',end+1);
+                        require(split!=row.npos,"Bad insertion count");
+                        directInserts+=std::stoull(row.substr(end+1,split-end-1));
+                    }
                     if(scenario==L"UI")activated|=event=="layout17-built";
                     else if(scenario==L"Triggers")activated|=event=="trigger17-built";
                     else activated|=event=="data18-fill" || event=="visible17-hits" || event=="grid16-first" || event=="grid16-repeat";
                 }
             }
+            if(plan.has(L"tree-inserts") && (scenario==L"UI" || scenario==L"Triggers"))
+                activated=activated && directInserts!=0;
+            out<<"virtual_inserts,"<<directInserts<<'\n';
             out<<"action_begin_tick,"<<test.actionBegin<<"\naction_end_tick,"<<test.actionEnd
                <<"\nactivated,"<<activated<<'\n';
         });
