@@ -92,8 +92,9 @@ struct Grid {
         opening018::CaptionPages pages;
         accel17::Pool* pool=nullptr;
         unsigned reads=0;
+        FillLabels(){bank.streaming();}
         void begin(){
-            bank.streaming();pages.reset();reads=0;
+            pages.reset();reads=0;
             pool=accel17::available();
             if(pool)accel17::samplePressure(*pool);
         }
@@ -110,12 +111,13 @@ struct Grid {
         }
         void finish(){
             if(reads){
-                catalog::sessionMark("data18-pool",int(bank.hits-bank.nearby),bank.submitted);
+                catalog::sessionMark("data18-pool",int(bank.hits-bank.nearby-bank.carried),bank.submitted);
+                if(bank.carried)catalog::sessionMark("data18-carried",int(bank.carried),reads);
                 catalog::sessionMark("data18-nearby",int(bank.nearby),reads);
                 catalog::sessionMark("data18-queued",int(bank.queued()),bank.staged());
                 if(pool)catalog::sessionMark("data18-lanes",int(bank.peak()),pool->metrics().lanes);
             }
-            bank.clear();pages.reset();reads=0;
+            bank.closeFill();pages.reset();reads=0;
         }
     };
     std::unique_ptr<FillLabels> labels;
@@ -326,6 +328,9 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
        p->display.ready()){
         if(auto rows=p->display.prepared())catalog::sessionMark("display18-ready",int(rows));
     }
+    if(p->labels && (m==WM_PAINT || m==WM_SETFOCUS || m==WM_SHOWWINDOW || m==WM_DESTROY ||
+       (m>=WM_KEYFIRST && m<=WM_KEYLAST) || (m>=WM_MOUSEFIRST && m<=WM_MOUSELAST)))
+        p->labels->bank.discardPrevious();
     // A paint can end the initial query burst before any items arrive.
     // Only resume on a new native write while redraw remains suppressed.
     if(p->labels && p->fillEnabled && !p->opening && p->blocked && m==LVM_SETITEMW && lp)

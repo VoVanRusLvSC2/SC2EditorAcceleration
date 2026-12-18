@@ -62,9 +62,19 @@ public:
             page.next[pos]=uint16_t(prior);
         }while(!head.compare_exchange_weak(prior,i+1,std::memory_order_acq_rel,std::memory_order_acquire));
     }
-    Label find(std::wstring_view key)const{
-        if(!heads)return {};
+    Label find(std::wstring_view key)const{return heads?lookup(key,hash(key)):Label{};}
+    static Label findAcross(std::wstring_view key,const CaptionDirectory* current,
+                            const CaptionDirectory* previous,unsigned& carried){
+        if(!previous)return current?current->find(key):Label{};
         const auto code=hash(key);
+        if(current)if(auto hit=current->lookup(key,code))return hit;
+        auto hit=previous->lookup(key,code);
+        if(hit)++carried;
+        return hit;
+    }
+private:
+    Label lookup(std::wstring_view key,unsigned code)const{
+        if(!heads)return {};
         auto link=heads[code&(buckets-1)].load(std::memory_order_acquire);
         // Keep collision cost bounded even for pathological editor content.
         for(unsigned probes=0;link && probes<64;++probes){
@@ -115,6 +125,7 @@ private:
         };
     };
     std::shared_ptr<Stream> stream;
+    std::shared_ptr<const Stream> priorFill;
     // At most two disjoint ranges in flight. They can publish in either
     // order: each ordinal has one writer, and heads are updated by CAS.
     std::array<std::future<size_t>,2> pending;
@@ -164,24 +175,32 @@ private:
             ready=building.get();
     }
 public:
-    unsigned hits=0,submitted=0,missed=0,nearby=0;
+    unsigned hits=0,submitted=0,missed=0,nearby=0,carried=0;
+    void discardPrevious(){priorFill.reset();}
+    // Optional, Data only. Retain at most one small literal directory.
+    // Cancel outstanding work as usual. Only acquired entries are readable.
+    void closeFill(){
+        auto keep=continuous && queued() && staged()<=4096 ? stream : nullptr;
+        clear();
+        priorFill=std::move(keep);
+    }
     unsigned queued()const{return stream?stream->queued:0;}
     unsigned staged()const{return stream?stream->directory.size():0;}
     unsigned peak()const{return stream?stream->peak.load():0;}
     void streaming(bool value=true){clear();continuous=value;}
     void clear(){
         if(version)++*version;
-        pending={};stream.reset();
+        pending={};stream.reset();discardPrevious();
         buffer.clear();ready.reset();building={};recent.fill({});
-        check=hits=submitted=missed=nearby=0;
+        check=hits=submitted=missed=nearby=carried=0;
     }
     ~Captions(){if(version)++*version;}
     Label find(std::wstring_view text){
         auto& last=recent[hint(text)];
         if(last && text==*last){++hits;++nearby;return last;}
         if(continuous){
-            if(!stream || !stream->queued)return {};
-            auto match=stream->directory.find(text);
+            auto match=CaptionDirectory::findAcross(text,queued()?&stream->directory:nullptr,
+                                                     priorFill?&priorFill->directory:nullptr,carried);
             if(!match)return {};
             ++hits;
             last=std::move(match);return last;

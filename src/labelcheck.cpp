@@ -109,6 +109,14 @@ void directory(){
     // Publishing the same text twice must preserve exact matching.
     d.publish(1);d.publish(2);
     check(d.find(L"A") && !d.find(L"AA"),"duplicate");
+    CaptionDirectory next;
+    auto newer=make(L"Actor");
+    check(next.append(newer),"new label");
+    next.prepare();next.publish(0);
+    unsigned carried=0;
+    check(CaptionDirectory::findAcross(L"Actor",&next,&d,carried)==newer && !carried,"current wins");
+    check(CaptionDirectory::findAcross(*first,&next,&d,carried)==first && carried==1,"prior hit");
+    check(!CaptionDirectory::findAcross(L"actOr",&next,&d,carried) && carried==1,"cross case");
     for(unsigned i=257;i<512;++i)check(d.append(first),"append after publish");
     const auto previous=32768*sizeof(CaptionDirectory::Label)+65536*sizeof(std::atomic<unsigned>);
     check(d.reservedBytes()<previous,"allocation regression");
@@ -141,6 +149,13 @@ void functional(){
     }
     check(bank.hits>bank.nearby && bank.find(*first)==first,"worker result");
     check(bank.find(*second)==second,"second worker result");
+    bank.closeFill();
+    check(!bank.queued() && !bank.staged() && bank.find(*first)==first && bank.carried==1,"two fills");
+    check(!bank.find(L"X1value"),"exact carry");
+    bank.discardPrevious();
+    check(!bank.find(*second),"paint discards previous fill");
+    bank.closeFill();
+    check(!bank.find(*first),"expired hints");
     bank.clear();
     check(!bank.queued() && !bank.find(*second),"stale range");
     check(!bank.find(*first) && bank.staged()==0 && *first==L"x1value","reset");
