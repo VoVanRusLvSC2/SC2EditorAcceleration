@@ -1,5 +1,6 @@
 #pragma once
 #include "config.hpp"
+#include <condition_variable>
 
 namespace app {
 struct Handle {
@@ -8,7 +9,8 @@ struct Handle {
     Handle(const Handle&)=delete;
     Handle& operator=(const Handle&)=delete;
     explicit operator bool()const{return value && value!=INVALID_HANDLE_VALUE;}
-    ~Handle(){if(*this)CloseHandle(value);}
+    void reset(){if(*this)CloseHandle(value);value=nullptr;}
+    ~Handle(){reset();}
 };
 struct Library{
     HMODULE h;
@@ -30,16 +32,24 @@ struct Hash {
     BCRYPT_HASH_HANDLE hash=nullptr;
     ~Hash(){if(hash)BCryptDestroyHash(hash);if(alg)BCryptCloseAlgorithmProvider(alg,0);}
 };
-inline std::string digest(HANDLE file){
+struct VerificationCost {
+    double open=0,read=0,hash=0,total=0;
+    uint64_t bytes=0;
+};
+inline std::string digest(HANDLE file,VerificationCost* cost=nullptr){
     Hash h;
     if(BCryptOpenAlgorithmProvider(&h.alg,BCRYPT_SHA256_ALGORITHM,nullptr,0)<0 ||
        BCryptCreateHash(h.alg,&h.hash,nullptr,0,nullptr,0,0)<0)throw std::runtime_error("SHA-256 unavailable");
     std::unique_ptr<BYTE[]> buf(new BYTE[1024*1024]);
     for(;;){
+        auto start=Clock::now();
         DWORD n=0;
         if(!ReadFile(file,buf.get(),1024*1024,&n,nullptr))throw std::runtime_error("Read error");
+        if(cost){cost->read+=ms(start);cost->bytes+=n;}
         if(!n)break;
+        start=Clock::now();
         if(BCryptHashData(h.hash,buf.get(),n,0)<0)throw std::runtime_error("Digest update failed");
+        if(cost)cost->hash+=ms(start);
     }
     BYTE raw[32];
     if(BCryptFinishHash(h.hash,raw,32,0)<0)throw std::runtime_error("Digest failed");
@@ -51,12 +61,90 @@ inline std::string digest(HANDLE file){
     return out;
 }
 // Hold the file against writes and replacement until CreateProcess returns.
+inline HANDLE readLock(const Path& exe){
+    return CreateFileW(exe.c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,
+                       FILE_FLAG_SEQUENTIAL_SCAN,nullptr);
+}
 struct Identity {
+    Time start=Clock::now();
+    VerificationCost cost;
     Handle lock;
     bool valid=false;
-    explicit Identity(const Path& exe):lock(CreateFileW(exe.c_str(),GENERIC_READ,FILE_SHARE_READ,
-              nullptr,OPEN_EXISTING,FILE_FLAG_SEQUENTIAL_SCAN,nullptr)){
-        if(lock)try{valid=digest(lock.value)==supported;}catch(...){}
+    explicit Identity(const Path& exe):lock(readLock(exe)){
+        cost.open=ms(start);
+        if(lock)try{valid=digest(lock.value,&cost)==supported;}catch(...){}
+        cost.total=ms(start);
+    }
+    bool matches(HANDLE launchFile)const{
+        FILE_ID_INFO a{},b{};
+        return valid && lock && launchFile && launchFile!=INVALID_HANDLE_VALUE &&
+            GetFileInformationByHandleEx(lock.value,FileIdInfo,&a,sizeof(a)) &&
+            GetFileInformationByHandleEx(launchFile,FileIdInfo,&b,sizeof(b)) &&
+            a.VolumeSerialNumber==b.VolumeSerialNumber &&
+            memcmp(&a.FileId,&b.FileId,sizeof(a.FileId))==0;
+    }
+};
+
+// One short lease per panel selection. The worker releases the file even when
+// the panel's GUI thread is in a modal dialog. No waits from a window procedure.
+class Preflight {
+    struct State {
+        std::mutex mutex;
+        std::condition_variable changed;
+        bool done=false,cancelled=false,taken=false;
+        std::unique_ptr<Identity> id;
+    };
+    std::shared_ptr<State> current;
+    std::vector<std::future<void>> pending;
+public:
+    Preflight()=default;
+    Preflight(const Preflight&)=delete;
+    ~Preflight(){cancel();}
+    void cancel(){
+        auto s=std::move(current);
+        if(s){
+            std::lock_guard<std::mutex> l(s->mutex);
+            s->cancelled=true;s->id.reset();s->changed.notify_all();
+        }
+    }
+    bool ready()const{
+        if(!current)return false;
+        std::lock_guard<std::mutex> l(current->mutex);
+        return current->done && bool(current->id);
+    }
+    bool start(const Path& path,std::chrono::milliseconds ttl=12s)noexcept{
+        try{
+            if(current){
+                std::lock_guard<std::mutex> l(current->mutex);
+                if(!current->done || current->id)return true;
+            }
+            pending.erase(std::remove_if(pending.begin(),pending.end(),[](auto& f){
+                return f.wait_for(0ms)==std::future_status::ready;
+            }),pending.end());
+            if(pending.size()>=2)return false;
+            auto s=std::make_shared<State>();
+            pending.reserve(2);
+            pending.emplace_back(std::async(std::launch::async,[s,path,ttl]{
+                std::unique_ptr<Identity> id;
+                try{id=std::make_unique<Identity>(path);}catch(...){}
+                std::unique_lock<std::mutex> l(s->mutex);
+                if(s->cancelled)return;
+                s->id=std::move(id);s->done=true;s->changed.notify_all();
+                s->changed.wait_for(l,ttl,[&]{return s->cancelled || s->taken;});
+                s->id.reset();
+            }));
+            current=s;
+            return true;
+        }catch(...){return false;}
+    }
+    // Called after the launcher panel has closed. An expired result is a miss.
+    std::unique_ptr<Identity> claim(){
+        auto s=std::move(current);
+        if(!s)return {};
+        std::unique_lock<std::mutex> l(s->mutex);
+        s->changed.wait(l,[&]{return s->done || s->cancelled;});
+        s->taken=true;s->changed.notify_all();
+        return std::move(s->id);
     }
 };
 constexpr uint64_t MiB=1024*1024;

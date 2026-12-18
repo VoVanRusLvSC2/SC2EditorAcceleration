@@ -1,5 +1,6 @@
 #pragma once
 #include "files.hpp"
+#include <functional>
 
 namespace app {
 inline W label(const W& title){
@@ -114,7 +115,8 @@ struct Registration{
     HHOOK hook=nullptr;
     ~Registration(){if(hook)UnhookWindowsHookEx(hook);}
 };
-inline int run(const Plan& plan,Time start){
+using TrialObserver=std::function<void(HANDLE,DWORD,bool,const W&)>;
+inline int run(const Plan& plan,Time start,Preflight* panel=nullptr,const TrialObserver& trial={}){
     auto command=plan.command();
     const Path exe=command[0];
     require(fs::is_regular_file(exe),"SC2Editor_x64.exe not found. Check SC2_INSTALL");
@@ -125,25 +127,10 @@ inline int run(const Plan& plan,Time start){
     Startup startup(plan);
     bool extended=plan.extension();
     if(extended && (!plan.preview || plan.preload))startup.start();
-    std::unique_ptr<Identity> identity;
-    std::unique_ptr<Library> extension;
-    HOOKPROC callback=nullptr,commands=nullptr;
-    bool valid=false;
-    if(extended){
-        identity=std::make_unique<Identity>(exe);
-        std::error_code ec;
-        valid=identity->valid && fs::is_regular_file(library(),ec);
-        report.event(valid?"compatible":"extension-unavailable");
-        if(valid && !plan.preview){
-            try{
-                extension=std::make_unique<Library>(library());
-                callback=extension->get<HOOKPROC>("EditorLayoutTest");
-                if(plan.has(L"priority") || plan.flags().at(L"SC2_V16_GRID")==L"1")
-                    commands=extension->get<HOOKPROC>("EditorCommands16");
-            }catch(...){callback=nullptr;commands=nullptr;extension.reset();report.event("library-error");}
-        }
-    }
+    std::error_code ec;
+    bool haveModule=extended && fs::is_regular_file(library(),ec);
     if(plan.preview){
+        bool valid=haveModule && Identity(exe).valid;
         if(plan.preload && !extended)startup.start();
         startup.finish();
         std::wcout<<L"extension="<<extended<<L" compatible="<<valid<<L" workers="<<plan.workers<<L"\n";
@@ -156,16 +143,66 @@ inline int run(const Plan& plan,Time start){
         }
         return extended && !valid?3:0;
     }
-    auto block=callback?environment(plan,exe,report.marks):std::vector<wchar_t>{};
+    // Keep an independent read lock through CreateProcess. The stock process
+    // can start immediately, but the extension must wait for full verification.
+    Preflight localCheck;
+    auto& check=panel?*panel:localCheck;
+    Handle launchFile(haveModule?readLock(exe):nullptr);
+    // Quick rejection only. Exact length never grants access to the DLL.
+    LARGE_INTEGER size{};
+    if(launchFile && (!GetFileSizeEx(launchFile.value,&size) || size.QuadPart!=76447952))
+        launchFile.reset();
+    if(launchFile){
+        report.event(check.ready()?"identity-prepared":"identity-start");
+        check.start(exe);
+    }else check.cancel();
+    auto block=launchFile?environment(plan,exe,report.marks):std::vector<wchar_t>{};
     auto args=line(command);
     STARTUPINFOW si{};si.cb=sizeof(si);
     PROCESS_INFORMATION process{};
+    auto creation=Clock::now();
     if(!CreateProcessW(exe.c_str(),args.data(),nullptr,nullptr,FALSE,CREATE_UNICODE_ENVIRONMENT,
-                       callback?block.data():nullptr,exe.parent_path().c_str(),&si,&process))
+                       launchFile?block.data():nullptr,exe.parent_path().c_str(),&si,&process))
         throw std::runtime_error("Cannot start SC2 Editor");
     Handle host(process.hProcess),thread(process.hThread);
-    identity.reset();
-    report.event("editor-created",",\"pid\":"+std::to_string(process.dwProcessId));
+    report.event("editor-created",",\"pid\":"+std::to_string(process.dwProcessId)+
+                 ",\"createMs\":"+std::to_string(ms(creation)));
+    std::unique_ptr<Library> extension;
+    HOOKPROC callback=nullptr,commands=nullptr;
+    if(extended){
+        auto waitStart=Clock::now();
+        auto identity=check.claim();
+        if(launchFile && !identity)identity=std::make_unique<Identity>(exe);
+        bool valid=identity && identity->matches(launchFile.value);
+        if(valid){
+            W image(32768,0);DWORD count=DWORD(image.size());
+            valid=QueryFullProcessImageNameW(host.value,0,image.data(),&count)!=0;
+            if(valid){
+                image.resize(count);
+                Handle loaded(readLock(image));
+                valid=identity->matches(loaded.value);
+            }
+        }
+        launchFile.reset();
+        if(identity){
+            auto& timing=identity->cost;
+            report.event("identity-ready",",\"openMs\":"+std::to_string(timing.open)+
+                ",\"readMs\":"+std::to_string(timing.read)+",\"hashMs\":"+std::to_string(timing.hash)+
+                ",\"totalMs\":"+std::to_string(timing.total)+",\"waitAfterCreateMs\":"+std::to_string(ms(waitStart)));
+            identity.reset();
+        }
+        report.event(valid?"compatible":"extension-unavailable");
+        if(valid && WaitForSingleObject(host.value,0)==WAIT_TIMEOUT){
+            try{
+                auto loadStart=Clock::now();
+                extension=std::make_unique<Library>(library());
+                callback=extension->get<HOOKPROC>("EditorLayoutTest");
+                if(plan.has(L"priority") || plan.flags().at(L"SC2_V16_GRID")==L"1")
+                    commands=extension->get<HOOKPROC>("EditorCommands16");
+                report.event("library-ready",",\"loadMs\":"+std::to_string(ms(loadStart)));
+            }catch(...){callback=nullptr;commands=nullptr;extension.reset();report.event("library-error");}
+        }
+    }
     Registration layout,commandWatch;
     if(callback && process.dwThreadId && WaitForSingleObject(thread.value,0)==WAIT_TIMEOUT){
         auto install=[&]{return SetWindowsHookExW(WH_CBT,callback,extension->h,process.dwThreadId);};
@@ -182,13 +219,14 @@ inline int run(const Plan& plan,Time start){
         }
     }
     if(!extended)startup.start();
+    if(trial)trial(host.value,process.dwProcessId,layout.hook!=nullptr,report.marks);
     startup.finish();
     for(auto i:startup.jobs){
         auto& r=startup.results[i];
         report.event(i==0?"startup18-map":i==1?"startup18-index":"startup18-runtime",
             ",\"bytes\":"+std::to_string(r.bytes)+",\"complete\":"+(r.complete?"true":"false"));
     }
-    if(layout.hook || plan.monitor)report.observe(host.value,process.dwProcessId);
+    if(!trial && (layout.hook || plan.monitor))report.observe(host.value,process.dwProcessId);
     return 0;
 }
 }

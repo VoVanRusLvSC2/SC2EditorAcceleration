@@ -56,6 +56,21 @@ void verify(const Path& root){
     check(thrown,"Bounds");
     check(Identity(editor()).valid,"Unknown editor digest");
     check(!Identity(library()).valid,"Wrong image accepted");
+    {
+        Preflight checkFile;
+        check(checkFile.start(library(),40ms),"No verification task");
+        auto end=Clock::now()+3s;
+        while(!checkFile.ready() && Clock::now()<end)std::this_thread::yield();
+        check(checkFile.ready(),"No result before expiry");
+        std::this_thread::sleep_for(70ms);
+        check(!checkFile.claim(),"Expired verification accepted");
+        check(checkFile.start(library()),"Restart failed");
+        checkFile.cancel();
+        check(!checkFile.claim(),"Cancelled task returned a result");
+        check(checkFile.start(library()),"Retry failed");
+        auto result=checkFile.claim();
+        check(result && !result->valid,"Unknown image accepted");
+    }
     Library dll(library());
     check(dll.get<HOOKPROC>("EditorLayoutTest") && dll.get<HOOKPROC>("EditorCommands16"),"Missing exports");
     for(int i=0;i<3;++i){
@@ -73,6 +88,32 @@ void verify(const Path& root){
         check(SetFilePointerEx(input.value,{},nullptr,FILE_BEGIN) && before==digest(input.value),"Map changed");
     }
     std::wcout<<L"OK "<<checked<<L"\n";
+}
+void identityBench(int pairs){
+    auto path=editor();
+    std::wcout<<L"pair,arm,open_ms,read_ms,hash_ms,full_ms,click_ms,bytes\n";
+    for(int pair=1;pair<=pairs;++pair){
+        for(int k=0;k<2;++k){
+            bool eager=(pair+k)%2==0;
+            Preflight checkFile;
+            if(eager){
+                check(checkFile.start(path),"Verification task unavailable");
+                auto deadline=Clock::now()+8s;
+                while(!checkFile.ready() && Clock::now()<deadline)std::this_thread::sleep_for(1ms);
+                check(checkFile.ready(),"Verification timeout");
+            }
+            auto clicked=Clock::now();
+            Handle guard(readLock(path));
+            auto result=eager?checkFile.claim():std::make_unique<Identity>(path);
+            check(result && result->matches(guard.value),"Missing verified identity");
+            double elapsed=ms(clicked);
+            auto& t=result->cost;
+            std::wcout<<pair<<L","<<(eager?L"prepared":L"serial")<<L","<<t.open<<L","<<t.read<<L","
+                      <<t.hash<<L","<<t.total<<L","<<elapsed<<L","<<t.bytes<<L"\n";
+            Handle other(readLock(library()));
+            check(!result->matches(other.value),"Replaced image matched");
+        }
+    }
 }
 void startup(const Path& root,int pairs,bool cold){
     std::wcout<<L"mode,pair,workers,ms,index,runtime,archive\n";
@@ -100,7 +141,11 @@ int wmain(int argc,wchar_t** argv){
     try{
         require(argc==3 || argc==4,"bench018 verify FIXTURES | startup FIXTURES [PAIRS] | cold-map FIXTURES");
         W cmd=argv[1];
-        if(cmd==L"verify" && argc==3)verify(argv[2]);
+        if(cmd==L"identity" && argc==3){
+            int pairs=std::stoi(argv[2]);
+            require(pairs>=1 && pairs<=100,"Invalid verification pairs");
+            identityBench(pairs);
+        }else if(cmd==L"verify" && argc==3)verify(argv[2]);
         else if(cmd==L"startup" || (cmd==L"cold-map" && argc==3)){
             int pairs=argc==4?std::stoi(argv[3]):20;
             require(pairs>=1 && pairs<=1000,"Invalid pairs");

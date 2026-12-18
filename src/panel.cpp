@@ -19,8 +19,13 @@ void dropdown(HWND parent,int id,int x,int w,const Words& labels,int selected){
     SendMessageW(c,CB_SETCURSEL,selected,0);
 }
 int choice(HWND h,int id){return int(SendDlgItemMessageW(h,id,CB_GETCURSEL,0,0));}
+Preflight preparation;
+bool checking=false;
 void refresh(HWND h){
     auto mode=choice(h,Mode);
+    if(!checking && mode>=2 && env(L"SC2_V18_STABLE_HOST")==L"1")
+        preparation.start(editor());
+    else preparation.cancel();
     for(unsigned i=0;i<std::size(features);++i)EnableWindow(GetDlgItem(h,Feature0+i),mode==2);
     EnableWindow(GetDlgItem(h,Workers),mode==2);
     const wchar_t* notes[]={L"Сейчас Auto запускает штатный редактор. Испытания ускорений продолжаются.",
@@ -63,11 +68,10 @@ void browse(HWND h){
     dialog.lpstrFilter=L"StarCraft II\0*.SC2Map;*.SC2Mod\0\0";
     dialog.lpstrFile=path.data();dialog.nMaxFile=DWORD(path.size());
     dialog.Flags=OFN_FILEMUSTEXIST|OFN_NOCHANGEDIR|OFN_PATHMUSTEXIST;
-    if(GetOpenFileNameW(&dialog))SetDlgItemTextW(h,Map,path.data());
+    if(GetOpenFileNameW(&dialog)){SetDlgItemTextW(h,Map,path.data());refresh(h);}
 }
 Plan selected;
 bool launch=false;
-bool checking=false;
 bool controlsOK(HWND h){
     if(IsWindowVisible(h) || choice(h,Mode)!=0 || choice(h,First)!=3 ||
        choice(h,Workers)!=1 || IsWindowEnabled(GetDlgItem(h,Workers)))return false;
@@ -100,6 +104,7 @@ void submit(HWND h){
         MessageBoxW(h,L"Эксперименты приостановлены до подтверждения стабильности компьютера. Доступны Auto и Original.",
                     L"0.18 Preview",MB_ICONINFORMATION);return;
     }
+    if(!p.extension())preparation.cancel();
     selected=p;launch=true;DestroyWindow(h);
 }
 LRESULT CALLBACK window(HWND h,UINT message,WPARAM wp,LPARAM lp){
@@ -156,6 +161,6 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
             if(!IsDialogMessageW(h,&msg)){TranslateMessage(&msg);DispatchMessageW(&msg);}
         }
         DeleteObject(normal);DeleteObject(headline);
-        return launch?app::run(selected,app::Clock::now()):0;
+        return launch?app::run(selected,app::Clock::now(),&preparation):0;
     }catch(const std::exception& e){if(!checking)MessageBoxA(nullptr,e.what(),"SC2 Editor Acceleration",MB_ICONERROR);return 2;}
 }
