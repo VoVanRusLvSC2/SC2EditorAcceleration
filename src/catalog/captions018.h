@@ -3,6 +3,7 @@
 #include "text_slots018.h"
 #include <algorithm>
 #include <array>
+#include <mutex>
 #include <string>
 #include <string_view>
 
@@ -23,6 +24,8 @@ private:
     using Head=std::atomic<unsigned>;
     std::array<std::unique_ptr<Page>,limit/pageSize> pages{};
     std::unique_ptr<Head[]> heads;
+    std::once_flag allocation;
+    std::atomic<bool> initialized{false};
     unsigned used=0;
     static unsigned hash(std::wstring_view key) noexcept{
         return unsigned(std::hash<std::wstring_view>{}(key));
@@ -31,7 +34,7 @@ private:
 public:
     unsigned size()const noexcept{return used;}
     size_t reservedBytes()const noexcept{
-        return sizeof(*this)+((used+pageSize-1)/pageSize)*sizeof(Page)+(heads?buckets*sizeof(Head):0);
+        return sizeof(*this)+((used+pageSize-1)/pageSize)*sizeof(Page)+(initialized.load(std::memory_order_acquire)?buckets*sizeof(Head):0);
     }
     bool append(Label value){
         if(!value || used==limit)return false;
@@ -41,12 +44,16 @@ public:
         ++used;
         return true;
     }
-    // Called on the UI thread, once, only when there is a batch to send.
+    // The first publishing block prepares the directory. Only workers enter
+    // call_once. Readers use an acquire check and miss while it is being built.
     void prepare(){
-        if(heads)return;
-        auto table=std::make_unique<Head[]>(buckets);
-        for(unsigned i=0;i<buckets;++i)table[i].store(0,std::memory_order_relaxed);
-        heads=std::move(table);
+        if(initialized.load(std::memory_order_acquire))return;
+        std::call_once(allocation,[this]{
+            std::unique_ptr<Head[]> table(new Head[buckets]);
+            for(unsigned i=0;i<buckets;++i)std::atomic_init(&table[i],0u);
+            heads=std::move(table);
+            initialized.store(true,std::memory_order_release);
+        });
     }
     // Exactly one worker owns i. The release publishes label, tag AND next.
     // On a CAS failure acquire the new head before linking to its chain.
@@ -62,7 +69,7 @@ public:
             page.next[pos]=uint16_t(prior);
         }while(!head.compare_exchange_weak(prior,i+1,std::memory_order_acq_rel,std::memory_order_acquire));
     }
-    Label find(std::wstring_view key)const{return heads?lookup(key,hash(key)):Label{};}
+    Label find(std::wstring_view key)const{return lookup(key,hash(key));}
     static Label findAcross(std::wstring_view key,const CaptionDirectory* current,
                             const CaptionDirectory* previous,unsigned& carried){
         if(!previous)return current?current->find(key):Label{};
@@ -74,7 +81,7 @@ public:
     }
 private:
     Label lookup(std::wstring_view key,unsigned code)const{
-        if(!heads)return {};
+        if(!initialized.load(std::memory_order_acquire))return {};
         auto link=heads[code&(buckets-1)].load(std::memory_order_acquire);
         // Keep collision cost bounded even for pathological editor content.
         for(unsigned probes=0;link && probes<64;++probes){
@@ -144,12 +151,12 @@ private:
         });
         if(slot==pending.end())return;
         if(slot->valid())slot->get();
-        table.directory.prepare();
         if(!version)version=std::make_shared<std::atomic<uint64_t>>(1);
         auto offset=table.queued;
         auto dest=stream;
         *slot=pool->blocks({version,version->load()},true,count,128,
             [dest,offset](size_t a,size_t b){
+                dest->directory.prepare();
                 Stream::Activity running(*dest);
                 for(auto i=a;i<b;++i)dest->directory.publish(offset+unsigned(i));
                 return b;

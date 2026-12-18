@@ -136,6 +136,8 @@ void directory(){
     check(!d.find(*first),"unpublished value");
     d.publish(256);
     d.publish(0);
+    d.prepare();
+    check(d.find(*first)==first,"second block must preserve publication");
     check(d.find(L"Модель")==first && !d.find(L"модель"),"case");
     auto actor=d.find(L"Actor");
     check(actor && *actor==L"Actor" && !d.find(L"A"),"selective publication");
