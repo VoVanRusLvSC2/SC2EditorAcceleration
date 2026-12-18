@@ -124,7 +124,7 @@ class Guard(unittest.TestCase):
         for flag in app.FEATURES:
             cfg=app.settings([flag])
             self.assertEqual(cfg["SC2_V17_ASSETS"],str(int(flag=="assets")))
-            self.assertEqual(cfg["SC2_V17_JUMP"],str(int(flag=="jump")))
+            self.assertEqual(cfg["SC2_V17_JUMP"],str(int(flag in ("jump","data-index","data-parallel"))))
             self.assertEqual(cfg["SC2_V16_LINKS"],str(int(flag=="links")))
         for invalid in (0,-1,3,16):
             with self.assertRaises(ValueError):app.settings(["assets"],invalid)

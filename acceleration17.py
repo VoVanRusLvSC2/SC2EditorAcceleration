@@ -14,7 +14,7 @@ from session13 import monitor, warm_install, module_name
 
 HOME=Path(os.environ.get("SC2_V17_HOME",r"L:\SC2_Acceleration\P279"))
 DLL=HOME/"bin/SC2EditorCatalog17.dll"
-FEATURES=("assets","grid","links","jump","scene","priority","archive","layout-index","trigger-index","layout-tree","trigger-tree")
+FEATURES=("assets","grid","links","jump","scene","priority","archive","layout-index","trigger-index","layout-tree","trigger-tree","data-index","data-parallel")
 PROMOTED=()
 
 def window_label(title):
@@ -29,14 +29,16 @@ def settings(features,workers=2):
     if not set(features)<=set(FEATURES) or workers not in (1,2,4,8):
         raise ValueError("Invalid V17 experiment")
     def flag(name):return str(int(name in features))
-    grid=str(int(bool(set(features)&{"grid","jump"})))
+    jump=str(int(bool(set(features)&{"jump","data-index","data-parallel"})))
+    grid=str(int("grid" in features or jump=="1"))
     return dict(SC2_V17_LAYOUT_INDEX=flag("layout-index"),SC2_V17_TRIGGER_INDEX=flag("trigger-index"),
                 SC2_V17_LAYOUT_TREE=flag("layout-tree"),SC2_V17_TRIGGER_TREE=flag("trigger-tree"),
                 SC2_ACCEL_CATALOG="1",SC2_V17_WORKERS=str(workers),
                 SC2_V17_BROWSE=flag("archive"),SC2_V17_ARCHIVE=flag("archive"),SC2_V17_ASSETS=flag("assets"),SC2_V16_GRID=grid,
                 SC2_V16_FIRST_GRID=flag("grid"),SC2_V16_LINKS=flag("links"),
                 SC2_V16_TREE="0",SC2_V16_CELLS="0",SC2_V16_COMMANDS=flag("priority"),
-                SC2_V17_JUMP=flag("jump"),SC2_V16_JUMP=flag("jump"),SC2_SCENE15=flag("scene"),
+                SC2_V17_DATA_INDEX=flag("data-index"),SC2_V17_DATA_PARALLEL=flag("data-parallel"),
+                SC2_V17_JUMP=jump,SC2_V16_JUMP=jump,SC2_SCENE15=flag("scene"),
                 SC2_V14_ASSETS=str(int(bool(set(features)&{"assets","scene"}))),
                 SC2_V14_DISK="0",SC2_V11_DISPATCH="1")
 

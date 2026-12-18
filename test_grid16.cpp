@@ -151,6 +151,8 @@ static void check(){
 #ifdef SC2_V17
         {
             assert(SetEnvironmentVariableW(L"SC2_V17_JUMP",L"1"));
+            assert(SetEnvironmentVariableW(L"SC2_V17_DATA_INDEX",L"1"));
+            assert(SetEnvironmentVariableW(L"SC2_V17_DATA_PARALLEL",L"1"));
             jump16::Search many{h,{},false};
             many.rows.resize(5000);
             for(auto& row:many.rows)row.name=L"Alpha";
@@ -162,6 +164,14 @@ static void check(){
             assert(!many.pending.valid());
             assert(SendDlgItemMessageW(box,162,LB_GETCOUNT,0,0)==1);
             assert(SendDlgItemMessageW(box,162,LB_GETITEMDATA,0,0)==4817);
+            assert(many.candidates && many.candidates->size()==1);
+            assert(SetDlgItemTextW(box,161,L"МОРПЕ"));many.request(box);
+            for(int n=0;n<1000 && many.pending.valid();++n){Sleep(2);many.receive(box);}
+            assert(!many.pending.valid() && many.candidates && many.candidates->size()==1);
+            assert(many.candidates->front()==4817);
+            assert(SetDlgItemTextW(box,161,L"Alpha"));many.request(box);
+            for(int n=0;n<1000 && many.pending.valid();++n){Sleep(2);many.receive(box);}
+            assert(!many.pending.valid() && many.candidates && std::is_sorted(many.candidates->begin(),many.candidates->end()));
             many.cancel(box);
         }
 #endif

@@ -56,12 +56,19 @@ struct Search {
     using Names=std::vector<std::wstring>;
     std::shared_ptr<const Names> names;
     accel17::Epoch version;
-    std::future<std::vector<int>> pending;
+    using Matches=std::vector<int>;
+    std::future<Matches> pending;
+    std::vector<std::future<Matches>> extra;
+    // The modal dialog owns an immutable snapshot. Reuse an earlier
+    // substring result only if the new literal extends the previous one.
+    std::shared_ptr<const Matches> candidates;
+    std::wstring previous,current;
     static constexpr UINT_PTR timer=1703;
     void cancel(HWND box){
         KillTimer(box,timer);
         if(version)++*version;
         pending={};
+        extra.clear();current.clear();
     }
     void request(HWND box){
         cancel(box);
@@ -78,16 +85,33 @@ struct Search {
                 if(!version)version=std::make_shared<std::atomic<uint64_t>>(1);
                 accel17::Ticket ticket{version,version->load()};
                 if(auto pool=accel17::runtime()){
-                    pending=pool->submit(ticket,true,[data=names,text=std::wstring(query),ticket]{
-                        std::vector<int> matches;
-                        for(int i=0;i<int(data->size());++i){
-                            if(!(i%128) && ticket.stale())break;
-                            auto& name=(*data)[i];
-                            if(!name.empty() && FindStringOrdinal(FIND_FROMSTART,name.c_str(),-1,
-                                    text.c_str(),-1,TRUE)>=0)matches.push_back(i);
-                        }
-                        return matches;
-                    });
+                    current=query;
+                    // Reuse is safe for exact UTF-16 prefix extension. Avoid
+                    // splitting a surrogate pair at the old string boundary.
+                    auto limit=(candidates && !previous.empty() &&
+                                !(previous.back()>=0xd800 && previous.back()<=0xdbff) &&
+                                current.compare(0,previous.size(),previous)==0)?candidates:nullptr;
+                    const size_t count=limit?limit->size():names->size();
+                    unsigned parts=accel17::option(L"SC2_V17_DATA_PARALLEL")?
+                        (std::min)({4u,accel17::workers(),1u+unsigned(count/2048)}):1;
+                    accel17::samplePressure(*pool);
+                    for(unsigned k=0;k<parts;++k){
+                        auto job=pool->submit(ticket,true,[data=names,text=current,ticket,limit,
+                                            first=count*k/parts,end=count*(k+1)/parts]{
+                            Matches matches;
+                            for(auto j=first;j<end;++j){
+                                if(!(j%128) && ticket.stale())break;
+                                int i=limit?(*limit)[j]:int(j);
+                                auto& name=(*data)[i];
+                                if(!name.empty() && FindStringOrdinal(FIND_FROMSTART,name.c_str(),-1,
+                                        text.c_str(),-1,TRUE)>=0)matches.push_back(i);
+                            }
+                            return matches;
+                        });
+                        if(!job.valid()){cancel(box);break;}
+                        if(!k)pending=std::move(job);
+                        else extra.push_back(std::move(job));
+                    }
                     if(pending.valid() && SetTimer(box,timer,10,nullptr)){
                         EnableWindow(GetDlgItem(box,IDOK),FALSE);
                         SendDlgItemMessageW(box,162,LB_RESETCONTENT,0,0);
@@ -102,11 +126,20 @@ struct Search {
     }
     void receive(HWND box){
         if(!pending.valid() || pending.wait_for(std::chrono::seconds(0))!=std::future_status::ready)return;
+        for(auto& job:extra)if(job.wait_for(std::chrono::seconds(0))!=std::future_status::ready)return;
         KillTimer(box,timer);
         try{
-            auto matches=pending.get();
-            filter(box,&matches);
-        }catch(...){filter(box);}
+            auto result=std::make_shared<Matches>(pending.get());
+            for(auto& job:extra){
+                auto slice=job.get();
+                result->insert(result->end(),slice.begin(),slice.end());
+            }
+            extra.clear();
+            if(accel17::option(L"SC2_V17_DATA_INDEX")){
+                previous=current;candidates=result;
+            }
+            filter(box,result.get());
+        }catch(...){cancel(box);filter(box);}
     }
 #endif
     void filter(HWND dialog,const std::vector<int>* found=nullptr){
