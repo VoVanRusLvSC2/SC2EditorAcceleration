@@ -19,7 +19,7 @@ struct Scene15 {
     unsigned module=0;
     bool recycle=accel17::option(L"SC2_V17_SCENE_REUSE");
     assets14::Rows recycled;
-    unsigned moved=0;
+    unsigned moved=0,renamed=0;
 #endif
     const void* internal=nullptr;
     // Validated edges of the last hierarchy. No UI handles or owner
@@ -181,7 +181,10 @@ struct Scene15 {
             reported=true;
             sessionMark("scene-topology",unsigned(slots.size()),shared);
 #ifdef SC2_V17
-            if(recycle)sessionMark("scene17-reused",int(moved),created);
+            if(recycle){
+                sessionMark("scene17-reused",int(moved),created);
+                sessionMark("scene17-final-label",int(renamed),created);
+            }
 #endif
         }
         if(model->dirty){
@@ -278,9 +281,9 @@ struct Scene15 {
 #ifdef SC2_V17
             if(archive || module)model->dirty=false;
             if(recycle && !archive && !module){
-                moved=0;
+                moved=renamed=0;
                 recycled.clear();
-                if(!flat && model->valid && !model->dirty && model->rows.size()<=50000)
+                if(!flat && model->valid && model->rows.size()<=50000)
                     recycled.swap(model->rows);
             }
 #endif
@@ -433,6 +436,17 @@ struct Scene15 {
 #endif
                     if(write && *model->rows[i].text!=item.pszText){
                         auto& row=model->rows[i];
+#ifdef SC2_V17
+                        // A model can be inserted with a provisional title and
+                        // then renamed. Match the final value at the write, never
+                        // expose it early and never carry a handle across resets.
+                        if(recycle && !module && !archive && i<recycled.size() &&
+                           recycled[i].parent==row.parent && recycled[i].text &&
+                           *recycled[i].text==item.pszText){
+                            row.text=std::move(recycled[i].text);
+                            ++renamed;
+                        }else
+#endif
                         row.text=model->label(unsigned(i),row.parent,item.pszText);
                         model->dirty=true;model->matched=false;
                     }

@@ -120,6 +120,20 @@ static void check(){
     assert(s->model->depth.back()==2);
 #ifdef SC2_V17
     assert(TreeView_DeleteAllItems(tree) && deleted==5034);
+    auto priorDeleted=deleted;
+    for(int pass=0;pass<3;++pass){
+        auto top=add(TVI_ROOT,1);
+        auto model=add(top,2000);
+        TVITEMW change{};change.hItem=model;change.mask=TVIF_TEXT;
+        wchar_t title[32]{};change.pszText=title;change.cchTextMax=32;
+        assert(TreeView_GetItem(tree,&change) && !wcscmp(title,L"Имя 2000"));
+        wcscpy_s(title,pass==2?L"Updated":L"Model");
+        assert(TreeView_SetItem(tree,&change));
+        assert(s->renamed==(pass==1?1u:0u));
+        assert(TreeView_GetItem(tree,&change) && !wcscmp(title,pass==2?L"Updated":L"Model"));
+        assert(TreeView_DeleteAllItems(tree));
+    }
+    assert(deleted==priorDeleted+6);deleted=priorDeleted;
     {
         // Compare order and every path after renaming a parent, including duplicate labels.
         using namespace catalog::assets14;
