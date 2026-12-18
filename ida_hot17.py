@@ -18,6 +18,8 @@ def main():
         for first,end in json.loads((directory/"targets.json").read_text()):
             ea=base+first
             item=dict(rva=hex(first),end=hex(end))
+            if 0<end-first<=16384:
+                item["span_sha256"]=hashlib.sha256(ida_bytes.get_bytes(ea,end-first)).hexdigest()
             try:
                 f=ida_funcs.get_func(ea)
                 # For leaf routines without .pdata, request IDA's own bound
