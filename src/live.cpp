@@ -158,6 +158,7 @@ struct Foreground {
         require(SendMessageTimeoutW(h,id,wp,lp,SMTO_ABORTIFHUNG|SMTO_ERRORONEXIT,2000,&reply)!=0,"Control timeout");
         return LRESULT(reply);
     }
+    ULONGLONG actionBegin=0,actionEnd=0;
     HWND source=nullptr;
     bool confirmed(const W& t,const W& m)const{
         if(label(t)!=m)return false;
@@ -326,6 +327,7 @@ struct Foreground {
         for(auto h=GetTopWindow(nullptr);h;h=GetWindow(h,GW_HWNDNEXT))
             require(!belongs(h,pid) || label(title(h))!=module,"Already open");
         auto open=Clock::now();
+        actionBegin=GetTickCount64();
         issue(module,true);
         until([&]{return frameReady(module) && (hierarchy?control(18,WC_TREEVIEWW)!=nullptr:
                            category(L"Units") && control(1025,WC_LISTVIEWW)!=nullptr);},120);
@@ -334,12 +336,14 @@ struct Foreground {
             paint();
             log<<"data_before_ms,"<<ms(open)<<"\ninitial_sha256,"<<initial<<'\n'<<std::flush;
             open=Clock::now();
+            actionBegin=GetTickCount64();
             issue(scenario,false);
             until([&]{return frameReady(module) && category(scenario);},120);
         }
         const auto response=ms(open);
         W evidence=hierarchy?tree(true):data(true);
         paint();
+        actionEnd=GetTickCount64();
         const auto action=ms(open);
         const auto total=ms(start);
         std::this_thread::sleep_for(200ms);
@@ -403,21 +407,47 @@ int wmain(int argc,wchar_t** argv){
         require(bool(out),"No output log");
         auto sha=fileHash(original);
         auto ascii=[](const W& s){std::string value;for(auto c:s)value+=char(c);return value;};
-        out<<"key,value\nmap_sha256,"<<sha<<"\nscenario,"<<ascii(scenario)<<"\n";
+        out<<std::setprecision(12);
+        out<<"key,value\neditor_sha256,"<<supported<<"\nmap_sha256,"<<sha<<"\nscenario,"<<ascii(scenario)<<"\n";
         plan.map=dest/L"Seed.SC2Map";
         plan.monitor=true;
         require(fs::copy_file(original,plan.map) && fileHash(plan.map)==sha,"Fixture mismatch");
         require(Identity(editor()).valid,"Unverified editor");
         if(plan.extension())out<<"dll_sha256,"<<fileHash(library())<<'\n';
+        out<<"features,";
+        for(auto& feature:plan.selected)out<<ascii(feature)<<" ";
+        out<<'\n';
         out<<"mode,"<<ascii(plan.mode)<<"\nworkers,"<<plan.workers<<'\n'<<std::flush;
         require(SUCCEEDED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED)),"No accessibility");
         Foreground test{stamp,nullptr,0,nullptr,scenario,out};
         require(clearDesktop() && input()==stamp,"New editor or input during setup");
+        FILETIME utc{};
+        GetSystemTimePreciseAsFileTime(&utc);
+        out<<"start_utc,"<<Snapshot::number(utc)<<'\n'<<std::flush;
         auto begin=Clock::now();
         run(plan,begin,nullptr,[&](HANDLE child,DWORD pid,bool loaded,const W& marks){
             require(loaded==plan.extension(),"Missing extension");
             test.execute(child,pid,begin,loaded);
-            if(loaded && fs::is_regular_file(marks))fs::copy_file(marks,dest/L"events.csv");
+            bool activated=false;
+            if(loaded && fs::is_regular_file(marks)){
+                fs::copy_file(marks,dest/L"events.csv");
+                std::ifstream events(dest/L"events.csv");
+                std::string row;
+                while(std::getline(events,row)){
+                    auto start=row.find(',');
+                    auto end=row.find(',',start+1);
+                    require(start!=row.npos && end!=row.npos,"Bad event log");
+                    auto tick=std::stoull(row.substr(0,start));
+                    auto event=row.substr(start+1,end-start-1);
+                    require(event!="scene-failure" && event!="visible17-mismatch","Module failure");
+                    if(tick<test.actionBegin || tick>test.actionEnd)continue;
+                    if(scenario==L"UI")activated|=event=="layout17-built";
+                    else if(scenario==L"Triggers")activated|=event=="trigger17-built";
+                    else activated|=event=="data18-fill" || event=="visible17-hits" || event=="grid16-first" || event=="grid16-repeat";
+                }
+            }
+            out<<"action_begin_tick,"<<test.actionBegin<<"\naction_end_tick,"<<test.actionEnd
+               <<"\nactivated,"<<activated<<'\n';
         });
         CoUninitialize();
         require(fileHash(original)==sha && fileHash(plan.map)==sha,"Map changed");

@@ -1,6 +1,7 @@
 // Standalone CPU checks. No editor or UI callbacks are started by this tool.
 #include "session.hpp"
 #include <cmath>
+#include "compare.hpp"
 #include "catalog/jump_rows018.h"
 
 using namespace app;
@@ -14,6 +15,23 @@ void reject(const Words& args){
 const Words names={L"DustlineJunction",L"NightfallEvacuation",L"DangerZone"};
 Path fixture(const Path& root,int i){return root/(names.at(i)+L".SC2Map");}
 void verify(const Path& root){
+    auto stats=pilot::stats({2,1,7,3});
+    check(stats.median==2.5 && stats.p95==7,"Even median");
+    std::vector<double> tail(20,1);tail[0]=100;tail[1]=7;
+    check(pilot::stats(tail).p95==7,"p95 nearest rank");
+    pilot::Log log={{"complete","1"},{"unchanged","1"},{"editor_sha256",supported},
+        {"scenario","Data"},{"map_sha256",std::string(64,'a')},{"sample_sha256",std::string(64,'b')},
+        {"load_ok","1"},{"load_peak_pct","25"},{"reply_ms","1"},{"text_ms","10"},{"action_ms","2"},
+        {"workflow_ms","12"},{"mode","Original"},{"extension","0"},{"features",""},{"workers","0"}};
+    pilot::validate(log);
+    for(auto invalid:{"complete","load_peak_pct","workflow_ms","action_ms","sample_sha256","extension"}){
+        auto bad=log;
+        bad[invalid]="999";
+        if(std::string(invalid)=="workflow_ms")bad[invalid]="3";
+        bool refused=false;
+        try{pilot::validate(bad);}catch(const std::invalid_argument&){refused=true;}
+        check(refused,"Invalid trial accepted");
+    }
     check(!parse({}).extension(),"Auto must stay stock");
     check(parse({L"--mode",L"Original"}).workers==0,"Stock workers");
     check(parse({L"--mode",L"Performance"}).workers==8,"Performance workers");
@@ -227,6 +245,7 @@ void startup(const Path& root,int pairs,bool cold){
 }
 int wmain(int argc,wchar_t** argv){
     try{
+        if(argc>=4 && W(argv[1])==L"compare")return pilot::compare(Words(argv+2,argv+argc));
         require(argc==3 || argc==4,"bench018 verify FIXTURES | startup FIXTURES [PAIRS] | cold-map FIXTURES");
         W cmd=argv[1];
         if(cmd==L"labels" && argc==3){

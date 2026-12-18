@@ -1,0 +1,103 @@
+#pragma once
+#include "files.hpp"
+#include <cmath>
+
+namespace app::pilot {
+using Log=std::map<std::string,std::string>;
+inline Log read(const Path& folder){
+    std::ifstream in(folder/L"trial.csv");
+    std::string line;
+    require(std::getline(in,line) && line=="key,value","Missing trial log");
+    Log r;
+    while(std::getline(in,line)){
+        auto n=line.find(',');
+        require(n!=line.npos && n!=0,"Malformed trial log");
+        auto key=line.substr(0,n);
+        if(key=="menu_matches"){require(line.substr(n+1)=="1","Ambiguous command");continue;}
+        require(r.emplace(key,line.substr(n+1)).second,"Duplicate field");
+    }
+    require(in.eof() && r["complete"]=="1" && !r.count("error"),"Interrupted trial");
+    return r;
+}
+inline double number(const Log& r,const char* key){
+    size_t n=0;
+    auto& s=r.at(key);
+    auto v=std::stod(s,&n);
+    require(n==s.size() && std::isfinite(v) && v>=0,"Bad sample");
+    return v;
+}
+inline void validate(const Log& r){
+    require(r.at("complete")=="1" && r.at("unchanged")=="1","Unconfirmed map");
+    require(r.at("editor_sha256")==supported && r.at("map_sha256").size()==64 &&
+            r.at("sample_sha256").size()==64,"Missing content check");
+    require(r.at("load_ok")=="1" && number(r,"load_peak_pct")<=25,"External CPU >25%");
+    require(number(r,"reply_ms")>0 && number(r,"text_ms")>0 &&
+            number(r,"action_ms")>=number(r,"reply_ms") &&
+            number(r,"workflow_ms")+1>=number(r,"text_ms")+number(r,"action_ms"),"Incomplete times");
+    auto& scenario=r.at("scenario");
+    require(scenario=="UI" || scenario=="Triggers" || scenario=="Data" ||
+            scenario=="Actors" || scenario=="Models","Wrong target");
+    if(scenario=="Actors" || scenario=="Models")
+        require(r.at("initial_sha256").size()==64 && number(r,"data_before_ms")>0,"Missing Units");
+    if(r.at("mode")=="Original"){
+        require(r.at("extension")=="0" && r.at("workers")=="0" && r.at("features").empty(),"Non-stock original");
+    }else{
+        require((r.at("mode")=="Performance" || r.at("mode")=="Experimental") &&
+            !r.at("features").empty() && r.at("extension")=="1" &&
+            r.at("dll_sha256").size()==64 && r.at("activated")=="1","No module activation evidence");
+    }
+}
+inline void same(const Log& a,const Log& b){
+    for(auto key:{"scenario","map_sha256","sample_sha256","editor_sha256"})
+        require(a.at(key)==b.at(key),"Different document, scenario or result");
+    if(a.at("scenario")=="Models" || a.at("scenario")=="Actors")
+        require(a.at("initial_sha256")==b.at("initial_sha256"),"Units mismatch");
+}
+struct Stats {double median,p95;};
+inline Stats stats(std::vector<double> v){
+    require(!v.empty(),"Missing times");
+    std::sort(v.begin(),v.end());
+    auto n=v.size();
+    return {(v[(n-1)/2]+v[n/2])/2,v[(95*n+99)/100-1]};
+}
+// Input order is original, candidate for every pair, regardless of launch order.
+// A pilot samples UI labels. It can disqualify an arm but never certify a release.
+inline int compare(const Words& folders){
+    require(!folders.empty() && folders.size()%2==0,"Pass pairs of Original and candidate folders");
+    std::vector<std::array<Log,2>> pairs;
+    std::set<std::string> runs;
+    bool alternating=true,first=false;
+    for(size_t i=0;i<folders.size();i+=2){
+        std::array<Log,2> pair{read(folders[i]),read(folders[i+1])};
+        for(auto& log:pair){
+            validate(log);
+            require(runs.insert(log.at("start_utc")).second,"Duplicate launch");
+        }
+        auto& a=pair[0];auto& b=pair[1];
+        require(a.at("mode")=="Original" && b.at("mode")!="Original","Wrong arm order");
+        same(a,b);
+        auto order=std::stoull(a.at("start_utc"))<std::stoull(b.at("start_utc"));
+        if(!pairs.empty()){
+            same(pairs.front()[0],a);
+            for(auto key:{"dll_sha256","workers","mode","features"})
+                require(pairs.front()[1].at(key)==b.at(key),"Mixed candidates");
+            if(order==first)alternating=false;
+        }
+        first=order;
+        pairs.push_back(std::move(pair));
+    }
+    std::cout<<"phase,pairs,original_median,candidate_median,speedup,original_p95,candidate_p95\n";
+    bool worse=false;
+    for(auto key:{"text_ms","data_before_ms","action_ms","workflow_ms"}){
+        if(!pairs.front()[0].count(key))continue;
+        std::vector<double> a,b;
+        for(auto& pair:pairs){a.push_back(number(pair[0],key));b.push_back(number(pair[1],key));}
+        auto x=stats(a),y=stats(b);
+        worse|=y.median>x.median || y.p95>x.p95;
+        std::cout<<key<<","<<a.size()<<","<<x.median<<","<<y.median<<","<<x.median/y.median
+                 <<","<<x.p95<<","<<y.p95<<"\n";
+    }
+    std::cout<<"PILOT ONLY. alternating="<<alternating<<" worse="<<worse<<" gate_eligible=0\n";
+    return worse?4:0;
+}
+}
