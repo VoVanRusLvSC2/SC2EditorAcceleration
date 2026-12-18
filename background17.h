@@ -39,9 +39,14 @@ inline void samplePressure(Pool& pool){
     if(!GetProcessTimes(GetCurrentProcess(),&a,&b,&pk,&pu))return;
     auto used=ticks(pk)+ticks(pu);
     if(prior){
+#ifdef SC2_V18
         auto delta=total-prior;
         auto ownIdle=ticks(i)-idle+used-process;
         pool.adapt(unsigned(100*(delta-(std::min)(delta,ownIdle))/delta),0,false,false);
+#else
+        pool.pressure((ticks(i)-idle)*5<total-prior);
+        (void)process;
+#endif
     }
     prior=total;idle=ticks(i);process=used;
 }

@@ -12,6 +12,8 @@ struct Search {
     bool russian;
 #ifdef SC2_V18
     std::shared_ptr<const accel17::DataCatalogIndex17> display;
+    ULONGLONG nextPoll=0;
+    unsigned lag=0;
 #endif
     static bool read(HWND table,int index,Row& row){
         wchar_t label[512]{};
@@ -163,6 +165,9 @@ struct Search {
                     }
                     }
                     if(pending.valid() && SetTimer(box,timer,10,nullptr)){
+#ifdef SC2_V18
+                        lag=0;nextPoll=GetTickCount64()+10;
+#endif
                         EnableWindow(GetDlgItem(box,IDOK),FALSE);
                         SendDlgItemMessageW(box,162,LB_RESETCONTENT,0,0);
                         SetDlgItemTextW(box,163,russian?L"Поиск…":L"Searching…");
@@ -175,9 +180,19 @@ struct Search {
         filter(box);
     }
     void receive(HWND box){
+#ifdef SC2_V18
+        auto now=GetTickCount64();
+        if(nextPoll && now>nextPoll)
+            lag=(std::max)(lag,unsigned((std::min)(now-nextPoll,60000ull)));
+        nextPoll=now+10;
+#endif
         if(!pending.valid() || pending.wait_for(std::chrono::seconds(0))!=std::future_status::ready)return;
         for(auto& job:extra)if(job.wait_for(std::chrono::seconds(0))!=std::future_status::ready)return;
         KillTimer(box,timer);
+#ifdef SC2_V18
+        if(lag>50)if(auto pool=accel17::runtime())pool->adapt(0,lag,false,false);
+        if(accel17::option(L"SC2_V18_METRICS"))catalog::sessionMark("jump18-poll-lag-ms",int(lag));
+#endif
         try{
             auto result=std::make_shared<Matches>(pending.get());
             for(auto& job:extra){
