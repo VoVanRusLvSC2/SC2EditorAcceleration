@@ -114,6 +114,39 @@ struct Snapshot {
         return {total,total-number(i),number(c)+number(d)};
     }
 };
+// Process I/O counts include buffered and non-file reads. Keep these out
+// of the user-visible timing gate. Missing optional counters never mean zero.
+struct Cost {
+    double cpu=0,ui=0;
+    uint64_t reads=0,bytes=0;
+    bool threadOK=false,ioOK=false;
+    static Cost capture(HANDLE child,HWND frame,DWORD pid){
+        Cost result;
+        FILETIME a{},b{},k{},u{};
+        auto total=[&]{return double(Snapshot::number(k)+Snapshot::number(u))/10000.0;};
+        require(GetProcessTimes(child,&a,&b,&k,&u)!=FALSE,"Cannot read process time");
+        result.cpu=total();
+        IO_COUNTERS io{};
+        if(GetProcessIoCounters(child,&io)){
+            result.ioOK=true;
+            result.reads=io.ReadOperationCount;result.bytes=io.ReadTransferCount;
+        }
+        DWORD owner=0;
+        auto tid=frame?GetWindowThreadProcessId(frame,&owner):0;
+        if(tid && pid && owner==pid){
+            Handle thread(OpenThread(THREAD_QUERY_LIMITED_INFORMATION,FALSE,tid));
+            if(thread && GetProcessIdOfThread(thread.value)==pid && GetThreadTimes(thread.value,&a,&b,&k,&u)){
+                result.ui=total();result.threadOK=true;
+            }
+        }
+        return result;
+    }
+    void emit(std::ostream& out,const char* stage)const{
+        out<<stage<<"_process_cpu_ms,"<<cpu<<'\n';
+        if(threadOK)out<<stage<<"_frame_cpu_ms,"<<ui<<'\n';
+        if(ioOK)out<<stage<<"_reads,"<<reads<<'\n'<<stage<<"_read_bytes,"<<bytes<<'\n';
+    }
+};
 struct Foreground {
     DWORD stamp;
     HANDLE process=nullptr;
@@ -317,10 +350,28 @@ struct Foreground {
     void execute(HANDLE child,DWORD id,Time start,bool loaded){
         process=child;pid=id;previous=Snapshot::now(child);sampled=Clock::now();
         log<<"pid,"<<pid<<"\nextension,"<<loaded<<'\n'<<std::flush;
-        until([&]{return frameReady(L"Text") && !children().empty();},180,false);
+        log<<"observer_ms,"<<ms(start)<<'\n';
+        Cost::capture(process,nullptr,pid).emit(log,"observer");
+        bool sawWindow=false,sawSeed=false;
+        until([&]{
+            auto active=GetForegroundWindow();
+            if(belongs(active,pid) && IsWindowVisible(active)){
+                auto name=title(active);
+                if(!sawWindow && !label(name).empty()){
+                    sawWindow=true;
+                    log<<"first_frame_ms,"<<ms(start)<<"\nfirst_frame_text,"<<(label(name)==L"Text")<<'\n'<<std::flush;
+                }
+                if(!sawSeed && document(name)){
+                    sawSeed=true;
+                    log<<"seed_caption_ms,"<<ms(start)<<'\n'<<std::flush;
+                }
+            }
+            return frameReady(L"Text") && !children().empty();
+        },180,false);
         source=frame;
         paint();
         log<<"text_ms,"<<ms(start)<<'\n'<<std::flush;
+        Cost::capture(process,frame,pid).emit(log,"text");
         const bool categoryTest=scenario==L"Actors" || scenario==L"Models";
         const bool hierarchy=scenario==L"UI" || scenario==L"Triggers";
         const W module=categoryTest?L"Data":scenario;
@@ -335,6 +386,7 @@ struct Foreground {
             auto initial=checksum(listSample(control(1025,WC_LISTVIEWW)));
             paint();
             log<<"data_before_ms,"<<ms(open)<<"\ninitial_sha256,"<<initial<<'\n'<<std::flush;
+            Cost::capture(process,frame,pid).emit(log,"units");
             open=Clock::now();
             actionBegin=GetTickCount64();
             issue(scenario,false);
@@ -342,10 +394,13 @@ struct Foreground {
         }
         const auto response=ms(open);
         W evidence=hierarchy?tree(true):data(true);
+        auto selected=ms(open);
         paint();
         actionEnd=GetTickCount64();
         const auto action=ms(open);
         const auto total=ms(start);
+        log<<"selection_checkpoint_ms,"<<selected<<"\ncomposition_ms,"<<action-selected<<'\n';
+        Cost::capture(process,frame,pid).emit(log,"action");
         std::this_thread::sleep_for(200ms);
         guard();
         require(frameReady(module) && evidence==(hierarchy?tree(false):data(false)),"Unstable content");
@@ -356,6 +411,17 @@ struct Foreground {
     }
 };
 void verify(){
+    auto snapshot=Cost::capture(GetCurrentProcess(),nullptr,GetCurrentProcessId());
+    require(snapshot.cpu>=0 && !snapshot.threadOK && snapshot.ioOK,"Process telemetry");
+    HWND probe=CreateWindowW(L"STATIC",L"",WS_POPUP,0,0,1,1,nullptr,nullptr,nullptr,nullptr);
+    require(probe && !IsWindowVisible(probe),"Test frame");
+    auto own=Cost::capture(GetCurrentProcess(),probe,GetCurrentProcessId());
+    auto wrong=Cost::capture(GetCurrentProcess(),probe,0);
+    DestroyWindow(probe);
+    require(own.threadOK && own.cpu>=snapshot.cpu && own.bytes>=snapshot.bytes && !wrong.threadOK,"Frame telemetry");
+    std::ostringstream counters;
+    own.emit(counters,"stage");
+    require(counters.str().find("stage_frame_cpu_ms,")!=std::string::npos,"Missing CPU record");
     require(Foreground::document(L"Text - [C:\\maps\\Seed.SC2Map] - StarCraft II Editor"),"Seed detection failed");
     require(!Foreground::document(L"Data - [otherSeed.SC2Map] - StarCraft II Editor"),"Wrong document accepted");
     require(clean(L"&Data\tF7")==L"Data" && equal(L"Модели",L"Models"),"Command normalization");
