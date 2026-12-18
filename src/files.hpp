@@ -358,7 +358,11 @@ inline Reading installed(bool index){
 }
 struct Startup {
     std::array<Reading,3> results{};
-    std::future<void> lanes[2];
+    std::future<void> lanes[3];
+    struct Timing {double queued=0,work=0;unsigned lane=0;};
+    std::array<Timing,3> times{};
+    Time began{};
+    bool started=false;
     std::atomic<unsigned> next{0};
     std::vector<unsigned> jobs;
     Plan plan;
@@ -367,16 +371,23 @@ struct Startup {
         if(p.has(L"startup-index") && env(L"SC2_V13_PRELOAD",L"1")==L"1")jobs.insert(jobs.end(),{1,2});
     }
     void start()noexcept{
-        for(unsigned i=0;i<std::min({unsigned(jobs.size()),unsigned(plan.workers),2u});++i){
+        if(started || jobs.empty())return;
+        started=true;
+        began=Clock::now();
+        for(unsigned i=0;i<std::min({unsigned(jobs.size()),unsigned(plan.workers),plan.has(L"map-3")?3u:2u});++i){
             try{
-                lanes[i]=std::async(std::launch::async,[this]{
+                lanes[i]=std::async(std::launch::async,[this,i]{
                     for(;;){
                         auto at=next.fetch_add(1);
                         if(at>=jobs.size())break;
                         auto job=jobs[at];
+                        const auto begin=Clock::now();
+                        times[job].queued=std::chrono::duration<double,std::milli>(begin-began).count();
+                        times[job].lane=i+1;
                         try{
                             results[job]=job?installed(job==1):warm(plan.map,plan.module,8*MiB,Clock::now()+2s,true);
                         }catch(...){results[job]={};}
+                        times[job].work=ms(begin);
                     }
                 });
             }catch(...){break;}

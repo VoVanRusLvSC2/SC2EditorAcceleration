@@ -36,7 +36,7 @@ struct Search {
         if(ListView_GetItemCount(table)!=count)return false;
 #ifdef SC2_V18
         if(auto grid=reinterpret_cast<grid16::Grid*>(GetPropW(table,grid16::prop))){
-            if(grid->capture){
+            if(grid->capture && rows.names){
                 display=grid->display.verified(*rows.names);
                 if(display)rows.names=std::shared_ptr<const DialogRows::Names>(display,&display->names);
                 if(display)catalog::sessionMark("display18-verified",count,display->first.size());
@@ -203,7 +203,7 @@ struct Search {
         const int count=found?int(found->size()):int(rows.size());
         if(*text)for(int j=0;j<count;++j){
             int i=found?(*found)[j]:j;
-            const auto& label=(*rows.names)[i];
+            const auto& label=rows.label(i);
             if(!found && (label.empty() || FindStringOrdinal(FIND_FROMSTART,label.c_str(),-1,
                                                       text,-1,TRUE)<0))continue;
             ++matches;

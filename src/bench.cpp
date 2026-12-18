@@ -34,6 +34,8 @@ void verify(const Path& root){
     check(!state.load(50001,read) && !state.load(0,read),"Jump bounds");
     check(state.load(6720,read) && state.size()==6720 && retained->size()==10142 &&
           state.names!=retained && !state.matches(0,L"changed",9000),"Immutable search");
+    check(state.load(2047,read) && !state.names && state.matches(0,L"имя объекта 🐉",9000) &&
+          state.load(2048,read) && state.names && state.local.empty(),"Jump threshold");
     reject({L"--workers",L"2"});reject({L"--mode",L"Experimental"});
     reject({L"--mode",L"Experimental",L"--enable",L"asset-groups"});
     reject({L"--mode",L"Experimental",L"--enable",L"data-snapshot",L"data-visible"});
@@ -47,6 +49,12 @@ void verify(const Path& root){
     for(auto& f:features){
         Words args={L"--mode",L"Experimental",L"--enable",f.name};
         W k=f.name;
+        if(k==L"map-3"){
+            reject(args);
+            args.insert(args.end(),{L"map-open",L"startup-index",L"--workers",L"4",fixture(root,0).wstring()});
+            check(!parse(args).extension(),"Map-only configuration requires no DLL");
+            continue;
+        }
         if(k==L"asset-groups")args.push_back(L"assets");
         if(k==L"data-snapshot"){args.push_back(L"data-parallel");args.push_back(L"data-visible");}
         if(k==L"tree-params" || k==L"reserve" || k==L"captions" || k==L"tree-pages")args.push_back(L"layout-tree");
@@ -132,6 +140,69 @@ void identityBench(int pairs){
         }
     }
 }
+void labelsBench(int pairs){
+    std::wcout<<L"rows,pair,mode,ms\n";
+    for(auto count:{1097,6720,10142}){
+        Words source;
+        for(int i=0;i<count;++i)source.push_back(L"Объект / "+std::to_wstring(i%2536));
+        for(int pair=1;pair<=pairs;++pair)for(int j=0;j<2;++j){
+            bool shared=(pair+j)%2==0;
+            struct Prior{W label;LPARAM id;};
+            std::vector<Prior> old;
+            jump16::DialogRows rows;
+            std::shared_ptr<const Words> snapshot;
+            auto begin=Clock::now();
+            if(shared){
+                require(rows.load(count,[&](int i,W& label,LPARAM& id){
+                    label.assign(source[i]);id=i+1;return true;
+                }),"Snapshot failed");
+                snapshot=rows.names;
+            }else{
+                old.resize(count);
+                for(int i=0;i<count;++i){
+                    old[i].label.assign(source[i]);old[i].id=i+1;
+                }
+                if(count>=2048){
+                    auto copy=std::make_shared<Words>();
+                    copy->reserve(count);
+                    for(auto& row:old)copy->push_back(row.label);
+                    snapshot=copy;
+                }
+            }
+            auto elapsed=ms(begin);
+            if(snapshot)require(*snapshot==source,"Wrong labels");
+            for(int i=0;i<count;++i)require(shared?rows.matches(i,source[i],i+1):
+                old[i].label==source[i] && old[i].id==i+1,"Wrong order");
+            std::wcout<<count<<L","<<pair<<L","<<(shared?L"shared":L"prior")<<L","<<elapsed<<L"\n";
+        }
+    }
+}
+void mapJobs(const Path& root,int pairs){
+    std::wcout<<L"map,pair,workers,ms,map_ms,index_ms,runtime_ms,bytes\n";
+    for(int i=0;i<3;++i)for(int pair=1;pair<=pairs;++pair){
+        uint64_t expected=0;
+        for(int k=0;k<2;++k){
+            auto workers=(pair+k)%2?L"2":L"4";
+            Words args={fixture(root,i),L"--mode",L"Experimental",L"--workers",workers,L"--enable",L"startup-index",L"map-open"};
+            if(W(workers)==L"4")args.push_back(L"map-3");
+            auto p=parse(args);
+            Startup tasks(p);
+            auto begin=Clock::now();
+            tasks.start();tasks.start();tasks.finish();
+            auto elapsed=ms(begin);
+            uint64_t bytes=0;
+            for(auto job:tasks.jobs){
+                require(tasks.results[job].complete && tasks.times[job].lane && tasks.times[job].work>0,"Incomplete job");
+                bytes+=tasks.results[job].bytes;
+            }
+            require(tasks.jobs.size()==3 && (!expected || expected==bytes),"Mismatched map read");
+            expected=bytes;
+            std::wcout<<names[i]<<L","<<pair<<L","<<workers<<L","<<elapsed;
+            for(auto& timing:tasks.times)std::wcout<<L","<<timing.work;
+            std::wcout<<L","<<bytes<<L"\n";
+        }
+    }
+}
 void startup(const Path& root,int pairs,bool cold){
     std::wcout<<L"mode,pair,workers,ms,index,runtime,archive\n";
     for(int pair=1;pair<=pairs;++pair){
@@ -158,7 +229,15 @@ int wmain(int argc,wchar_t** argv){
     try{
         require(argc==3 || argc==4,"bench018 verify FIXTURES | startup FIXTURES [PAIRS] | cold-map FIXTURES");
         W cmd=argv[1];
-        if(cmd==L"identity" && argc==3){
+        if(cmd==L"labels" && argc==3){
+            int pairs=std::stoi(argv[2]);
+            require(pairs>=1 && pairs<=100,"Invalid label pairs");
+            labelsBench(pairs);
+        }else if(cmd==L"map-jobs" && argc==4){
+            int pairs=std::stoi(argv[3]);
+            require(pairs>=1 && pairs<=100,"Invalid map pairs");
+            mapJobs(argv[2],pairs);
+        }else if(cmd==L"identity" && argc==3){
             int pairs=std::stoi(argv[2]);
             require(pairs>=1 && pairs<=100,"Invalid verification pairs");
             identityBench(pairs);

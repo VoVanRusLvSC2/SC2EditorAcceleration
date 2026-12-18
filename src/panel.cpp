@@ -54,7 +54,7 @@ void initialize(HWND h){
     add(h,Note,L"STATIC",L"",0,20,190,678,39);
     for(int i=0;i<int(std::size(features));++i){
         auto child=add(h,Feature0+i,L"BUTTON",features[i].title,BS_AUTOCHECKBOX|WS_TABSTOP,
-                       20+228*(i%3),230+(i/3)*31,225,26);
+                       20+228*(i%3),230+(i/3)*28,225,26);
         SendMessageW(child,BM_SETCHECK,0,0);
     }
     add(h,Monitor,L"BUTTON",L"Записать время отклика окон",BS_AUTOCHECKBOX|WS_TABSTOP,20,492,285,32);

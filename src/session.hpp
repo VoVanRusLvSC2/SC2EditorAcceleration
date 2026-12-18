@@ -126,12 +126,11 @@ inline int run(const Plan& plan,Time start,Preflight* panel=nullptr,const TrialO
     report.event("launcher18",",\"workers\":"+std::to_string(plan.workers));
     Startup startup(plan);
     bool extended=plan.extension();
-    if(extended && (!plan.preview || plan.preload))startup.start();
+    if(!plan.preview || plan.preload)startup.start();
     std::error_code ec;
     bool haveModule=extended && fs::is_regular_file(library(),ec);
     if(plan.preview){
         bool valid=haveModule && Identity(exe).valid;
-        if(plan.preload && !extended)startup.start();
         startup.finish();
         std::wcout<<L"extension="<<extended<<L" compatible="<<valid<<L" workers="<<plan.workers<<L"\n";
         if(extended)for(auto& [name,value]:plan.flags())std::wcout<<name<<L"="<<value<<L"\n";
@@ -218,13 +217,14 @@ inline int run(const Plan& plan,Time start,Preflight* panel=nullptr,const TrialO
             report.event(commandWatch.hook?"command-hook":"command-hook-unavailable");
         }
     }
-    if(!extended)startup.start();
     if(trial)trial(host.value,process.dwProcessId,layout.hook!=nullptr,report.marks);
     startup.finish();
     for(auto i:startup.jobs){
         auto& r=startup.results[i];
+        const auto& t=startup.times[i];
         report.event(i==0?"startup18-map":i==1?"startup18-index":"startup18-runtime",
-            ",\"bytes\":"+std::to_string(r.bytes)+",\"complete\":"+(r.complete?"true":"false"));
+            ",\"lane\":"+std::to_string(t.lane)+",\"queuedMs\":"+std::to_string(t.queued)+
+            ",\"workMs\":"+std::to_string(t.work)+",\"bytes\":"+std::to_string(r.bytes)+",\"complete\":"+(r.complete?"true":"false"));
     }
     if(!trial && (layout.hook || plan.monitor))report.observe(host.value,process.dwProcessId);
     return 0;

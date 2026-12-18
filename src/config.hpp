@@ -106,7 +106,8 @@ inline constexpr Feature features[]={
     {L"tree-pages",L"Страницы подписей",L"SC2_V18_TREE_PAGES"},
     {L"tree-params",L"Параметры узлов",L"SC2_V18_TREE_PARAMS"},
     {L"asset-groups",L"Группы ресурсов",L"SC2_V18_ASSET_GROUPS"},
-    {L"startup-index",L"Индексы при запуске",nullptr}
+    {L"startup-index",L"Индексы при запуске",nullptr},
+    {L"map-3",L"Карта · третий поток",nullptr}
 };
 inline bool known(const W& text){
     for(auto& f:features)if(text==f.name)return true;
@@ -121,7 +122,7 @@ struct Plan {
     std::set<W> selected;
     bool has(const W& feature)const{return selected.count(feature)!=0;}
     bool extension()const{
-        return selected.size()>size_t(has(L"startup-index"))+size_t(!map.empty() && has(L"map-open"));
+        return selected.size()>size_t(has(L"map-3"))+size_t(has(L"startup-index"))+size_t(!map.empty() && has(L"map-open"));
     }
     const Module& target()const{
         for(auto& m:modules)if(module==m.name)return m;
@@ -153,6 +154,8 @@ struct Plan {
         }
         if(workers)require(std::find(widths.begin(),widths.end(),std::to_wstring(workers))!=widths.end(),"Invalid worker count");
         for(auto& f:selected)require(known(f),"Unknown experiment");
+        require(!has(L"map-3") || (!map.empty() && workers>=4 && has(L"startup-index") && has(L"map-open")),
+                "map-3 requires a map, map-open, startup-index and at least four workers");
         require(!has(L"asset-groups") || has(L"assets"),"asset-groups requires assets");
         require(!has(L"data-snapshot") || (has(L"data-visible") && has(L"data-parallel")),
                 "data-snapshot requires data-visible and data-parallel");
