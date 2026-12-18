@@ -1,11 +1,11 @@
-# SC2 Editor Acceleration V11 for Windows x64
+# SC2 Editor Acceleration 0.11 for Windows x64
 
 V11 starts your installed Galaxy Editor and limits the catalog extension's work to selected controls. It also improves navigation to an item by its full path. The most useful measurements for judging the build are the **first UI opening**, the other first openings and the sum of all four waits on the primary desktop. Results below are preliminary. This is an experimental release.
 
 ## Install from the ZIP
 
 1. Install the StarCraft II Editor and 64-bit Python **3.13** with Tk and the Windows Python launcher. Verify with `py -3.13 -c "import tkinter, struct; print(struct.calcsize('P') * 8)"`. Expect 64.
-2. Open the [V11 release](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/releases/tag/v11). Download the Windows x64 ZIP and its SHA-256 file. GitHub's automatic source archives require a separate native build.
+2. Open the [V11 release](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/releases/tag/v0.11). Download the Windows x64 ZIP and its SHA-256 file. GitHub's automatic source archives require a separate native build.
 3. Check the ZIP with `Get-FileHash .\SC2-Editor-Acceleration-V11-x64.zip -Algorithm SHA256` in PowerShell. Extract it into a **new writable folder**. Keep V10 and your original maps in their existing locations.
 4. Open PowerShell in the extracted folder containing `setup-v11.cmd`. Run `.\setup-v11.cmd` once. It creates a local Python 3.13 environment and uses pip to install Pillow, comtypes and pywin32. Internet access is required for installation.
 5. For a non-default game installation, set `$env:SC2_INSTALL = 'D:\Games\StarCraft II'` in that shell before starting. Use the directory containing `Support64\SC2Editor_x64.exe`.
@@ -63,7 +63,7 @@ The regular installed editor opened a fresh copy of DustlineJunction for each ru
 
 **Limitations.** The stock observation stopped during UI and its first response (*) could not be confirmed. V10 completed normally. V11 confirmed all nine steps, then the supervisor detected an unidentified dialog on exit and ended the test job. That run was excluded from accepted comparisons. No driver event was detected during the attempt and map hashes were unchanged. The V11 numbers describe the completed steps only. The five return switches took 189 ms in total in V11 and 139 ms in V10. Background load, cache state and test order varied. This does not establish a general speedup over stock or a reliable percentage. Terrain and Cutscenes were not launched.
 
-For more detail see the [primary desktop records](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/tree/v11/evidence-v11/primary) and the [technical report in Russian](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/blob/v11/V11_REPORT_RU.md).
+For more detail see the [primary desktop records](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/tree/v0.11/evidence-v11/primary) and the [technical report in Russian](https://github.com/VoVanRusLvSC2/SC2EditorAcceleration/blob/v0.11/V11_REPORT_RU.md).
 
 ## Optional components
 
