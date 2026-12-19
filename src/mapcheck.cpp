@@ -11,6 +11,12 @@ void preloads(){
     check(bool(placeholder),"temporary fixture path");
     Words args={L"--mode",L"Experimental",L"--workers",L"4",L"--enable",L"map-open",L"startup-index",L"map-3"};
     auto candidate=parse(args,path);
+    auto queued=parse({L"--mode",L"Experimental",L"--enable",L"map-open",L"map-io"},path);
+    check(!queued.extension() && queued.has(L"map-io"),"queued mode requires no DLL");
+    bool invalid=false;
+    try{parse({L"--mode",L"Experimental",L"--enable",L"map-io"},path);}
+    catch(const std::invalid_argument&){invalid=true;}
+    check(invalid,"queue without map-open");
     check(candidate.has(L"map-3") && !candidate.extension() && candidate.map==fs::canonical(path),"fixture parse");
     args.push_back(path.wstring());
     bool refused=false;
@@ -53,6 +59,13 @@ void preloads(){
     reject("features","map-open startup-index map-3 data-local ");
     reject("extension","1");
     reject("extension_ready","1");
+    log["features"]+="map-io ";
+    log["preload_map_submitted"]="5";log["preload_map_depth"]="4";
+    log["preload_map_pending"]="3";log["preload_map_pending_depth"]="2";
+    pilot::validate(log);
+    reject("preload_map_pending_depth","1");
+    reject("preload_map_pending","1");
+    reject("preload_map_depth","5");
     log["features"]+="data-local ";
     log["dll_sha256"]=std::string(64,'d');
     log["activated"]=log["extension"]=log["extension_ready"]=log["local_grid"]="1";
@@ -236,6 +249,39 @@ void scope(){
     check(!plan.flags().count(L"SC2_V11_TRIGGERS"),"preserve Trigger tree");
     check(Plan{}.flags().at(L"SC2_V18_DATA_LOCAL")==L"0","local opt-in only");
 }
+void mapQueue(){
+    const auto path=binary()/(L"read-mapcheck-"+std::to_wstring(GetCurrentProcessId())+L".txt");
+    Handle seed(CreateFileW(path.c_str(),GENERIC_WRITE|DELETE,FILE_SHARE_READ|FILE_SHARE_DELETE,
+                            nullptr,CREATE_NEW,FILE_ATTRIBUTE_TEMPORARY|FILE_FLAG_DELETE_ON_CLOSE,nullptr));
+    const std::string text="0123456789abcdef";
+    DWORD bytes=0;
+    check(seed && WriteFile(seed.value,text.data(),16,&bytes,nullptr) && bytes==16,"queue fixture");
+    Handle source(CreateFileW(path.c_str(),GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,
+                              nullptr,OPEN_EXISTING,FILE_FLAG_OVERLAPPED,nullptr));
+    check(bool(source),"read handle");
+    auto read=[&](std::vector<Span> spans,unsigned length,unsigned budget,bool valid,Time end){
+        MapReads reads(source.value);
+        Reading result;
+        unsigned mask=0;
+        auto good=reads.run(spans,length,budget,end,result,[&](uint64_t offset,const BYTE* data,DWORD got){
+            check(offset+got<=text.size() && !memcmp(data,text.data()+offset,got),"wrong range");
+            for(unsigned i=0;i<got;++i){
+                auto bit=1u<<unsigned(offset+i);
+                check(!(mask&bit),"duplicate read");
+                mask|=bit;
+            }
+        });
+        check(good==valid,"incorrect read completion");
+        if(valid)check(result.submitted==5 && result.depth==4 && result.bytes==8 && mask==0xc639,
+                       "request accounting");
+    };
+    read({{0,1},{3,3},{9,2},{10,1}},16,16,false,Clock::now()+2s);
+    read({{0,17}},16,20,false,Clock::now()+2s);
+    read({{0,16}},16,15,false,Clock::now()+2s);
+    read({{0,1}},16,16,false,Clock::now()-1ms);
+    read({{0,1},{6,2},{14,4}},18,18,false,Clock::now()+2s);
+    read({{0,1},{3,3},{9,1},{10,1},{14,2}},16,8,true,Clock::now()+2s);
+}
 void fileCheck(){
     const auto path=binary()/(L"identity-mapcheck-"+std::to_wstring(GetCurrentProcessId())+L".txt");
     {
@@ -347,6 +393,6 @@ void ranges(){
 }
 }
 int main(){
-    try{preloads();proof();binding();scope();fileCheck();lanes();startupPoll();manifest();ranges();std::cout<<"OK offline map checks\n";return 0;}
+    try{preloads();proof();binding();scope();mapQueue();fileCheck();lanes();startupPoll();manifest();ranges();std::cout<<"OK offline map checks\n";return 0;}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }

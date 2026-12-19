@@ -122,7 +122,8 @@ inline constexpr Feature features[]={
     {L"data-reuse",L"Data · повтор строк",L"SC2_V18_DATA_REUSE"},
     {L"tree-prev",L"UI, Triggers · соседи",L"SC2_V18_TREE_PREV"},
     {L"trigger-height",L"Triggers · высота узла",L"SC2_V18_TRIGGER_HEIGHT"},
-    {L"data-bands",L"Data · очистка в фоне",L"SC2_V18_DATA_BANDS"}
+    {L"data-bands",L"Data · очистка в фоне",L"SC2_V18_DATA_BANDS"},
+    {L"map-io",L"Карта · очередь чтения",nullptr}
 };
 inline bool known(const W& text){
     for(auto& f:features)if(text==f.name)return true;
@@ -137,7 +138,7 @@ struct Plan {
     std::set<W> selected;
     bool has(const W& feature)const{return selected.count(feature)!=0;}
     bool extension()const{
-        return selected.size()>size_t(has(L"map-3"))+size_t(has(L"startup-index"))+size_t(!map.empty() && has(L"map-open"));
+        return selected.size()>size_t(has(L"map-io"))+size_t(has(L"map-3"))+size_t(has(L"startup-index"))+size_t(!map.empty() && has(L"map-open"));
     }
     const Module& target()const{
         for(auto& m:modules)if(module==m.name)return m;
@@ -170,6 +171,7 @@ struct Plan {
         }
         if(workers)require(std::find(widths.begin(),widths.end(),std::to_wstring(workers))!=widths.end(),"Invalid worker count");
         for(auto& f:selected)require(known(f),"Unknown experiment");
+        require(!has(L"map-io") || (!map.empty() && has(L"map-open")),"map-io requires a map and map-open");
         require(!has(L"map-3") || (!map.empty() && workers>=4 && has(L"startup-index") && has(L"map-open")),
                 "map-3 requires a map, map-open, startup-index and at least four workers");
         require(!has(L"asset-groups") || has(L"assets"),"asset-groups requires assets");

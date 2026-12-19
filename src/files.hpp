@@ -325,12 +325,116 @@ struct Reading {
     uint64_t bytes=0;
     unsigned regions=0,matched=0,selected=0;
     bool complete=false;
+    unsigned submitted=0,depth=0,asynchronous=0,pendingDepth=0;
 };
-inline Reading warm(const Path& path,const W& module,uint64_t limit,Time deadline,bool map,BYTE* scratch=nullptr){
+
+// A dedicated read-only handle is owned by warm() for the entire call.
+// Each slot has a distinct event, OVERLAPPED and buffer until completion.
+// No waits on the frame thread and no extra user-mode worker for each read.
+class MapReads {
+    static constexpr DWORD block=256*1024;
+    struct Request {
+        Handle event;
+        OVERLAPPED operation{};
+        std::unique_ptr<BYTE[]> buffer;
+        DWORD bytes=0;
+        bool active=false,immediate=false;
+    };
+    HANDLE file;
+    std::array<Request,4> slots{};
+public:
+    explicit MapReads(HANDLE source):file(source){}
+    MapReads(const MapReads&)=delete;
+    ~MapReads(){
+        // Cancellation is only a request. Always observe completion before
+        // releasing a buffer or event, including on timeout and short reads.
+        for(auto& slot:slots)if(slot.active)CancelIoEx(file,&slot.operation);
+        for(auto& slot:slots)if(slot.active){
+            DWORD ignored=0;
+            GetOverlappedResult(file,&slot.operation,&ignored,TRUE);
+        }
+    }
+    template<class Receive>
+    bool run(const std::vector<Span>& spans,uint64_t size,uint64_t limit,Time end,Reading& out,Receive receive){
+        uint64_t expected=0,after=0;
+        for(auto part:spans){
+            if(!part.length || part.offset<after || part.offset>size || part.length>size-part.offset ||
+               part.length>limit-expected)return false;
+            after=part.offset+part.length;
+            expected+=part.length;
+        }
+        if(!expected || end<=Clock::now())return false;
+        size_t next=0;
+        Span current{};
+        unsigned active=0,pending=0;
+        for(;;){
+            for(auto& slot:slots){
+                if(slot.active)continue;
+                if(!current.length){
+                    if(next==spans.size())break;
+                    current=spans[next++];
+                }
+                if(Clock::now()>=end)return false;
+                if(!slot.event){
+                    slot.event.value=CreateEventW(nullptr,TRUE,FALSE,nullptr);
+                    if(!slot.event)return false;
+                    slot.buffer.reset(new BYTE[block]);
+                }
+                if(!ResetEvent(slot.event.value))return false;
+                slot.operation={};
+                slot.operation.hEvent=slot.event.value;
+                slot.operation.Offset=DWORD(current.offset);
+                slot.operation.OffsetHigh=DWORD(current.offset>>32);
+                slot.bytes=DWORD(std::min<uint64_t>(block,current.length));
+                slot.immediate=ReadFile(file,slot.buffer.get(),slot.bytes,nullptr,&slot.operation)!=FALSE;
+                if(!slot.immediate){
+                    if(GetLastError()!=ERROR_IO_PENDING)return false;
+                    ++out.asynchronous;
+                    out.pendingDepth=std::max(out.pendingDepth,++pending);
+                }
+                slot.active=true;
+                ++out.submitted;
+                out.depth=std::max(out.depth,++active);
+                current.offset+=slot.bytes;
+                current.length-=slot.bytes;
+            }
+            if(!active)return out.bytes==expected;
+            std::array<HANDLE,4> events{};
+            std::array<Request*,4> queued{};
+            Request* ready=nullptr;
+            unsigned n=0;
+            for(auto& slot:slots)if(slot.active){
+                if(slot.immediate){ready=&slot;break;}
+                events[n]=slot.event.value;queued[n++]=&slot;
+            }
+            auto remaining=end-Clock::now();
+            if(remaining<=Clock::duration::zero())return false;
+            if(!ready){
+                auto timeout=std::chrono::ceil<std::chrono::milliseconds>(remaining);
+                auto which=WaitForMultipleObjects(n,events.data(),FALSE,DWORD(timeout.count()));
+                if(which-WAIT_OBJECT_0>=n)return false;
+                ready=queued[which-WAIT_OBJECT_0];
+            }
+            DWORD received=0;
+            if(!GetOverlappedResult(file,&ready->operation,&received,FALSE))return false;
+            ready->active=false;
+            if(!ready->immediate)--pending;
+            --active;
+            if(received!=ready->bytes || Clock::now()>end)return false;
+            auto at=(uint64_t(ready->operation.OffsetHigh)<<32)|ready->operation.Offset;
+            receive(at,ready->buffer.get(),received);
+            out.bytes+=received;
+        }
+    }
+};
+
+inline Reading warm(const Path& path,const W& module,uint64_t limit,Time deadline,bool map,
+                    BYTE* scratch=nullptr,bool pipelined=false){
     Reading result;
     if((map && !local(path)) || !ordinary(path) || Clock::now()>=deadline)return result;
+    const bool pipeline=map && pipelined;
     Handle f(CreateFileW(path.c_str(),GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,
-                          nullptr,OPEN_EXISTING,FILE_FLAG_OPEN_REPARSE_POINT,nullptr));
+                          nullptr,OPEN_EXISTING,FILE_FLAG_OPEN_REPARSE_POINT|(pipeline?FILE_FLAG_OVERLAPPED:0),nullptr));
     BY_HANDLE_FILE_INFORMATION a{},b{};
     if(!f || !GetFileInformationByHandle(f.value,&a) || (a.dwFileAttributes&FILE_ATTRIBUTE_REPARSE_POINT))return result;
     const auto size=(uint64_t(a.nFileSizeHigh)<<32)|a.nFileSizeLow;
@@ -342,16 +446,21 @@ inline Reading warm(const Path& path,const W& module,uint64_t limit,Time deadlin
         spans=std::move(ranges).merge();
     }else spans.push_back({0,size});
     result.regions=unsigned(spans.size());
-    std::unique_ptr<BYTE[]> own;
-    if(!scratch){own.reset(new BYTE[256*1024]);scratch=own.get();}
-    for(auto span:spans){
-        LARGE_INTEGER at{};at.QuadPart=LONGLONG(span.offset);
-        if(map && !SetFilePointerEx(f.value,at,nullptr,FILE_BEGIN))return result;
-        while(span.length){
-            if(Clock::now()>=deadline)return result;
-            DWORD got=0,n=DWORD(std::min<uint64_t>(256*1024,span.length));
-            if(!ReadFile(f.value,scratch,n,&got,nullptr) || !got)return result;
-            span.length-=got;result.bytes+=got;
+    if(pipeline){
+        MapReads reads(f.value);
+        if(!reads.run(spans,size,limit,deadline,result,[](uint64_t,const BYTE*,DWORD){}))return result;
+    }else{
+        std::unique_ptr<BYTE[]> own;
+        if(!scratch){own.reset(new BYTE[256*1024]);scratch=own.get();}
+        for(auto span:spans){
+            LARGE_INTEGER at{};at.QuadPart=LONGLONG(span.offset);
+            if(map && !SetFilePointerEx(f.value,at,nullptr,FILE_BEGIN))return result;
+            while(span.length){
+                if(Clock::now()>=deadline)return result;
+                DWORD got=0,n=DWORD(std::min<uint64_t>(256*1024,span.length));
+                if(!ReadFile(f.value,scratch,n,&got,nullptr) || !got)return result;
+                span.length-=got;result.bytes+=got;
+            }
         }
     }
     // Only map spans rely on a separately opened archive. For a read-only
@@ -444,7 +553,7 @@ struct Startup {
     }
     void start()noexcept{
         dispatch([this](unsigned job){
-            return job?installed(job==1):warm(plan.map,plan.module,8*MiB,Clock::now()+2s,true);
+            return job?installed(job==1):warm(plan.map,plan.module,8*MiB,Clock::now()+2s,true,nullptr,plan.has(L"map-io"));
         },[](auto task){return std::async(std::launch::async,std::move(task));});
     }
     // A ready future synchronizes the lane's result and timing writes.
@@ -463,6 +572,9 @@ struct Startup {
             const auto& data=results[job];
             const auto prefix=std::string("preload_")+(job==0?"map":job==1?"index":"runtime");
             auto end=std::chrono::duration<double,std::milli>(began-launch).count()+timing.queued+timing.work;
+            if(job==0 && plan.has(L"map-io"))
+                out<<prefix<<"_submitted,"<<data.submitted<<'\n'<<prefix<<"_depth,"<<data.depth<<'\n'
+                   <<prefix<<"_pending,"<<data.asynchronous<<'\n'<<prefix<<"_pending_depth,"<<data.pendingDepth<<'\n';
             out<<prefix<<"_lane,"<<timing.lane<<'\n'<<prefix<<"_bytes,"<<data.bytes<<'\n'
                <<prefix<<"_complete,"<<data.complete<<'\n'<<prefix<<"_regions,"<<data.regions<<'\n'
                <<prefix<<"_end_ms,"<<(timing.lane?end:0)<<'\n';

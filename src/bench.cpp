@@ -246,6 +246,13 @@ void verify(const Path& root){
     for(auto& f:features){
         Words args={L"--mode",L"Experimental",L"--enable",f.name};
         W k=f.name;
+        if(k==L"map-io"){
+            reject(args);
+            args.push_back(L"map-open");reject(args);
+            args.push_back(fixture(root,0).wstring());
+            check(!parse(args).extension(),"Map queue without DLL");
+            continue;
+        }
         if(k==L"map-3"){
             reject(args);
             args.insert(args.end(),{L"map-open",L"startup-index",L"--workers",L"4",fixture(root,0).wstring()});

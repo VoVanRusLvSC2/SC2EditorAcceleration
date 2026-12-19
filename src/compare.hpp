@@ -27,15 +27,17 @@ inline double number(const Log& r,const char* key){
     return v;
 }
 inline bool launcherOnly(const Log& r){
-    bool map=false,index=false,third=false,other=false;
+    bool map=false,index=false,third=false,queued=false,other=false;
     std::istringstream input(r.at("features"));
     std::string option;
     while(input>>option){
         if(option=="map-open")map=true;
         else if(option=="startup-index")index=true;
         else if(option=="map-3")third=true;
+        else if(option=="map-io")queued=true;
         else other=true;
     }
+    require(!queued || map,"Queued reads without map-open");
     if(!map && !index && !third)return false;
     const auto workers=number(r,"workers");
     require(workers==1 || workers==2 || workers==4 || workers==8 || workers==12 || workers==16,
@@ -54,6 +56,14 @@ inline bool launcherOnly(const Log& r){
         require(field("_complete")==1 && bytes>0 && bytes<=limit && field("_regions")>0 &&
                 lane>=1 && lane<=workers && lane<=(third?3:2) && lane==std::floor(lane) &&
                 end>0 && end<=number(r,"text_ms"),"Incomplete or late startup job");
+        if(queued && prefix=="preload_map"){
+            auto requests=field("_submitted"),depth=field("_depth"),pending=field("_pending");
+            auto peak=field("_pending_depth");
+            for(auto value:{requests,depth,pending,peak})require(std::floor(value)==value,"Invalid request count");
+            require(requests>=field("_regions") && requests<=bytes && depth==std::min(4.0,requests) &&
+                    pending<=requests && peak>=2 && peak<=pending && peak<=depth,
+                    "No overlapping pending map requests");
+        }
         lanes.insert(unsigned(lane));
     };
     if(map)read("preload_map",8*MiB);

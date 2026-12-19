@@ -51,6 +51,8 @@ struct Report {
                   ",\"workMs\":"+std::to_string(t.work)+",\"finishedMs\":"+std::to_string(t.lane?end:0)+
                   ",\"bytes\":"+std::to_string(r.bytes)+",\"regions\":"+std::to_string(r.regions)+
                   ",\"matched\":"+std::to_string(r.matched)+",\"selected\":"+std::to_string(r.selected)+
+                  ",\"issued\":"+std::to_string(r.submitted)+",\"depth\":"+std::to_string(r.depth)+
+                  ",\"pending\":"+std::to_string(r.asynchronous)+",\"pendingDepth\":"+std::to_string(r.pendingDepth)+
                   ",\"complete\":"+(r.complete?"true":"false"));
         }
         return true;
