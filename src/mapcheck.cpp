@@ -113,6 +113,13 @@ void binding(){
         check(refused,"unconfirmed Data binding");
         log["local_grid"]="1";
         pilot::validate(log);
+        log["features"]="data-labels data-bands ";
+        log["retired_bands"]="9";log["reused_bands"]="0";
+        refused=false;
+        try{pilot::validate(log);}catch(const std::invalid_argument&){refused=true;}
+        check(refused,"queued but never used");
+        log["reused_bands"]="9";
+        pilot::validate(log);
         log["features"]="data-snapshot data-visible data-parallel data-reuse ";
         log["display_queued_rows"]="1024";log["display_ready_rows"]="0";
         log["display_partial_rows"]="1023";log["display_reused_rows"]="0";
@@ -132,11 +139,14 @@ void binding(){
     }
 }
 void scope(){
-    for(auto option:{L"tree-prev",L"trigger-height"}){
+    auto recycle=parse({L"--mode",L"Experimental",L"--enable",L"data-labels",L"data-bands"});
+    check(recycle.flags().at(L"SC2_V18_DATA_BANDS")==L"1" &&
+          Plan{}.flags().at(L"SC2_V18_DATA_BANDS")==L"0","bands opt in");
+    for(auto option:{L"tree-prev",L"trigger-height",L"data-bands"}){
         bool failed=false;
         try{parse({L"--mode",L"Experimental",L"--enable",option});}
         catch(const std::invalid_argument&){failed=true;}
-        check(failed,"virtual mode without tree");
+        check(failed,"missing mode prerequisite");
     }
     auto hidden=parse({L"--mode",L"Experimental",L"--enable",L"tree-prev",L"trigger-height",L"trigger-tree"});
     check(hidden.flags().at(L"SC2_V18_TRIGGER_HEIGHT")==L"1" &&

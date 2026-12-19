@@ -138,6 +138,11 @@ inline void validate(const Log& r){
         }
         if(tree && r.at("features").find("captions")!=std::string::npos)
             require(number(r,"parallel_caption_hits")>0,"No parallel caption reuse");
+        if(!tree && r.at("features").find("data-bands")!=std::string::npos)
+            require(r.count("retired_bands") && r.count("reused_bands") &&
+                    number(r,"retired_bands")>=8 && number(r,"reused_bands")>0 &&
+                    number(r,"reused_bands")<=number(r,"retired_bands"),
+                    "No confirmed background grid recycling within the action");
         if(!tree && r.at("features").find("data-reuse")!=std::string::npos){
             // Exact text alone can avoid a second job for a mostly unique
             // catalog. Never count partial reuse as a completed pass.
