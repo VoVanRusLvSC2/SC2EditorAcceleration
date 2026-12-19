@@ -146,6 +146,7 @@ inline void validate(const Log& r){
             !r.at("features").empty() && r.at("extension")=="1" &&
             r.at("dll_sha256").size()==64 && r.at("activated")=="1","No module activation evidence");
         const bool tree=scenario=="UI" || scenario=="Triggers";
+        bool priorIndexUsed=false;
 #ifdef SC2_V19
         if(!tree && r.at("features").find("data-width19")!=std::string::npos){
             auto hits=number(r,"width_served"),requests=number(r,"width_requests");
@@ -154,9 +155,17 @@ inline void validate(const Log& r){
         }
         if(r.at("features").find(tree?"tree-flow19":"data-flow19")!=std::string::npos){
             auto hits=number(r,"flow_hits"),stored=number(r,"flow_stored");
-            require(stored>0 && std::floor(stored)==stored && std::floor(hits)==hits &&
-                    (hits>0 || number(r,tree?"parallel_caption_hits":"pool_cell_hits")>0),
-                    "No shared labels during opening");
+            auto queued=number(r,"labels_queued"),staged=number(r,"labels_staged");
+            auto carried=number(r,"labels_carried");
+            auto indexed=number(r,tree?"parallel_caption_hits":"pool_cell_hits");
+            auto peak=number(r,"peak_index_workers");
+            for(auto n:{hits,stored,queued,staged,carried,indexed,peak})
+                require(std::floor(n)==n,"Invalid label counter");
+            require(r.at("features").find("opening-pool")!=std::string::npos &&
+                    peak>0 && peak<=number(r,"workers") && queued>=256 && queued<=staged &&
+                    staged==stored && (tree?carried==0:true),"No verified opening batch");
+            priorIndexUsed=!tree && carried>0;
+            require(indexed>0 || priorIndexUsed,"No worker-prepared labels consumed");
         }
 #endif
         if(!tree && r.at("features").find("data-local")!=std::string::npos)
@@ -185,7 +194,7 @@ inline void validate(const Log& r){
             require(number(r,"category_font_hits")>0,"No font reuse during category fill");
         if(r.at("features").find("opening-pool")!=std::string::npos){
             require(number(r,"peak_index_workers")>0,"No index workers during opening");
-            require(number(r,tree?"parallel_caption_hits":"pool_cell_hits")>0,"No opening index reuse");
+            require(priorIndexUsed || number(r,tree?"parallel_caption_hits":"pool_cell_hits")>0,"No opening index reuse");
         }
         if(tree && r.at("features").find("captions")!=std::string::npos)
             require(number(r,"parallel_caption_hits")>0,"No parallel caption reuse");

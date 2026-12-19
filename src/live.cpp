@@ -842,6 +842,7 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
                         auto first=std::stoull(row.substr(end+1,split-end-1)),second=std::stoull(row.substr(split+1));
                         if(event=="width19-served"){widthServed+=first;widthRequests+=second;}
                         else{flowHits+=first;flowStored+=second;}
+                        if(table19 && first)activated=true;
                     }
 #endif
                     const bool tree=scenario==L"UI" || scenario==L"Triggers";
@@ -904,6 +905,9 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
                         else if(sibling){prevHits+=count;prevReads+=total;}
                         else carriedLabels+=count;
                     }
+#ifdef SC2_V19
+                    if(table19 && plan.has(L"data-flow19") && (poolHits || carriedLabels))activated=true;
+#endif
                     if(event=="data18-pool-fallback" || event=="captions18-fallback")
                         throw std::runtime_error("Worker index fallback");
                     if(event=="tree18-sort-fallback")throw std::runtime_error("Sort order fallback");

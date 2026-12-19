@@ -169,6 +169,8 @@ private:
     bool continuous=false;
 #ifdef SC2_V19
     bool early=false;
+    unsigned carriedPasses=0;
+    friend struct CaptionProof19; // waits are confined to the standalone test
 #endif
     void append(accel17::Pool* pool,Label label){
         if(!stream)stream=std::make_shared<Stream>();
@@ -224,10 +226,31 @@ private:
     }
 public:
     unsigned hits=0,submitted=0,missed=0,nearby=0,carried=0;
-    void discardPrevious(){priorFill.reset();}
+    void discardPrevious(){
+        priorFill.reset();
+#ifdef SC2_V19
+        carriedPasses=0;
+#endif
+    }
     // Optional, Data only. Retain at most one small literal directory.
     // Cancel outstanding work as usual. Only acquired entries are readable.
     void closeFill(){
+#ifdef SC2_V19
+        if(early && continuous){
+            // One packed directory, for at most three more adjacent passes
+            // of the control. Grid admits only 128-code-unit subitems here.
+            // Prefer a productive older index over a tiny delta on redisplay.
+            const bool reuse=priorFill && carriedPasses<3 && carried && carried>=queued();
+            std::shared_ptr<const Stream> keep;
+            unsigned age=0;
+            if(reuse){keep=priorFill;age=carriedPasses+1;}
+            else if(queued()){keep=stream;age=1;}
+            clear();
+            priorFill=std::move(keep);
+            carriedPasses=age;
+            return;
+        }
+#endif
         auto keep=continuous && queued() && staged()<=4096 ? stream : nullptr;
         clear();
         priorFill=std::move(keep);

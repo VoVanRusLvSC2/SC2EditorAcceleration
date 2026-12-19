@@ -30,6 +30,37 @@ void verifyMatrix(){
         stampId+=2;
         pairs.push_back({a,b});
     }
+#ifdef SC2_V19
+    // A worker merely submitting work, or an immediate UI hit, is not
+    // evidence that the parallel index helped the measured operation.
+    for(const std::string scene:{"Models","UI","Triggers"}){
+        auto it=std::find_if(pairs.begin(),pairs.end(),[&](const auto& pair){
+            return pair[1].at("scenario")==scene;
+        });
+        check(it!=pairs.end(),"Missing synthetic target");
+        auto candidate=(*it)[1];
+        const bool tree=scene!="Models";
+        candidate["features"]=tree?"captions opening-pool tree-flow19 tree-pages":
+            "data-labels data-visible data-width19 data-flow19 opening-pool";
+        candidate["flow_hits"]="3";candidate["flow_stored"]="256";
+        candidate["width_served"]="1";candidate["width_requests"]="18";
+        candidate["peak_index_workers"]="2";
+        candidate["labels_staged"]="256";candidate["labels_queued"]="256";
+        candidate["labels_carried"]=tree?"0":"1";
+        candidate["pool_cell_hits"]="0";candidate["parallel_caption_hits"]="1";
+        validate(candidate);
+        auto refuse=[&](const char* key,const char* value){
+            auto altered=candidate;altered[key]=value;
+            bool failed=false;
+            try{validate(altered);}catch(const std::invalid_argument&){failed=true;}
+            check(failed,"Unverified fill passed");
+        };
+        refuse(tree?"parallel_caption_hits":"labels_carried","0");
+        refuse("labels_queued","257");refuse("flow_stored","255");
+        refuse("peak_index_workers","3");refuse("flow_hits","0.1");
+        if(!tree){refuse("width_requests","17");refuse("width_served","0");}
+    }
+#endif
     // The single-pair report uses exactly the order of live018 --suite ... 1.
     std::vector<Pair> one;
     for(size_t i=0;i<std::size(windows);++i)one.push_back(pairs.at(i*60+20+i%2));

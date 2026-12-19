@@ -1,6 +1,13 @@
 #pragma once
 #include "catalog/fill_labels019.h"
 #include "catalog/data019.h"
+namespace opening018 {
+struct CaptionProof19 {
+    static void settle(Captions& c){
+        for(auto& job:c.pending)if(job.valid())job.get();
+    }
+};
+}
 namespace opening019 {
 inline void checkFillLabels(Pool& pool){
     using app::require;
@@ -28,6 +35,15 @@ inline void checkFillLabels(Pool& pool){
         require(label && *label==text,"Published wrong text");
     }
     require(bank.queued()==256 && bank.submitted==1,"First page did not reach workers");
+    opening018::CaptionProof19::settle(bank);
+    for(unsigned i=0;i<3;++i){
+        labels.reset();bank.closeFill();
+        require(labels.intern(bank,&pool,1,a)==first && labels.intern(bank,&pool,1,b)==second &&
+            bank.carried==2 && !bank.staged(),"Prior directory lost or reallocated text");
+        require(!bank.find(L"AbXcd"),"Carried label changed case");
+    }
+    labels.reset();bank.closeFill();
+    require(!bank.find(a),"Unbounded directory lifetime");
     labels.reset();bank.clear();
     require(*first==a && *second==b && !labels.reused && !bank.staged(),"Page lifetime");
     auto after=labels.intern(bank,&pool,1,a);
@@ -63,6 +79,6 @@ inline void checkFillLabels(Pool& pool){
     catch(const std::invalid_argument&){refused=true;}
     require(refused,"Shadow and active width policy mixed");
     std::cout<<"labels: 34 alternating reads, 2 allocations of text, 32 immediate hits, "
-                "first 256 captions dispatched, width sentinels and scope OK\n";
+                "first 256 captions dispatched, 3 adjacent passes, width sentinels and scope OK\n";
 }
 }
