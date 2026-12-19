@@ -8,6 +8,7 @@ struct Scene15 {
         bool icons=false;
         bool open=false;
 #ifdef SC2_V18
+        std::uint16_t integral=0; // zero means use the native default
         unsigned previous=0;
 #endif
     };
@@ -36,8 +37,12 @@ struct Scene15 {
     bool awaiting=false;
     bool levelSort=false,compact=false;
     unsigned sortedLevels=0;
+    bool deferHeight=false,logicalPrevious=false;
+    unsigned heightWrites=0,hiddenHeights=0,previousLookups=0,previousHits=0;
     opening018::Phase phase;
     void beginModule(){
+        deferHeight=module==2 && accel17::option(L"SC2_V18_TRIGGER_HEIGHT");
+        logicalPrevious=accel17::option(L"SC2_V18_TREE_PREV");
         levelSort=accel17::option(L"SC2_V18_TREE_LEVEL");
         compact=accel17::option(L"SC2_V18_TREE_COMPACT");
         usePages=accel17::option(L"SC2_V18_TREE_PAGES");
@@ -191,8 +196,14 @@ struct Scene15 {
         TVINSERTSTRUCTW x{};
         x.hParent=p?slots[p-1].actual:TVI_ROOT;
         x.hInsertAfter=after;
-        auto& item=x.item;
+        auto& item=x.itemex;
         item.mask=TVIF_TEXT|TVIF_PARAM|TVIF_CHILDREN;
+#ifdef SC2_V18
+        if(slots[i].integral){
+            item.mask|=TVIF_INTEGRAL;
+            item.iIntegral=slots[i].integral;
+        }
+#endif
         auto label=model->rows[i].text;
         item.pszText=const_cast<wchar_t*>(label->c_str());
         item.lParam=model->links[i].param;
@@ -206,6 +217,12 @@ struct Scene15 {
         auto a=HTREEITEM(call(TVM_INSERTITEMW,&x));
         if(!a || before!=base)return false;
         slots[i].actual=a;
+#ifdef SC2_V18
+        if(slots[i].integral){
+            --hiddenHeights;
+            slots[i].integral=0;
+        }
+#endif
         back.emplace(a,key(i));
         ++created;
         return true;
@@ -304,6 +321,9 @@ struct Scene15 {
         if(module){
             if(!reported && !slots.empty()){
 #ifdef SC2_V18
+                if(heightWrites)sessionMark("trigger18-height",int(hiddenHeights),heightWrites);
+                if(previousLookups)sessionMark(module==1?"layout18-adjacent":"trigger18-adjacent",
+                                               int(previousHits),previousLookups);
                 if(compact)sessionMark(module==1?"layout18-compact":"trigger18-compact",
                                        int(slots.size()),shared);
                 if(usePages)sessionMark(module==1?"layout18-pages":"trigger18-pages",int(pageLabels));
@@ -446,6 +466,7 @@ struct Scene15 {
         if(result){
 #ifdef SC2_V18
             sortedLevels=0;
+            heightWrites=hiddenHeights=previousLookups=previousHits=0;
             // A native DeleteAll on an empty control can precede its first
             // real insert. It should not turn off the selected page mode.
             if(!slots.empty())usePages=false;
@@ -555,6 +576,18 @@ struct Scene15 {
             auto id=HTREEITEM(lp);
             if(!flat && owns(id)){
                 auto i=index(id);
+#ifdef SC2_V18
+                // The early observer detaches at first paint. Keep this
+                // check in the model so it still works without that observer.
+                if(logicalPrevious && wp==TVGN_PREVIOUS && !internal){
+                    HTREEITEM answer=nullptr;
+                    ++previousLookups;
+                    if(opening018::previousVirtual(*this,id,answer)){
+                        ++previousHits;
+                        return LRESULT(answer);
+                    }
+                }
+#endif
                 if(wp==TVGN_CHILD)return LRESULT(model->links[i].first);
                 if(wp==TVGN_NEXT)return LRESULT(model->links[i].next);
                 if(wp==TVGN_PARENT){
@@ -622,6 +655,23 @@ struct Scene15 {
                          (!write || wcsnlen_s(item.pszText,511)<=510)){
 #ifdef SC2_V17
                     if(module==2 && write && (item.mask&TVIF_INTEGRAL)){
+#ifdef SC2_V18
+                        // Only an unrealized child of a closed group can
+                        // carry its exact multiplier forward to insertion.
+                        // A text-only update later must retain this height.
+                        if(deferHeight && !slot.actual && !internal && !reported && !clearing &&
+                           model->valid && !wp && i<model->rows.size()){
+                            auto parent=model->rows[i].parent;
+                            auto units=reinterpret_cast<const TVITEMEXW*>(lp)->iIntegral;
+                            if(parent && parent<=slots.size() && !slots[parent-1].open &&
+                               units>0 && units<=255 && writeVirtual(unsigned(i),item.pszText)){
+                                if(!slot.integral)++hiddenHeights;
+                                slot.integral=std::uint16_t(units);
+                                ++heightWrites;
+                                return TRUE;
+                            }
+                        }
+#endif
                         auto before=base;
                         if(!ensure(id) || before!=base || !native(id))return FALSE;
                         TVITEMEXW update{};

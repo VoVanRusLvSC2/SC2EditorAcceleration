@@ -55,6 +55,10 @@ if "%~1"=="observer" (
     %CC% /DSC2_GRID16 /DSC2_INDEX14 /DSC2_SCENE15 src\observer.cpp /Fo"%TEMP%\observer.obj" /Fe"%OUT%\observer018.exe" %NATIVE_LINK% || exit /b 1
     exit /b 0
 )
+if "%~1"=="nodecheck" (
+    cl /nologo /utf-8 /std:c++17 /EHsc /Od /MT /W4 /WX /DUNICODE /D_UNICODE /DSC2_V18 /DSC2_V17 /DSC2_INDEX14 /DSC2_SCENE15 src\nodecheck.cpp /Fo"%TEMP%\nodecheck.obj" /Fe"%OUT%\nodecheck018.exe" %NATIVE_LINK% || exit /b 1
+    exit /b 0
+)
 if "%~1"=="treetest" (
     %CC% /DSC2_INDEX14 /DSC2_SCENE15 src\treetest.cpp /Fo"%TEMP%\treetest.obj" /Fe"%OUT%\treetest018.exe" %NATIVE_LINK% || exit /b 1
     exit /b 0

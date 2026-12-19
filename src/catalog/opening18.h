@@ -81,7 +81,7 @@ static LRESULT CALLBACK route(HWND h,UINT m,WPARAM wp,LPARAM lp){
                 const auto& link=s->model->links[i];
                 return LRESULT(wp==TVGN_CHILD?link.first:link.next);
             }
-            if(wp==TVGN_PREVIOUS && r.insert && !s->internal){
+            if(wp==TVGN_PREVIOUS && r.insert && !s->logicalPrevious && !s->internal){
                 HTREEITEM answer=nullptr;
                 ++r.previousReads;
                 if(opening018::previousVirtual(*s,HTREEITEM(lp),answer)){
