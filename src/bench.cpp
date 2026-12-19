@@ -247,8 +247,8 @@ void verify(const Path& root){
         if(k==L"opening-pool"){reject(args);args.push_back(L"data-labels");}
         if(k==L"data-fill"){reject(args);args.push_back(L"data-visible");}
         if(k==L"data-snapshot"){args.push_back(L"data-parallel");args.push_back(L"data-visible");}
-        if(k==L"tree-inserts" || k==L"tree-level" || k==L"tree-local")reject(args);
-        if(k==L"tree-inserts" || k==L"tree-level" || k==L"tree-local" || k==L"tree-params" || k==L"reserve" || k==L"captions" || k==L"tree-pages")args.push_back(L"layout-tree");
+        if(k==L"tree-inserts" || k==L"tree-level" || k==L"tree-local" || k==L"tree-compact")reject(args);
+        if(k==L"tree-inserts" || k==L"tree-level" || k==L"tree-local" || k==L"tree-compact" || k==L"tree-params" || k==L"reserve" || k==L"captions" || k==L"tree-pages")args.push_back(L"layout-tree");
         auto p=parse(args);
         check(p.has(k) && p.extension()==(k!=L"startup-index"),"Incorrect extension policy");
         if(f.variable)check(p.flags().at(f.variable)==L"1","Missing switch");

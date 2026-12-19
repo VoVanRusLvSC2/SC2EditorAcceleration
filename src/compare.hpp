@@ -55,6 +55,9 @@ inline void validate(const Log& r){
         const bool tree=scenario=="UI" || scenario=="Triggers";
         if(!tree && r.at("features").find("data-local")!=std::string::npos)
             require(r.count("local_grid") && r.at("local_grid")=="1","Missing early local Data binding");
+        if(tree && r.at("features").find("tree-compact")!=std::string::npos)
+            require(r.count("compact_rows") && r.count("compact_reused") && number(r,"compact_rows")>0 &&
+                    number(r,"compact_rows")>=number(r,"compact_reused"),"Inactive compact tree");
         if(tree && r.at("features").find("tree-level")!=std::string::npos)
             require(number(r,"remaining_virtual")>0,"No selective tree sort");
         if((scenario=="Actors" || scenario=="Models") && r.at("features").find("data-fill")!=std::string::npos)

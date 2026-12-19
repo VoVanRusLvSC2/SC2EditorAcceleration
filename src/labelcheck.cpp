@@ -47,6 +47,26 @@ void capacity(){
     display.begin();
     check(!display.needsPool() && !display.usedRows && !display.prepared(),"reset");
 }
+void moduleRows(){
+    using Label=CaptionDirectory::Label;
+    struct Row {unsigned parent;Label text;};
+    struct Edge {unsigned parent,previous,depth; Label initial;};
+    std::vector<Row> previous;
+    unsigned shared=0,created=0;
+    auto read=[&](unsigned i,unsigned parent,std::wstring_view value){
+        return rowCaption(previous,i,parent,value,shared,[&](){
+            ++created;return std::make_shared<const std::wstring>(value);
+        });
+    };
+    for(unsigned i=0;i<4;++i)previous.push_back({1,read(i,1,i==3?L"":L"Label")});
+    auto cached=previous[0].text;
+    check(created==4 && !shared,"first fill");
+    check(read(0,1,L"Label")==cached && !previous[0].text,"move exact label");
+    check(read(0,1,L"Label")!=cached,"do not dereference consumed hint");
+    check(*read(1,1,L"label")==L"label" && *read(2,2,L"Label")==L"Label","text or parent changed");
+    check(read(3,1,L"")->empty() && shared==2 && created==7,"empty label");
+    std::cout<<"tree edge="<<sizeof(Edge)<<" row="<<sizeof(Row)<<'\n';
+}
 void siblings(){
     struct Model {
         bool valid=true;
@@ -59,10 +79,8 @@ void siblings(){
         bool flat=false,clearing=false;
         unsigned module=1;
         Model* model=nullptr;
-        struct Slot {bool actual=false,open=false;};
-        struct Edge {unsigned previous=0;};
+        struct Slot {bool actual=false,open=false;unsigned previous=0;};
         std::array<Slot,4> slots{};
-        std::array<Edge,4> skeleton{};
         unsigned key(unsigned i)const{return 100+i;}
         unsigned index(unsigned id)const{return id-100;}
         bool owns(unsigned id)const{return index(id)<slots.size();}
@@ -71,7 +89,7 @@ void siblings(){
     for(unsigned i=1;i<4;++i)model.rows[i].parent=1;
     model.links[0].first=101;
     model.links[1].next=102;
-    t.skeleton[2].previous=2;
+    t.slots[2].previous=2;
     unsigned out=999;
     check(previousVirtual(t,101u,out) && !out,"head");
     check(previousVirtual(t,102u,out) && out==101,"sibling");
@@ -79,11 +97,14 @@ void siblings(){
     model.links[1].next=103;
     model.links[3].next=102;
     check(!previousVirtual(t,102u,out),"middle insertion must invalidate hint");
+    t.slots[2].previous=4;t.slots[3].previous=2;
+    check(previousVirtual(t,102u,out) && out==103 && previousVirtual(t,103u,out) && out==101,
+          "relinked siblings");
     model.links[0].first=102;
     model.links[2].next=101;
     model.links[3].next=0;
     check(previousVirtual(t,102u,out) && !out && !previousVirtual(t,101u,out),"reordered");
-    t.skeleton[1].previous=3;
+    t.slots[1].previous=3;
     model.rows[2].parent=4;
     check(!previousVirtual(t,101u,out),"wrong parent");
     model.rows[2].parent=1;
@@ -203,6 +224,6 @@ void functional(){
 }
 }
 int main(){
-    try{capacity();siblings();cells();directory();functional();std::cout<<"OK offline functional checks\n";return 0;}
+    try{capacity();moduleRows();siblings();cells();directory();functional();std::cout<<"OK offline functional checks\n";return 0;}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }

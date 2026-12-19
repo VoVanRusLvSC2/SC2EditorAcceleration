@@ -734,6 +734,7 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
             bool activated=false,localTree=false,localGrid=false,hostReady=false;
             uint64_t directInserts=0,captionHits=0,displayQueued=0,displayReady=0;
             uint64_t avoided=0,categoryFonts=0,poolHits=0,peakWorkers=0;
+            uint64_t compactRows=0,compactReuse=0;
             uint64_t queuedLabels=0,stagedLabels=0,carriedLabels=0,prevHits=0,prevReads=0;
             if(loaded && fs::is_regular_file(marks)){
                 fs::copy_file(marks,dest/L"events.csv");
@@ -763,16 +764,23 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
                         if(event=="data18-pool")poolHits+=count;
                         else peakWorkers=(std::max)(peakWorkers,count);
                     }
+                    const bool compact=(scenario==L"UI" && event=="layout18-compact") ||
+                        (scenario==L"Triggers" && event=="trigger18-compact");
                     const bool queued=(!tree && event=="data18-queued") ||
                         (scenario==L"UI" && event=="layout18-queued") ||
                         (scenario==L"Triggers" && event=="trigger18-queued");
                     const bool sibling=(scenario==L"UI" && event=="layout18-prev") ||
                         (scenario==L"Triggers" && event=="trigger18-prev");
-                    if(queued || sibling || (!tree && event=="data18-carried")){
+                    if(compact || queued || sibling || (!tree && event=="data18-carried")){
                         const auto split=row.find(',',end+1);
                         require(split!=row.npos,"Missing opening counter");
                         const auto count=std::stoull(row.substr(end+1,split-end-1));
                         const auto total=std::stoull(row.substr(split+1));
+                        if(compact){
+                            require(count>=total && count<=100000,"Invalid compact tree counter");
+                            compactRows+=count;compactReuse+=total;
+                            continue;
+                        }
                         require(count<=total,"Invalid opening counter");
                         if(queued){queuedLabels+=count;stagedLabels+=total;}
                         else if(sibling){prevHits+=count;prevReads+=total;}
@@ -818,6 +826,9 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
             if(plan.has(L"data-local") && scenario!=L"UI" && scenario!=L"Triggers")
                 activated=activated && localGrid;
             if(loaded && !hostReady)activated=false;
+            if(plan.has(L"tree-compact") && (scenario==L"UI" || scenario==L"Triggers"))
+                activated=activated && compactRows!=0;
+            out<<"compact_rows,"<<compactRows<<"\ncompact_reused,"<<compactReuse<<'\n';
             out<<"local_grid,"<<localGrid<<"\nmodule_begin_tick,"<<test.moduleBegin<<'\n';
             out<<"labels_queued,"<<queuedLabels<<"\nlabels_staged,"<<stagedLabels
                <<"\nlabels_carried,"<<carriedLabels<<"\nprevious_hits,"<<prevHits

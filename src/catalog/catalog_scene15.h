@@ -7,7 +7,13 @@ struct Scene15 {
         int image=0,selected=0;
         bool icons=false;
         bool open=false;
+#ifdef SC2_V18
+        unsigned previous=0;
+#endif
     };
+#ifdef SC2_V18
+    static_assert(sizeof(Slot)==24,"x64 predecessor must fit existing padding");
+#endif
     HWND h;
     std::shared_ptr<assets14::Live> model;
     std::vector<Slot> slots;
@@ -28,11 +34,12 @@ struct Scene15 {
     unsigned pageLabels=0;
     accel17::Pool* lanes=nullptr;
     bool awaiting=false;
-    bool levelSort=false;
+    bool levelSort=false,compact=false;
     unsigned sortedLevels=0;
     opening018::Phase phase;
     void beginModule(){
         levelSort=accel17::option(L"SC2_V18_TREE_LEVEL");
+        compact=accel17::option(L"SC2_V18_TREE_COMPACT");
         usePages=accel17::option(L"SC2_V18_TREE_PAGES");
         if(accel17::option(L"SC2_V18_CAPTIONS")){
             captions.streaming(accel17::option(L"SC2_V18_OPENING_POOL"));
@@ -44,7 +51,8 @@ struct Scene15 {
         // Hints only. Still accept arbitrary counts and normal dynamic growth.
         if(accel17::option(L"SC2_V18_RESERVE")){
             auto n=module==1?22000u:4300u;
-            slots.reserve(n);skeleton.reserve(n);model->rows.reserve(n);
+            slots.reserve(n);model->rows.reserve(n);
+            if(!compact)skeleton.reserve(n);
             model->links.reserve(n);model->depth.reserve(n);model->handles.reserve(n);
         }
     }
@@ -103,7 +111,7 @@ struct Scene15 {
     std::vector<Edge> skeleton;
     unsigned shared=0,created=0;
     bool reported=false;
-    void appendRow(unsigned p,std::wstring_view text){
+    unsigned appendRow(unsigned p,std::wstring_view text){
         auto& m=*model;
         auto i=unsigned(m.rows.size());
         if(!i){
@@ -113,33 +121,42 @@ struct Scene15 {
         auto last=p?m.links[p-1].last:m.root.last;
         auto prior=last?unsigned(index(last))+1:0;
         const unsigned depth=p?m.depth[p-1]+1:0;
-        if(i<skeleton.size() && skeleton[i].depth==depth && skeleton[i].parent==p && skeleton[i].previous==prior &&
-           *skeleton[i].initial==text){
-            ++shared;
-        }else{
-            Edge edge{p,prior,depth,caption(i,p,text)};
-            if(i==skeleton.size())skeleton.push_back(std::move(edge));
-            else skeleton[i]=std::move(edge);
-        }
-        auto& edge=skeleton[i];
-#ifdef SC2_V17
-        // Previous rows contain only an ordinal and immutable text. Handle,
-        // param, icon, selection, and notification state are always rebuilt.
-        if(recycle && !module && !archive && i<recycled.size() &&
-           recycled[i].parent==p && recycled[i].text==edge.initial){
-            m.rows.push_back(std::move(recycled[i]));
-            ++moved;
+#ifdef SC2_V18
+        if(compact){
+            auto label=opening018::rowCaption(recycled,i,p,text,shared,[&]{return caption(i,p,text);});
+            m.rows.push_back({p,std::move(label)});
         }else
 #endif
-        m.rows.push_back({edge.parent,edge.initial});
+        {
+            if(i<skeleton.size() && skeleton[i].depth==depth && skeleton[i].parent==p && skeleton[i].previous==prior &&
+               *skeleton[i].initial==text){
+                ++shared;
+            }else{
+                Edge edge{p,prior,depth,caption(i,p,text)};
+                if(i==skeleton.size())skeleton.push_back(std::move(edge));
+                else skeleton[i]=std::move(edge);
+            }
+            auto& edge=skeleton[i];
+#ifdef SC2_V17
+            // Previous rows contain only an ordinal and immutable text. Handle,
+            // param, icon, selection, and notification state are always rebuilt.
+            if(recycle && !module && !archive && i<recycled.size() &&
+               recycled[i].parent==p && recycled[i].text==edge.initial){
+                m.rows.push_back(std::move(recycled[i]));
+                ++moved;
+            }else
+#endif
+            m.rows.push_back({edge.parent,edge.initial});
+        }
         m.handles.push_back(id);
-        m.depth.push_back(edge.depth);
+        m.depth.push_back(depth);
         m.links.emplace_back();
-        auto& group=edge.parent?m.links[edge.parent-1]:m.root;
-        if(edge.previous)m.links[edge.previous-1].next=id;
+        auto& group=p?m.links[p-1]:m.root;
+        if(prior)m.links[prior-1].next=id;
         else group.first=id;
         group.last=id;
         m.dirty=true;m.matched=false;
+        return prior;
     }
     explicit Scene15(HWND control,std::shared_ptr<assets14::Live> data):h(control),model(data){}
     HTREEITEM key(size_t i)const{return HTREEITEM(base+2*i);}
@@ -266,8 +283,11 @@ struct Scene15 {
         auto& updated=root?model->root:model->links[p-1];
         updated.first=count?order.front():nullptr;
         updated.last=count?order.back():nullptr;
-        for(size_t i=0;i<count;++i)
-            model->links[index(order[i])].next=i+1<count?order[i+1]:nullptr;
+        for(size_t i=0;i<count;++i){
+            auto pos=index(order[i]);
+            model->links[pos].next=i+1<count?order[i+1]:nullptr;
+            slots[pos].previous=i?unsigned(index(order[i-1]))+1:0;
+        }
         if(!sortedLevels++)sessionMark(module==1?"layout18-level":"trigger18-level",int(count),slots.size()-created);
         return result;
     }
@@ -278,6 +298,8 @@ struct Scene15 {
         if(module){
             if(!reported && !slots.empty()){
 #ifdef SC2_V18
+                if(compact)sessionMark(module==1?"layout18-compact":"trigger18-compact",
+                                       int(slots.size()),shared);
                 if(usePages)sessionMark(module==1?"layout18-pages":"trigger18-pages",int(pageLabels));
                 usePages=false;pages.reset();
                 if(lanes || awaiting){
@@ -332,10 +354,17 @@ struct Scene15 {
         auto reserve=[i](auto& v){
             if(v.capacity()<=i)v.reserve((std::max)(size_t(256),2*size_t(i)));
         };
-        reserve(slots);reserve(skeleton);reserve(model->rows);reserve(model->links);
+        reserve(slots);reserve(model->rows);reserve(model->links);
+#ifdef SC2_V18
+        if(!compact)
+#endif
+            reserve(skeleton);
         reserve(model->depth);reserve(model->handles);
-        appendRow(p,text);
+        const auto prior=appendRow(p,text);
         slots.emplace_back();
+#ifdef SC2_V18
+        slots[i].previous=prior;
+#endif
         if(!model->valid)return 0;
         auto after=TVI_LAST;
 #ifdef SC2_V17
@@ -344,11 +373,10 @@ struct Scene15 {
         if(!p || slots[p-1].open){
             if(!realize(i,after)){
                 if(base+2*i==UINT_PTR(id) && slots.size()==i+1){
-                    auto& edge=skeleton[i];
                     auto& group=p?model->links[p-1]:model->root;
-                    if(edge.previous){
-                        model->links[edge.previous-1].next=nullptr;
-                        group.last=key(edge.previous-1);
+                    if(prior){
+                        model->links[prior-1].next=nullptr;
+                        group.last=key(prior-1);
                     }else group.first=group.last=nullptr;
                     slots.pop_back();model->links.pop_back();model->rows.pop_back();
                     model->handles.pop_back();model->depth.pop_back();
@@ -366,7 +394,6 @@ struct Scene15 {
         if(module && insertAfter && insertAfter!=TVI_LAST){
             auto& group=p?model->links[p-1].last:model->root.last;
             auto& first=p?model->links[p-1].first:model->root.first;
-            auto prior=skeleton[i].previous;
             if(prior){
                 auto last=key(prior-1);
                 if(last!=insertAfter){
@@ -374,6 +401,10 @@ struct Scene15 {
                     group=last;
                     auto& target=insertAfter==TVI_FIRST?first:model->links[index(insertAfter)].next;
                     model->links[i].next=target;
+#ifdef SC2_V18
+                    slots[i].previous=insertAfter==TVI_FIRST?0:unsigned(index(insertAfter))+1;
+                    if(owns(target))slots[index(target)].previous=i+1;
+#endif
                     target=id;
                 }
             }
@@ -410,6 +441,15 @@ struct Scene15 {
             captions.clear();usePages=false;pages.reset();pageLabels=0;
 #endif
             base+=2*(slots.size()+1);
+#ifdef SC2_V18
+            if(compact){
+                if(flat || !model->valid || model->rows.size()!=slots.size())recycled.clear();
+                else if(!model->rows.empty()){
+                    recycled.clear();
+                    recycled.swap(model->rows);
+                }
+            }else
+#endif
             if(!slots.empty())skeleton.resize(slots.size());
             slots.clear();back.clear();created=shared=0;reported=false;
 #ifdef SC2_V17

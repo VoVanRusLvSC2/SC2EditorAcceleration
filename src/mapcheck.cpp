@@ -9,6 +9,17 @@ void binding(){
         {"load_ok","1"},{"load_peak_pct","25"},{"reply_ms","1"},{"text_ms","10"},{"action_ms","2"},
         {"workflow_ms","14"},{"mode","Experimental"},{"extension","1"},{"features","data-local "},
         {"workers","2"},{"dll_sha256",std::string(64,'c')},{"activated","1"}};
+    for(auto window:{"UI","Triggers"}){
+        log["features"]="tree-compact layout-tree trigger-tree ";
+        log["scenario"]=window;
+        log["compact_rows"]="0";log["compact_reused"]="0";
+        bool refused=false;
+        try{pilot::validate(log);}catch(const std::invalid_argument&){refused=true;}
+        check(refused,"unconfirmed compact tree");
+        log["compact_rows"]="32";
+        pilot::validate(log);
+    }
+    log["features"]="data-local ";
     for(auto window:{"Data","Actors","Models"}){
         log["scenario"]=window;
         if(log["scenario"]!="Data"){
@@ -24,6 +35,12 @@ void binding(){
     }
 }
 void scope(){
+    auto compact=parse({L"--mode",L"Experimental",L"--enable",L"tree-compact",L"trigger-tree"});
+    check(compact.flags().at(L"SC2_V18_TREE_COMPACT")==L"1","compact flag");
+    bool refused=false;
+    try{parse({L"--mode",L"Experimental",L"--enable",L"tree-compact"});}
+    catch(const std::invalid_argument&){refused=true;}
+    check(refused,"compact tree without tree");
     auto plan=parse({L"--mode",L"Experimental",L"--enable",L"data-local",L"data-labels"});
     auto flags=plan.flags();
     check(plan.extension() && flags.at(L"SC2_V18_DATA_LOCAL")==L"1" &&
