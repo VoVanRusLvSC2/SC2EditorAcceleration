@@ -57,9 +57,11 @@ extern "C" __declspec(dllexport) LRESULT CALLBACK EditorCatalogMessage(int code,
             const auto& message=*reinterpret_cast<const CWPSTRUCT*>(lp);
 #ifdef SC2_V19
             static const bool traceRoutes=accel17::option(L"SC2_V19_ROUTES");
-            if(traceRoutes)opening019::sample(message,[](const char* name,unsigned a,unsigned b){
-                catalog::sessionMark(name,int(a),b);
-            });
+            if(traceRoutes){
+                opening019::sample(message,[](const char* name,unsigned a,unsigned b){
+                    catalog::sessionMark(name,int(a),b);
+                });
+            }else
 #endif
             catalog::measuredWindow(message);
         }

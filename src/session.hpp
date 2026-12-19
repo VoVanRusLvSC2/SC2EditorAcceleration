@@ -159,6 +159,10 @@ struct FrameBinding {
     HOOKPROC commands;
     Handle owner;
     Registration windows,menu;
+#ifdef SC2_V19
+    HOOKPROC samples=nullptr;
+    Registration sampled;
+#endif
     FrameBinding(HANDLE process,DWORD id,DWORD registered,HMODULE dll,HOOKPROC target,HOOKPROC dispatch)
         :child(process),pid(id),launch(registered),library(dll),layout(target),commands(dispatch){}
     bool bind(HWND frame){
@@ -174,6 +178,9 @@ struct FrameBinding {
            GetWindowThreadProcessId(frame,&id)!=tid || id!=pid)return false;
         windows.hook=SetWindowsHookExW(WH_CBT,layout,library,tid);
         if(!windows.hook)return false;
+#ifdef SC2_V19
+        if(samples)sampled.hook=SetWindowsHookExW(WH_CALLWNDPROC,samples,library,tid);
+#endif
         if(commands)menu.hook=SetWindowsHookExW(WH_GETMESSAGE,commands,library,tid);
         owner.value=thread.value;thread.value=nullptr;
         return true;
@@ -270,6 +277,14 @@ inline int run(const Plan& plan,Time start,Preflight* panel=nullptr,const TrialO
             }catch(...){callback=nullptr;commands=nullptr;extension.reset();report.event("library-error");}
         }
     }
+#ifdef SC2_V19
+    HOOKPROC samples=nullptr;
+    Registration sampled;
+    if(callback && plan.has(L"routes19")){
+        try{samples=extension->get<HOOKPROC>("EditorCatalogMessage");}
+        catch(...){callback=nullptr;commands=nullptr;report.event("routes19-unavailable");}
+    }
+#endif
     Registration layout,commandWatch;
     if(callback && process.dwThreadId && WaitForSingleObject(thread.value,0)==WAIT_TIMEOUT){
         auto install=[&]{return SetWindowsHookExW(WH_CBT,callback,extension->h,process.dwThreadId);};
@@ -280,6 +295,12 @@ inline int run(const Plan& plan,Time start,Preflight* panel=nullptr,const TrialO
                 layout.hook=install();
         }
         report.event(layout.hook?"hook-registered":"hook-error");
+#ifdef SC2_V19
+        if(layout.hook && samples){
+            sampled.hook=SetWindowsHookExW(WH_CALLWNDPROC,samples,extension->h,process.dwThreadId);
+            report.event(sampled.hook?"routes19-active":"routes19-unavailable");
+        }
+#endif
         if(layout.hook && commands){
             commandWatch.hook=SetWindowsHookExW(WH_GETMESSAGE,commands,extension->h,process.dwThreadId);
             report.event(commandWatch.hook?"command-hook":"command-hook-unavailable");
@@ -287,6 +308,9 @@ inline int run(const Plan& plan,Time start,Preflight* panel=nullptr,const TrialO
     }
     FrameBinding binding(host.value,process.dwProcessId,layout.hook?process.dwThreadId:0,
                          extension?extension->h:nullptr,callback,commands);
+#ifdef SC2_V19
+    binding.samples=samples;
+#endif
     if(trial && trialLog){
         using Millis=std::chrono::duration<double,std::milli>;
         *trialLog<<"create_begin_ms,"<<Millis(creation-start).count()

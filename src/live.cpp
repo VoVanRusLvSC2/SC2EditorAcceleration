@@ -758,6 +758,9 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
         auto ascii=[](const W& s){std::string value;for(auto c:s)value+=char(c);return value;};
         out<<std::setprecision(12);
         out<<"key,value\neditor_sha256,"<<supported<<"\nmap_sha256,"<<sha<<"\nscenario,"<<ascii(scenario)<<"\n";
+        #ifdef SC2_V19
+        out<<"acceleration_version,0.19\n";
+#endif
         out<<"runner_sha256,"<<fileHash(executable())<<'\n';
         plan.map=dest/L"Seed.SC2Map";
         plan.monitor=true;
@@ -765,7 +768,7 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
         require(Identity(editor()).valid,"Unverified editor");
         if(plan.extension())out<<"dll_sha256,"<<fileHash(library())<<'\n';
         out<<"isolated,"<<lab<<'\n';
-        out<<"diagnostic,"<<(plan.metrics || lab)<<"\nfeatures,";
+        out<<"diagnostic,"<<(plan.metrics || lab || plan.has(L"routes19") || plan.has(L"opening19"))<<"\nfeatures,";
         for(auto& feature:plan.selected)out<<ascii(feature)<<" ";
         out<<'\n';
         out<<"mode,"<<ascii(plan.mode)<<"\nworkers,"<<plan.workers<<'\n'<<std::flush;
@@ -808,6 +811,10 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
                     auto tick=std::stoull(row.substr(0,start));
                     auto event=row.substr(start+1,end-start-1);
                     require(event!="scene-failure" && event!="visible17-mismatch","Module failure");
+                    #ifdef SC2_V19
+                    require(event!="route19-mismatch" && event!="width19-mismatch","0.19 verification mismatch");
+                    if(event=="route19-verified")out<<"verified_routes,95\n";
+#endif
                     if(event=="extension18-ready")hostReady=true;
                     // Category trials open Units first. Count the initial binding
                     // only for that module, never as a category operation.

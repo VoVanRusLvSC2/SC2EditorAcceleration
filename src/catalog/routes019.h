@@ -17,12 +17,24 @@ struct Route {
 inline constexpr Route routes[]={
 #include "routes019.inc"
 };
-inline const Route* lookup(uint32_t rva)noexcept{
+struct Fragment {uint32_t first,end,owner;};
+inline constexpr Fragment fragments[]={
+#include "chains019.inc"
+};
+inline const Route* primary(uint32_t rva)noexcept{
     auto it=std::upper_bound(std::begin(routes),std::end(routes),rva,
         [](auto key,const Route& route){return key<route.first;});
     if(it==std::begin(routes))return nullptr;
     --it;
     return rva<it->end?it:nullptr;
+}
+inline const Route* lookup(uint32_t rva)noexcept{
+    if(auto route=primary(rva))return route;
+    auto it=std::upper_bound(std::begin(fragments),std::end(fragments),rva,
+        [](auto key,const Fragment& f){return key<f.first;});
+    if(it==std::begin(fragments))return nullptr;
+    --it;
+    return rva<it->end?primary(it->owner):nullptr;
 }
 // Return addresses distinguish the direct and delayed populations even when
 // the second call goes through a tail jump. They are not function entries.

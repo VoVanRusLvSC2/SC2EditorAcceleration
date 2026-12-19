@@ -1,4 +1,6 @@
 #include "config.hpp"
+#include "reports019.hpp"
+#include "archive019.hpp"
 #include "data_checks019.hpp"
 #include "catalog/trees019.h"
 #include "catalog/dependencies019.h"
@@ -59,9 +61,19 @@ void verifyCore(){
     uint32_t previous=0;
     for(auto& row:routes){
         require(row.first>=previous && row.end>row.first && lookup(row.first)==&row &&
-            lookup(row.end-1)==&row && lookup(row.end)!=&row,"Ambiguous unwind ranges");
+            lookup(row.end-1)==&row && opening019::primary(row.end)!=&row,"Ambiguous unwind ranges");
         previous=row.end;
     }
+    previous=0;
+    for(auto& fragment:fragments){
+        auto owner=opening019::primary(fragment.owner);
+        require(owner && owner->first==fragment.owner && previous<=fragment.first &&
+                fragment.end>fragment.first && lookup(fragment.first)==owner && lookup(fragment.end-1)==owner,
+                "Invalid chained function fragment");
+        previous=fragment.end;
+    }
+    require(lookup(0x51CB00)==lookup(0x51C950) && lookup(0x3B4FCB)==lookup(0x3B4670) &&
+            lookup(0x6393AA)==lookup(0x639050),"Missed active function bodies");
     require(!lookup(0x2DB1790) && lookup(0x2DAA920) && origin(0x6393AF) && origin(0x63A8C8),
         "Mixed 97563/98745");
     auto automatic=parse({});
@@ -77,13 +89,24 @@ void verifyCore(){
     auto f=pool.blocks({owner,2},true,1024,128,[](size_t a,size_t b){return b-a;},
         [](std::vector<size_t> blocks){size_t n=0;for(auto size:blocks)n+=size;return n;});
     require(f.valid() && f.get()==1024,"Missing block");
-    std::cout<<"core: 95 ranges, 2 Data routes, fixed 8, 32/28, cancellation OK\n";
+    std::cout<<"core: 95 entries, 132 chained ranges, 2 Data routes, fixed 8, 32/28, cancellation OK\n";
 }
 }
 int wmain(int argc,wchar_t** argv){
     try{
         Words a(argv+1,argv+argc);
-        if(a==Words{L"verify"})verifyCore();
+        if(a.size()==5 && a[0]==L"profile" && a[1]==L"--scenario"){
+            if(a[3]==L"--hot")return reports019::historical(a[2],a[4],std::cout);
+            if(a[3]==L"--stacks")return reports019::stacks(a[2],a[4],std::cout);
+        }
+        if((a.size()==3 || (a.size()==5 && a[3]==L"--marks")) && a[0]==L"profile" && a[1]==L"--scenario")
+            return reports019::profile(a[2],a.size()==5?Path(a[4]):Path(),std::cout);
+        if(a==Words{L"gate"} || a==Words{L"compare",L"--suite",L"all"}){
+            auto root=home().parent_path();
+            return reports019::evaluate(a[0]==L"gate",env(L"SC2_V19_FIXTURES",(root/L"fixtures").wstring()),
+                env(L"SC2_V19_SERIES",(root/L"series").wstring()),std::cout);
+        }
+        if(a==Words{L"verify"}){verifyCore();reports019::verifyReports();}
         else if(a.size()!=3 || a[0]!=L"replay" || a[1]!=L"--workers" ||
             std::find(widths.begin(),widths.end(),a[2])==widths.end())
             throw std::invalid_argument("Expected verify or replay --workers N");
@@ -93,7 +116,10 @@ int wmain(int argc,wchar_t** argv){
         checkData(pool);
         checkTrees(pool);
         checkMap(pool);
-        checkSchema(pool,env(L"SC2_SCHEMA19",LR"(E:\SK2\Decompilator Blizzards\IDA\SC2Editor-RecoveredCpp\Reports\P994-P1005\SCHEMA_FIELDS.csv)"));
+        auto schema=env(L"SC2_SCHEMA19");
+        if(!schema.empty())checkSchema(pool,schema);
+        else for(auto file:{L"schema-983a694e.csv",L"schema-ff3a6b4d.csv"})
+            checkSchema(pool,home().parent_path()/file);
         return 0;
 
     }catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 2;}
