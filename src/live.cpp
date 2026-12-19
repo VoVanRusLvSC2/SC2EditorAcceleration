@@ -39,12 +39,15 @@ bool noIntervention(DWORD stamp){
 // The primary test needs exclusive use of the desktop. Toolkit is an
 // independent, per-job Editor with its own desktop and map. Do not query
 // or address other Editor instances when running a Toolkit diagnostic.
-bool noOtherEditor(){
+bool competingEditor(DWORD owner,DWORD observed,const wchar_t* name){
+    return observed!=owner && (!_wcsicmp(name,L"SC2Editor_x64.exe") || !_wcsicmp(name,L"SC2Editor.exe"));
+}
+bool noOtherEditor(DWORD owner=0){
     Handle snapshot(CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS,0));
     PROCESSENTRY32W e{};e.dwSize=sizeof(e);
     if(!snapshot || !Process32FirstW(snapshot.value,&e))return false;
     do{
-        if(!_wcsicmp(e.szExeFile,L"SC2Editor_x64.exe") || !_wcsicmp(e.szExeFile,L"SC2Editor.exe"))return false;
+        if(competingEditor(owner,e.th32ProcessID,e.szExeFile))return false;
     }while(Process32NextW(snapshot.value,&e));
     return GetLastError()==ERROR_NO_MORE_FILES;
 }
@@ -202,11 +205,18 @@ struct Foreground {
         require(!f.failed,"Window enumeration");
         return f.top;
     }
+    void checkExclusive(){
+        // Snapshot names and process IDs only. Never open a competing process.
+        // On failure the cleanup path may still close our own clean document.
+        if(privateName.empty() && !closing)
+            require(noOtherEditor(pid),"Concurrent editor during primary trial");
+    }
     void guard(bool focus=true){
         require(noIntervention(stamp),"User input, stopped");
         require(process && WaitForSingleObject(process,0)==WAIT_TIMEOUT,"Editor exited");
         if(focus && activeFrame())require(belongs(activeFrame(),pid),"Lost foreground");
         if(Clock::now()-sampled>=500ms){
+            checkExclusive();
             auto a=Snapshot::now(process);
             auto total=a.all-previous.all;
             if(total){
@@ -512,6 +522,7 @@ struct Foreground {
         const W module=categoryTest?L"Data":scenario;
         for(auto h=GetTopWindow(nullptr);h;h=GetWindow(h,GW_HWNDNEXT))
             require(!belongs(h,pid) || label(title(h))!=module,"Already open");
+        checkExclusive();
         auto open=Clock::now();
         moduleBegin=actionBegin=GetTickCount64();
         issue(module,true);
@@ -537,6 +548,7 @@ struct Foreground {
             paint();
             log<<"data_before_ms,"<<ms(open)<<"\ninitial_sha256,"<<initial<<'\n'<<std::flush;
             Cost::capture(process,frame,pid).emit(log,"units");
+            checkExclusive();
             open=Clock::now();
             actionBegin=GetTickCount64();
             issue(scenario,false);
@@ -567,6 +579,7 @@ struct Foreground {
             require(attempt<5,"Unstable content");
             evidence=std::move(check);
         }
+        checkExclusive();
         log<<"action_proof,1\nprimary_rows,"<<primaryRows<<"\npanel_units,"<<panelUnits
            <<"\nexpanded_levels,"<<expanded<<'\n';
         log<<"ui_messages,"<<messages<<'\n';
@@ -646,6 +659,10 @@ void toolkit(const Plan& plan,const TrialObserver& observer){
     if(error)std::rethrow_exception(error);
 }
 void verify(){
+    require(!competingEditor(23,23,L"SC2Editor_x64.exe") &&
+            !competingEditor(23,42,L"SC2EditorTool.exe") &&
+            competingEditor(23,42,L"sc2editor_X64.EXE") &&
+            competingEditor(0,23,L"SC2Editor.exe"),"Primary editor isolation");
     require(Foreground::normalizeUI(L"[12/18/2026 11:14:00 PM] UI: File [a]\r\n")==L"UI: File [a]\n","UI timestamp");
     bool refused=false;
     try{Foreground::normalizeUI(L"[12/18/2026 11:14:00 PM] Other: warning");}
