@@ -1,0 +1,68 @@
+#pragma once
+#include "catalog/fill_labels019.h"
+#include "catalog/data019.h"
+namespace opening019 {
+inline void checkFillLabels(Pool& pool){
+    using app::require;
+    opening018::Captions bank;
+    bank.streaming();
+    bank.earlyPages();
+    FillLabels19 labels;
+    std::wstring a=L"abXcd",b=L"afXcd";
+    auto first=labels.intern(bank,nullptr,1,a);
+    auto second=labels.intern(bank,nullptr,1,b);
+    require(first!=second && *first==a && *second==b,"Colliding caption hint");
+    for(unsigned i=0;i<32;++i){
+        auto label=labels.intern(bank,nullptr,1,i%2?b:a);
+        require(label==(i%2?second:first),"Repeated column label allocated");
+    }
+    require(labels.stored==2 && labels.reused==32,"Per-channel accounting");
+    require(!labels.intern(bank,&pool,1,std::wstring(511,L'x')),"Oversized caption");
+    auto embedded=labels.intern(bank,&pool,1,std::wstring(L"A\0B",3));
+    require(embedded && embedded->size()==3,"Embedded zero lost");
+    auto empty=labels.intern(bank,&pool,2,L"");
+    require(empty && empty->empty(),"Empty caption");
+    for(unsigned i=0;i<252;++i){
+        auto text=std::to_wstring(i);
+        auto label=labels.intern(bank,&pool,i%6,text);
+        require(label && *label==text,"Published wrong text");
+    }
+    require(bank.queued()==256 && bank.submitted==1,"First page did not reach workers");
+    labels.reset();bank.clear();
+    require(*first==a && *second==b && !labels.reused && !bank.staged(),"Page lifetime");
+    auto after=labels.intern(bank,&pool,1,a);
+    require(after!=first && *after==a,"Value carried to another document");
+    TextMetrics19 metrics;
+    metrics.use=true;
+    auto epoch=metrics.generation();
+    metrics.remember(a,81,epoch);
+    for(unsigned i=0;i<16;++i){
+        require(!metrics.reusable(metrics.lookup(a)),"Premature width reuse");
+        metrics.confirm();
+    }
+    for(unsigned i=17;i<=32;++i)
+        require(metrics.reusable(metrics.lookup(a))==(i!=32),"Width sentinel cadence");
+    require(!metrics.reusable(metrics.lookup(b)),"Width alias");
+    metrics.invalidate();
+    metrics.remember(a,81,epoch);
+    require(!metrics.lookup(a),"Width survived DPI change");
+    metrics.remember(a,97,metrics.generation());
+    require(!metrics.reusable(metrics.lookup(a)),"Epoch retained confirmations");
+    metrics.invalidate(false);
+    metrics.remember(a,98,metrics.generation());
+    for(unsigned i=0;i<17;++i)metrics.confirm();
+    require(!metrics.reusable(metrics.lookup(a)),"Layout transition permitted stale width");
+    auto data=app::parse({L"--mode",L"Experimental",L"--enable",L"data-flow19",L"data-width19"});
+    auto tree=app::parse({L"--mode",L"Experimental",L"--enable",L"tree-flow19",L"trigger-tree"});
+    require(data.has(L"data-labels") && data.has(L"data-visible") && data.has(L"opening-pool") &&
+        data.flags().at(L"SC2_V19_POOL")==L"1" && !data.has(L"layout-tree") &&
+        tree.has(L"trigger-tree") && !tree.has(L"layout-tree") && tree.has(L"captions") &&
+        !tree.has(L"data-labels") && tree.flags().at(L"SC2_V19_TREE_FLOW")==L"1","Mixed module policy");
+    bool refused=false;
+    try{app::parse({L"--mode",L"Experimental",L"--enable",L"opening19",L"data-width19"});}
+    catch(const std::invalid_argument&){refused=true;}
+    require(refused,"Shadow and active width policy mixed");
+    std::cout<<"labels: 34 alternating reads, 2 allocations of text, 32 immediate hits, "
+                "first 256 captions dispatched, width sentinels and scope OK\n";
+}
+}

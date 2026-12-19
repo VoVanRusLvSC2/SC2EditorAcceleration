@@ -112,18 +112,34 @@ struct Grid {
         opening018::CaptionPages pages;
         accel17::Pool* pool=nullptr;
         unsigned reads=0;
-        FillLabels(){bank.streaming();}
+#ifdef SC2_V19
+        std::unique_ptr<opening019::FillLabels19> fast;
+#endif
+        FillLabels(){
+            bank.streaming();
+#ifdef SC2_V19
+            if(Grid::enabled(L"SC2_V19_DATA_FLOW"))
+                fast.reset(new(std::nothrow) opening019::FillLabels19);
+            if(fast)bank.earlyPages();
+#endif
+        }
         void begin(){
             pages.reset();reads=0;
             pool=accel17::available();
             if(pool)accel17::samplePressure(*pool);
         }
-        opening018::Captions::Label get(std::wstring_view text){
+        opening018::Captions::Label get(std::wstring_view text,[[maybe_unused]] unsigned channel){
             // Tiny fills and repeated captions should not start a pool.
             if(!(reads++%64) && !pool && bank.staged()>=256){
                 pool=accel17::requestRuntime();
                 if(pool)accel17::samplePressure(*pool);
             }
+#ifdef SC2_V19
+            if(fast){
+                if(auto hit=fast->intern(bank,pool,channel,text))return hit;
+                return pages.make(text);
+            }
+#endif
             if(auto found=bank.find(text))return found;
             auto next=pages.make(text);
             bank.add(pool,next);
@@ -137,6 +153,12 @@ struct Grid {
                 catalog::sessionMark("data18-queued",int(bank.queued()),bank.staged());
                 if(pool)catalog::sessionMark("data18-lanes",int(bank.peak()),pool->metrics().lanes);
             }
+#ifdef SC2_V19
+            if(fast){
+                if(reads)catalog::sessionMark("data19-labels",int(fast->reused),fast->stored);
+                fast->reset();
+            }
+#endif
             bank.closeFill();pages.reset();reads=0;
         }
     };
@@ -372,6 +394,49 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
         delete p;
         return pass();
     }
+#ifdef SC2_V19
+    // Run before the early font handler, which forwards WM_SETFONT directly.
+    if(p->metrics19){
+        auto& measurements=*p->metrics19;
+        if(m==WM_SETREDRAW || m==WM_CREATE || m==WM_SETFONT || m==WM_THEMECHANGED || m==WM_SETTINGCHANGE ||
+           m==WM_STYLECHANGED || m==WM_DPICHANGED || m==WM_DPICHANGED_BEFOREPARENT ||
+           m==WM_DPICHANGED_AFTERPARENT || m==WM_FONTCHANGE || m==WM_SYSCOLORCHANGE ||
+           m==LVM_SETEXTENDEDLISTVIEWSTYLE || m==WM_DISPLAYCHANGE || m==LVM_SETVIEW){
+            measurements.invalidate(m==WM_SETREDRAW && !wp);
+            if(m==WM_SETREDRAW && wp && measurements.requests){
+                catalog::sessionMark(measurements.use?"width19-hits":"width19-shadow",int(measurements.hits),measurements.requests);
+                if(measurements.use)catalog::sessionMark("width19-served",int(measurements.served),measurements.requests);
+                measurements.hits=measurements.requests=measurements.served=0;
+            }
+        }
+        if(p->blocked && m==LVM_GETSTRINGWIDTHW && !wp && lp){
+            auto text=reinterpret_cast<LPCWSTR>(lp);
+            if(!catalog::validText(text))return pass();
+            const auto length=wcsnlen_s(text,257);
+            if(!length || length>256)return pass();
+            auto epoch=measurements.generation();
+            auto expected=measurements.lookup({text,length});
+            if(measurements.reusable(expected) && p->geometry && !p->audit && !p->meter){
+                ++measurements.served;return expected;
+            }
+            // Take ownership on a miss only. Native callbacks can invalidate
+            // the source, change the font or even destroy the grid.
+            wchar_t copy[256];
+            if(!expected)std::copy_n(text,length,copy);
+            auto actual=pass();
+            if(recent==h && value==p && p->metrics19 && epoch==p->metrics19->generation()){
+                if(expected && actual!=expected){
+                    catalog::sessionMark("width19-mismatch",expected,size_t(actual));
+                    p->metrics19.reset();
+                }else if(expected)p->metrics19->confirm();
+                else if(actual>0 && actual<=INT32_MAX){
+                    try{p->metrics19->remember({copy,length},int(actual),epoch);}catch(...){p->metrics19.reset();}
+                }
+            }
+            return actual;
+        }
+    }
+#endif
 #ifdef SC2_V18
     if(p->capture && !p->blocked && (m==WM_PAINT || m==LVM_GETITEMCOUNT || m==WM_SETFOCUS) &&
        p->display.ready()){
@@ -431,41 +496,7 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
                      m==LVM_SORTITEMSEX || m==WM_SETTINGCHANGE)trace.end();
         }catch(...){p->literals19.reset();catalog::sessionMark("literal19-fallback",0);}
     }
-    if(p->metrics19){
-        auto& measurements=*p->metrics19;
-        if(m==WM_SETREDRAW || m==WM_SETFONT || m==WM_THEMECHANGED || m==WM_SETTINGCHANGE ||
-           m==WM_STYLECHANGED || m==WM_DPICHANGED || m==WM_DPICHANGED_BEFOREPARENT ||
-           m==WM_DPICHANGED_AFTERPARENT || m==WM_FONTCHANGE || m==WM_SYSCOLORCHANGE ||
-           m==LVM_SETEXTENDEDLISTVIEWSTYLE || m==WM_DISPLAYCHANGE){
-            measurements.invalidate();
-            if(m==WM_SETREDRAW && wp && measurements.requests){
-                catalog::sessionMark("width19-shadow",int(measurements.hits),measurements.requests);
-                measurements.hits=measurements.requests=0;
-            }
-        }
-        if(p->blocked && m==LVM_GETSTRINGWIDTHW && !wp && lp){
-            auto text=reinterpret_cast<LPCWSTR>(lp);
-            if(!catalog::validText(text))return pass();
-            const auto length=wcsnlen_s(text,257);
-            if(!length || length>256)return pass();
-            wchar_t copy[256];
-            std::copy_n(text,length,copy);
-            const std::wstring_view key(copy,length);
-            auto epoch=measurements.generation();
-            auto expected=measurements.lookup(key);
-            // Shadow only. A callback can change the font or destroy the grid.
-            auto actual=pass();
-            if(recent==h && value==p && p->metrics19 && epoch==p->metrics19->generation()){
-                if(expected && actual!=expected){
-                    catalog::sessionMark("width19-mismatch",expected,size_t(actual));
-                    p->metrics19.reset();
-                }else if(!expected && actual>0 && actual<=INT32_MAX){
-                    try{p->metrics19->remember(key,int(actual),epoch);}catch(...){p->metrics19.reset();}
-                }
-            }
-            return actual;
-        }
-    }
+
 #endif
     if(p->initial && (m==WM_PAINT || m==WM_SETFOCUS || (m==WM_SHOWWINDOW && wp) ||
        (m>=WM_KEYFIRST && m<=WM_KEYLAST) || (m>=WM_MOUSEFIRST && m<=WM_MOUSELAST))){
@@ -788,7 +819,7 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
                         if(!same){
                             Grid::Cell::Label shared;
                             if(p->labels && n){
-                                try{shared=p->labels->get({item.pszText,n});}
+                                try{shared=p->labels->get({item.pszText,n},unsigned(item.iSubItem));}
                                 catch(...){p->labels.reset();catalog::sessionMark("data18-pool-fallback",0);}
                             }
                             cell->assign({item.pszText,n},std::move(shared));
@@ -821,6 +852,10 @@ static bool attach(HWND h,bool initial=false){
     if(!p)return false;
     p->initial=initial;
 #ifdef SC2_V19
+    if(p->geometry && Grid::enabled(L"SC2_V19_WIDTH")){
+        p->metrics19.reset(new(std::nothrow) opening019::TextMetrics19);
+        if(p->metrics19)p->metrics19->use=true;
+    }
     if(p->geometry && Grid::enabled(L"SC2_V19_OPENING")){
         try{
             p->audit=true;

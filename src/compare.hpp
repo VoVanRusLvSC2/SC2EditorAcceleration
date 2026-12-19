@@ -146,6 +146,19 @@ inline void validate(const Log& r){
             !r.at("features").empty() && r.at("extension")=="1" &&
             r.at("dll_sha256").size()==64 && r.at("activated")=="1","No module activation evidence");
         const bool tree=scenario=="UI" || scenario=="Triggers";
+#ifdef SC2_V19
+        if(!tree && r.at("features").find("data-width19")!=std::string::npos){
+            auto hits=number(r,"width_served"),requests=number(r,"width_requests");
+            require(hits>0 && std::floor(hits)==hits && std::floor(requests)==requests &&
+                    requests>=hits+17,"No confirmed width reuse during opening");
+        }
+        if(r.at("features").find(tree?"tree-flow19":"data-flow19")!=std::string::npos){
+            auto hits=number(r,"flow_hits"),stored=number(r,"flow_stored");
+            require(stored>0 && std::floor(stored)==stored && std::floor(hits)==hits &&
+                    (hits>0 || number(r,tree?"parallel_caption_hits":"pool_cell_hits")>0),
+                    "No shared labels during opening");
+        }
+#endif
         if(!tree && r.at("features").find("data-local")!=std::string::npos)
             require(r.count("local_grid") && r.at("local_grid")=="1","Missing early local Data binding");
         if(tree && r.at("features").find("tree-compact")!=std::string::npos)

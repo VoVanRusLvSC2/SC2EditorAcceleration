@@ -167,6 +167,9 @@ private:
     // order: each ordinal has one writer, and heads are updated by CAS.
     std::array<std::future<size_t>,2> pending;
     bool continuous=false;
+#ifdef SC2_V19
+    bool early=false;
+#endif
     void append(accel17::Pool* pool,Label label){
         if(!stream)stream=std::make_shared<Stream>();
         if(stream->directory.append(std::move(label)))dispatch(pool);
@@ -175,7 +178,13 @@ private:
         auto& table=*stream;
         auto written=table.directory.size();
         auto count=written-table.queued;
-        if(!pool || count<threshold(table.queued) || written<table.retryAt)return;
+        unsigned minimum=threshold(table.queued);
+#ifdef SC2_V19
+        // Publish the first two 128-entry blocks before a short view ends.
+        // Subsequent waves amortize dispatch over progressively larger groups.
+        if(early && table.queued<512)minimum=256;
+#endif
+        if(!pool || count<minimum || written<table.retryAt)return;
         // Never poll a busy future or re-submit a full queue on every row.
         table.retryAt=written+64;
         auto slot=std::find_if(pending.begin(),pending.end(),[](auto& job){
@@ -227,6 +236,9 @@ public:
     unsigned staged()const{return stream?stream->directory.size():0;}
     unsigned peak()const{return stream?stream->peak.load():0;}
     void streaming(bool value=true){clear();continuous=value;}
+#ifdef SC2_V19
+    void earlyPages()noexcept{early=true;}
+#endif
     void clear(){
         if(version)++*version;
         pending={};stream.reset();discardPrevious();

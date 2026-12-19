@@ -3,6 +3,7 @@
 #include "archive019.hpp"
 #include "data_checks019.hpp"
 #include "population_checks019.hpp"
+#include "fill_checks019.hpp"
 #include "catalog/trees019.h"
 #include "catalog/dependencies019.h"
 #include "catalog/routes019.h"
@@ -124,6 +125,7 @@ int wmain(int argc,wchar_t** argv){
         accel17::Pool pool(workers,32,workers==8);
         checkData(pool);
         PopulationReplay19::run(pool);
+        checkFillLabels(pool);
         checkTrees(pool);
         checkMap(pool);
         auto schema=env(L"SC2_SCHEMA19");

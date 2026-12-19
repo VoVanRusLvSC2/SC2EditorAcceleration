@@ -90,9 +90,22 @@ class TextMetrics19 {
         return entries[std::hash<std::wstring_view>{}(key)%entries.size()];
     }
 public:
-    unsigned requests=0,hits=0,mismatches=0;
+    unsigned requests=0,hits=0,served=0;
+    bool use=false;
+    // Confirm the first 16 exact repeats on each layout generation and
+    // continue sampling. A miss cannot qualify as a checked repeat.
+    bool reusable(int expected)const noexcept{
+        return use && enabled && expected>0 && checked>=16 && (hits%32)!=0;
+    }
+    void confirm()noexcept{if(checked<16)++checked;}
+private:
+    unsigned checked=0;
+    bool enabled=true;
+public:
     uint64_t generation()const{return epoch;}
-    void invalidate(){++epoch;}
+    // Do not confirm a reentrant read during a font or layout transition.
+    // Wait for the next suppressed redraw before allowing reuse again.
+    void invalidate(bool fresh=true){++epoch;checked=0;enabled=fresh;}
     int lookup(std::wstring_view key){
         ++requests;
         auto& e=slot(key);

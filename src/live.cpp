@@ -792,6 +792,9 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
                 throw;
             }
             bool activated=false,localTree=false,localGrid=false,hostReady=false;
+#ifdef SC2_V19
+            uint64_t flowHits=0,flowStored=0,widthServed=0,widthRequests=0;
+#endif
             uint64_t displayReused=0,displayIndexed=0,displayPartial=0;
             uint64_t directInserts=0,captionHits=0,displayQueued=0,displayReady=0;
             uint64_t avoided=0,categoryFonts=0,poolHits=0,peakWorkers=0;
@@ -829,6 +832,18 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
                        row.compare(end+1,5,"1025,")==0)
                         localGrid=true;
                     if(tick<test.actionBegin || tick>test.actionEnd)continue;
+#ifdef SC2_V19
+                    const bool table19=scenario==L"Data" || scenario==L"Actors" || scenario==L"Models";
+                    if((table19 && (event=="data19-labels" || event=="width19-served")) ||
+                       (scenario==L"UI" && event=="layout19-labels") ||
+                       (scenario==L"Triggers" && event=="trigger19-labels")){
+                        auto split=row.find(',',end+1);
+                        require(split!=row.npos,"Bad fill counter");
+                        auto first=std::stoull(row.substr(end+1,split-end-1)),second=std::stoull(row.substr(split+1));
+                        if(event=="width19-served"){widthServed+=first;widthRequests+=second;}
+                        else{flowHits+=first;flowStored+=second;}
+                    }
+#endif
                     const bool tree=scenario==L"UI" || scenario==L"Triggers";
                     if((!tree && (event=="data18-pool" || event=="data18-lanes")) ||
                        (scenario==L"UI" && event=="layout18-lanes") ||
@@ -939,6 +954,10 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
             if(plan.has(L"tree-compact") && (scenario==L"UI" || scenario==L"Triggers"))
                 activated=activated && compactRows!=0;
             out<<"range_hits,"<<rangeHits<<"\nrange_checks,"<<rangeChecks<<'\n';
+#ifdef SC2_V19
+            out<<"flow_hits,"<<flowHits<<"\nflow_stored,"<<flowStored
+               <<"\nwidth_served,"<<widthServed<<"\nwidth_requests,"<<widthRequests<<'\n';
+#endif
             out<<"staged_pages,"<<stagedPages<<"\ntaken_pages,"<<takenPages<<'\n';
             out<<"retired_bands,"<<retiredBands<<"\nreused_bands,"<<reusedBands<<'\n';
             out<<"deferred_heights,"<<deferredHeights<<"\nheight_writes,"<<heightWrites

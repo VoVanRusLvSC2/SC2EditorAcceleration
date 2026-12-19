@@ -72,10 +72,10 @@ void initialize(HWND h){
     dropdown(h,Mode,265,225,modes,0);
     dropdown(h,Workers,515,180,widths,W(release)==L"0.19"?3:1);
     add(h,Note,L"STATIC",L"",0,20,190,678,39);
-    static_assert(std::size(features)<=42,"Adjust the feature grid before adding controls");
+    static_assert(std::size(features)<=45,"Adjust the feature grid before adding controls");
     for(int i=0;i<int(std::size(features));++i){
         auto child=add(h,Feature0+i,L"BUTTON",features[i].title,BS_AUTOCHECKBOX|WS_TABSTOP,
-                       20+228*(i%3),230+(i/3)*20,225,20);
+                       20+228*(i%3),230+(i/3)*19,225,19);
         SendMessageW(child,BM_SETCHECK,0,0);
     }
     add(h,Monitor,L"BUTTON",L"Записать время отклика окон",BS_AUTOCHECKBOX|WS_TABSTOP,20,520,285,32);
@@ -95,11 +95,11 @@ Plan selected;
 bool launch=false;
 bool controlsOK(HWND h){
     if(IsWindowVisible(h) || choice(h,Mode)!=0 || choice(h,First)!=3 ||
-       choice(h,Workers)!=CB_ERR || IsWindowEnabled(GetDlgItem(h,Workers)))return false;
+       choice(h,Workers)!=(W(release)==L"0.19"?3:CB_ERR) || IsWindowEnabled(GetDlgItem(h,Workers)))return false;
     for(int mode=0;mode<int(modes.size());++mode){
         SendDlgItemMessageW(h,Mode,CB_SETCURSEL,mode,0);refresh(h);
         if(bool(IsWindowEnabled(GetDlgItem(h,Workers)))!=(mode==2))return false;
-        if(mode==2 && choice(h,Workers)!=1)return false;
+        if(mode==2 && choice(h,Workers)!=(W(release)==L"0.19"?3:1))return false;
         if(mode>=3 && widths.at(choice(h,Workers))!=(mode==3?L"8":L"16"))return false;
         for(int i=0;i<int(std::size(features));++i){
             auto child=GetDlgItem(h,Feature0+i);

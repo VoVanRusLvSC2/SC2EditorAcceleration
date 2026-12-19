@@ -100,6 +100,9 @@ inline constexpr Module modules[]={
 struct Feature {const wchar_t *name,*title,*variable;};
 inline constexpr Feature features[]={
 #ifdef SC2_V19
+    {L"data-flow19",L"Data · общие подписи",L"SC2_V19_DATA_FLOW"},
+    {L"tree-flow19",L"UI / Triggers · подписи",L"SC2_V19_TREE_FLOW"},
+    {L"data-width19",L"Data · ширина текста",L"SC2_V19_WIDTH"},
     {L"opening19",L"Data / UI / Triggers · сверка",L"SC2_V19_OPENING"},
     {L"routes19",L"P1005 · RVA",L"SC2_V19_ROUTES"},
 #endif
@@ -179,6 +182,17 @@ struct Plan {
         if(mode==L"Experimental"){
             require(!selected.empty(),"Select at least one experiment");
             #ifdef SC2_V19
+            if(has(L"data-flow19"))selected.insert({L"data-labels",L"opening-pool"});
+            if(has(L"tree-flow19")){
+                if(!has(L"layout-tree") && !has(L"trigger-tree"))
+                    selected.insert({L"layout-tree",L"trigger-tree"});
+                selected.insert({L"tree-pages",L"captions",L"opening-pool"});
+                require(!has(L"tree-stage") && !has(L"tree-compact"),"tree-flow19 owns caption pages");
+            }
+            if(has(L"data-width19")){
+                require(!has(L"opening19"),"Width experiment conflicts with the shadow control");
+                selected.insert(L"data-visible");
+            }
             if(!workers)workers=8;
 #else
             if(!workers)workers=2;

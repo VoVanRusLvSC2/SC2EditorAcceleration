@@ -24,6 +24,7 @@
 #include "phase018.h"
 #ifdef SC2_V19
 #include "data_shadow019.h"
+#include "fill_labels019.h"
 #include "trees019.h"
 #endif
 #endif

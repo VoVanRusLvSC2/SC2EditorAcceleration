@@ -30,6 +30,9 @@ struct Scene15 {
 #endif
 #ifdef SC2_V18
     opening018::Captions captions;
+#ifdef SC2_V19
+    std::unique_ptr<opening019::FillLabels19> fastLabels;
+#endif
     opening018::CaptionPages pages;
     bool usePages=false;
     unsigned stagePages=0;
@@ -52,6 +55,11 @@ struct Scene15 {
         levelSort=accel17::option(L"SC2_V18_TREE_LEVEL");
         compact=accel17::option(L"SC2_V18_TREE_COMPACT");
         usePages=accel17::option(L"SC2_V18_TREE_PAGES");
+#ifdef SC2_V19
+        if(accel17::option(L"SC2_V19_TREE_FLOW"))
+            fastLabels.reset(new(std::nothrow) opening019::FillLabels19);
+        if(fastLabels)captions.earlyPages();
+#endif
         if(accel17::option(L"SC2_V18_CAPTIONS")){
             captions.streaming(accel17::option(L"SC2_V18_OPENING_POOL"));
             lanes=accel17::requestRuntime();
@@ -85,6 +93,15 @@ struct Scene15 {
         }
         if(lanes || awaiting){
             try{
+#ifdef SC2_V19
+                if(fastLabels){
+                    if(auto hit=fastLabels->intern(captions,lanes,p,text)){
+                        ++pageLabels;
+                        return hit;
+                    }
+                    return pages.make(text);
+                }
+#endif
                 if(auto match=captions.find(text))return match;
                 if(compact && usePages){
                     if(auto label=captions.pack(lanes,text)){
@@ -354,6 +371,10 @@ struct Scene15 {
                 if(compact)sessionMark(module==1?"layout18-compact":"trigger18-compact",
                                        int(slots.size()),shared);
                 if(usePages)sessionMark(module==1?"layout18-pages":"trigger18-pages",int(pageLabels));
+#ifdef SC2_V19
+                if(fastLabels)sessionMark(module==1?"layout19-labels":"trigger19-labels",
+                                          int(fastLabels->reused),fastLabels->stored);
+#endif
                 if(packedLabels)sessionMark(module==1?"layout18-packed":"trigger18-packed",
                                              int(packedLabels),captions.queued());
                 if(pages.offered())sessionMark(module==1?"layout18-stage":"trigger18-stage",
@@ -508,6 +529,9 @@ struct Scene15 {
             if(!slots.empty()){
                 usePages=false;stagePages=0;pages.reset();
             }
+#ifdef SC2_V19
+            if(fastLabels)fastLabels->reset();
+#endif
             captions.clear();pageLabels=packedLabels=0;
 #endif
             base+=2*(slots.size()+1);
