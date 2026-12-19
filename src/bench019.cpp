@@ -1,5 +1,6 @@
 #include "config.hpp"
 #include "reports019.hpp"
+#include "walk_report019.hpp"
 #include "archive019.hpp"
 #include "data_checks019.hpp"
 #include "population_checks019.hpp"
@@ -138,7 +139,9 @@ int wmain(int argc,wchar_t** argv){
         }
         if(a.size()==3 && (a[0]==L"pair-report" || a[0]==L"pair-phases"))
             return pilot::pairFolders(a[1],a[2],a[0]==L"pair-phases");
+        if(a.size()==2 && a[0]==L"walk-report")return walkReport19::report(a[1],std::cout);
         if(a==Words{L"verify"}){
+            walkReport19::verify();
             verifyCore();reports019::verifyReports();verifyMatrix();
             std::cout<<"matrix: "<<checked<<" synthetic pilot and release-boundary checks OK\n";
         }
