@@ -372,8 +372,14 @@ struct Scene15 {
                                        int(slots.size()),shared);
                 if(usePages)sessionMark(module==1?"layout18-pages":"trigger18-pages",int(pageLabels));
 #ifdef SC2_V19
-                if(fastLabels)sessionMark(module==1?"layout19-labels":"trigger19-labels",
-                                          int(fastLabels->reused),fastLabels->stored);
+                if(fastLabels){
+                    sessionMark(module==1?"layout19-labels":"trigger19-labels",
+                                int(fastLabels->reused),fastLabels->stored);
+                    sessionMark(module==1?"layout19-text":"trigger19-text",
+                                int(fastLabels->virtualReads),fastLabels->virtualSame);
+                    if(fastLabels->virtualWrites)sessionMark(module==1?"layout19-renamed":"trigger19-renamed",
+                                                             int(fastLabels->virtualWrites));
+                }
 #endif
                 if(packedLabels)sessionMark(module==1?"layout18-packed":"trigger18-packed",
                                              int(packedLabels),captions.queued());
@@ -679,6 +685,23 @@ struct Scene15 {
                 auto& slot=slots[i];
                 auto& link=model->links[i];
                 bool write=msg==TVM_SETITEMW;
+#ifdef SC2_V19
+                if(fastLabels && !slot.actual && !internal && !reported && !clearing &&
+                   model->valid && !wp && item.mask==TVIF_TEXT && validText(item.pszText)){
+                    auto& row=model->rows[i];
+                    if(!write){
+                        if(fastLabels->readVirtual(row.text,item.pszText,item.cchTextMax))return TRUE;
+                    }else{
+                        const auto changed=fastLabels->virtualWrites;
+                        if(fastLabels->writeVirtual(row.text,item.pszText,[&](std::wstring_view value){
+                            return caption(unsigned(i),row.parent,value);
+                        })){
+                            if(changed!=fastLabels->virtualWrites){model->dirty=true;model->matched=false;}
+                            return TRUE;
+                        }
+                    }
+                }
+#endif
 #ifdef SC2_V17
                 // Switching documents updates TVIS_SELECTED. Materialize only
                 // the referenced group and preserve the original notifications.

@@ -9,7 +9,39 @@ struct CaptionProof19 {
 };
 }
 namespace opening019 {
+inline void checkVirtualText19(){
+    using app::require;
+    using Label=opening018::Captions::Label;
+    FillLabels19 flow;
+    unsigned builds=0;
+    auto build=[&](std::wstring_view value)->Label{
+        ++builds;return std::make_shared<const std::wstring>(value);
+    };
+    for(auto text:{std::wstring(),std::wstring(L"Имя"),std::wstring(L"A\U0001F642B"),std::wstring(510,L'x')}){
+        auto label=build(text);
+        auto before=builds;
+        for(int n:{1,2,3,4,5,511}){
+            std::array<wchar_t,512> expected{},actual{};
+            actual.fill(L'!');expected.fill(L'!');
+            wcsncpy_s(expected.data(),size_t(n),text.c_str(),_TRUNCATE);
+            require(flow.readVirtual(label,actual.data(),n) && !wcscmp(actual.data(),expected.data()) &&
+                actual[n]==L'!',"Virtual label length or terminator");
+        }
+        require(flow.writeVirtual(label,text.c_str(),build) && before==builds,"Rebuilt unchanged text");
+        require(!flow.writeVirtual(label,std::wstring(511,L'q').c_str(),build) &&
+            *label==text && before==builds,"Long text must fall back");
+        require(!flow.writeVirtual(label,L"new",[](auto){return Label{};}) && *label==text,
+            "Lost prior text after failure");
+        require(flow.writeVirtual(label,L"new",build) && *label==L"new" && before+1==builds,"Rename");
+        wchar_t sentinel=L'!';
+        require(!flow.readVirtual(label,&sentinel,0) && sentinel==L'!',"Zero-size target");
+    }
+    require(flow.virtualSame==4 && flow.virtualWrites==4 && flow.virtualReads==24,"Virtual label counters");
+    std::cout<<"virtual labels: 24 bounded reads, 4 unchanged writes, 4 renames, "
+                "empty text, UTF-16 and failure fallback OK\n";
+}
 inline void checkFillLabels(Pool& pool){
+    checkVirtualText19();
     using app::require;
     opening018::Captions bank;
     bank.streaming();
