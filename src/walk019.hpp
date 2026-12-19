@@ -5,6 +5,9 @@ namespace trial {
 inline const Words walkCategories={L"Actors",L"Effects",L"Abilities",L"Behaviors",L"Models",
                                     L"Weapons",L"Validators",L"Units"};
 inline const Words walkMain={L"Triggers",L"UI",L"Data",L"Import",L"AI",L"Overview Manager",L"Cutscenes",L"Terrain"};
+// Only for completing the remaining modules when a sequential probe has
+// stopped. No simulator, no reuse of prior handles or partially open windows.
+inline const Words walkTail={L"Overview Manager",L"Cutscenes",L"Terrain"};
 inline bool walkConsole(HMENU menu,UINT& result){
     unsigned matches=0;
     for(int i=0;i<GetMenuItemCount(menu);++i){
@@ -29,6 +32,7 @@ inline void verifyWalk(){
     for(auto& m:walkMain)require(items.insert(m).second,"Repeated module");
     for(auto& m:walkCategories)require(items.insert(m).second,"Repeated category");
     require(items.size()==16 && walkCategories.back()==L"Units" && equal(L"Модели",L"Models"),"Walk order");
+    require(walkTail.size()<=walkMain.size() && std::equal(walkTail.rbegin(),walkTail.rend(),walkMain.rbegin()),"Walk suffix");
     auto menu=CreateMenu(),sub=CreatePopupMenu();
     require(menu && sub && AppendMenuW(menu,MF_POPUP,UINT_PTR(sub),L"&Window") &&
         AppendMenuW(sub,MF_STRING,118,L"&Console"),"Walk menu fixture");
@@ -74,23 +78,59 @@ class Walk {
     }
     // Read stable control structure and populated list/tree sizes without
     // including HWNDs, transient focus, redraw state or user-specific names.
+    bool paletteVisible=false;
     W controls(bool terrain=false){
         std::vector<W> shape;
-        bool palette=false;
+        bool palette=false,summary=false;
         for(auto h:f.children()){
             W cls=kind(h);
             auto id=GetDlgCtrlID(h);
             if(cls==WC_LISTVIEWW || cls==WC_TREEVIEWW){
+                // A disabled secondary list is part of the window shape. Never
+                // address it as an interactive target or assume zero rows.
+                if(!IsWindowEnabled(h)){
+                    shape.push_back(cls+L":"+std::to_wstring(id)+L":disabled");
+                    continue;
+                }
                 auto n=f.msg(h,cls==WC_LISTVIEWW?LVM_GETITEMCOUNT:TVM_GETCOUNT);
                 require(n>=0 && n<=500000,"Invalid control count");
-                if(id==1442 && n>0)palette=true;
+                if(id==15 && n>0)summary=true;
+                if(terrain && id==1442 && cls==WC_TREEVIEWW && n>0){palette=true;f.panelUnits=uint64_t(n);}
                 shape.push_back(cls+L":"+std::to_wstring(id)+L":"+std::to_wstring(n));
             }
         }
-        if(terrain && !palette)return {};
+        if(f.scenario==L"Overview Manager" && !summary)return {};
+        if(terrain){
+            paletteVisible=palette;
+            // Terrain can leave the asset palette on an inactive brush page.
+            // Observe its logical row count only, as for Trigger panel 38.
+            // Never expand, switch pages, select or send input to this page.
+            if(!palette){
+                struct Probe {DWORD pid;HWND found=nullptr;bool ambiguous=false;} state{f.pid};
+                f.target(f.frame);
+                EnumChildWindows(f.frame,[](HWND h,LPARAM p)->BOOL{
+                    auto& s=*reinterpret_cast<Probe*>(p);
+                    if(!belongs(h,s.pid) || GetDlgCtrlID(h)!=1442)return TRUE;
+                    wchar_t cls[64]{};
+                    if(!GetClassNameW(h,cls,64) || wcscmp(cls,WC_TREEVIEWW))return TRUE;
+                    if(s.found)s.ambiguous=true;
+                    s.found=h;
+                    return TRUE;
+                },LPARAM(&state));
+                auto h=state.found;
+                if(state.ambiguous || !belongs(h,f.pid) || GetAncestor(h,GA_ROOT)!=f.frame ||
+                   IsWindowVisible(h) || GetDlgCtrlID(h)!=1442 || kind(h)!=WC_TREEVIEWW)return {};
+                DWORD_PTR count=0;
+                f.target(f.frame);
+                if(!SendMessageTimeoutW(h,TVM_GETCOUNT,0,0,SMTO_ABORTIFHUNG|SMTO_ERRORONEXIT,1000,&count)
+                   || !count || count>500000)return {};
+                shape.push_back(L"hidden:1442:"+std::to_wstring(count));
+                f.panelUnits=count;
+            }
+        }
         std::sort(shape.begin(),shape.end());
         auto count=f.children().size();
-        if(!count)return {};
+        if(!count || (terrain && count<2))return {};
         W value=std::to_wstring(count);
         for(auto& item:shape)value+=L"/"+item;
         f.primaryRows=count;
@@ -118,7 +158,7 @@ class Walk {
         if(select){
             f.target(h);
             DWORD_PTR result=0;
-            require(SendMessageTimeoutW(h,TVM_SELECTITEM,TVGN_CARET,node,SMTO_ERRORONEXIT,30000,&result) &&
+            require(SendMessageTimeoutW(h,TVM_SELECTITEM,TVGN_CARET,node,SMTO_ERRORONEXIT,browse?90000:30000,&result) &&
                 result,"Resource selection timeout");
         }
         require(f.msg(h,TVM_GETNEXTITEM,TVGN_CARET)==node,"Asset selection lost");
@@ -184,6 +224,10 @@ class Walk {
             auto next=sample(false);
             if(value==next){
                 f.peak=measuredPeak;
+                if(name==L"Terrain"){
+                    f.log<<"terrain_palette_visible,"<<paletteVisible<<'\n'<<std::flush;
+                    proof=paletteVisible?"terrain_palette":"terrain_controls_hidden_palette";
+                }
                 record(name,begin,tick,ready,end,value,proof,cpu);return;
             }
             value=std::move(next);
@@ -200,7 +244,7 @@ class Walk {
                 if(name==L"Data")return f.data(select);
                 if(name==L"Cutscenes")return assetTree(select,false);
                 W state;
-                f.until([&]{state=controls(name==L"Terrain");return !state.empty();},20);
+                f.until([&]{state=controls(name==L"Terrain");return !state.empty();},name==L"Terrain"?45:20);
                 return state;
             });
     }
@@ -269,7 +313,7 @@ public:
         rows<<std::setprecision(10)
             <<"action,seconds,elapsed_s,begin_tick,end_tick,sample_sha256,proof,rows,panel,expanded,external_pct,cpu_s,load_ok,gate_eligible\n";
     }
-    void run(HANDLE process,DWORD pid,FrameBinding* binding){
+    void run(HANDLE process,DWORD pid,FrameBinding* binding,bool tail){
         auto tick=GetTickCount64();
         previous=Snapshot::now(process);
         f.prepare(process,pid,origin,binding);
@@ -279,9 +323,17 @@ public:
         auto ready=Clock::now();
         auto end=GetTickCount64();
         auto cost=Snapshot::now(process);
-        record(L"Text",origin,tick,ready,end,sample,"startup_with_map",cost);
-        for(auto& name:walkMain){
-            module(name);
+        if(!tail)record(L"Text",origin,tick,ready,end,sample,"startup_with_map",cost);
+        for(auto& name:(tail?walkTail:walkMain)){
+            try{module(name);}
+            catch(const Foreground::Timeout&){
+                // If a required panel is absent, never record its opening
+                // time. Continue the lab only from a responsive, owned frame.
+                if(!privateRun || (name!=L"Terrain" && name!=L"Overview Manager") || !f.frameReady(name))throw;
+                f.target(f.frame);
+                f.walkMissing=true;
+                f.log<<"missing,"<<ascii(name)<<'\n'<<std::flush;
+            }
             if(name==L"Data")categories();
         }
         archive();
@@ -290,7 +342,8 @@ public:
 };
 inline int walkRun(int argc,wchar_t** argv){
     require(argc>=6 && env(L"SC2_V18_STABLE_HOST")==L"1","Walk needs stability confirmation and MAP DEST --mode");
-    const bool lab=W(argv[1])==L"--walk-lab";
+    const bool tail=W(argv[1])==L"--walk-tail-lab";
+    const bool lab=tail || W(argv[1])==L"--walk-lab";
     auto inputStamp=input();
     require(lab?defaultInput():clearDesktop(),"Unavailable desktop");
     if(!lab)ensureAvailable(inputStamp);
@@ -315,7 +368,7 @@ inline int walkRun(int argc,wchar_t** argv){
         for(auto c:feature){require(c>=32 && c<127,"Invalid feature");out<<char(c);}
         out<<' ';
     }
-    out<<"\ngate_eligible,0\n";
+    out<<"\ntail_only,"<<tail<<"\ngate_eligible,0\n";
     if(plan.extension())out<<"dll_sha256,"<<fileHash(library())<<'\n';
     out<<std::flush;
     require(SUCCEEDED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED)),"No accessibility");
@@ -327,7 +380,7 @@ inline int walkRun(int argc,wchar_t** argv){
         test.launchThread=tid;
         Walk walk(test,dest,start,lab);
         try{
-            walk.run(process,pid,binding);
+            walk.run(process,pid,binding,tail);
         }catch(...){
             if(!lab && test.source && !test.closing && noIntervention(inputStamp) && belongs(test.activeFrame(),pid)){
                 try{test.closeOwned(true);}catch(...){}
@@ -355,7 +408,8 @@ inline int walkRun(int argc,wchar_t** argv){
             run(plan,start,nullptr,observe,&out);
         }
         require(fileHash(map)==sha && fileHash(plan.map)==sha,"Changed source or copy");
-        out<<"unchanged,1\ncomplete,1\n";
+        out<<"unchanged,1\ncomplete,"<<int(!test.walkMissing)<<'\n';
+        if(test.walkMissing)return 5;
     }catch(const std::exception& e){out<<"complete,0\nerror,"<<e.what()<<'\n'<<std::flush;throw;}
     return 0;
 }

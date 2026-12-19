@@ -240,6 +240,7 @@ struct Foreground {
         require(belongs(h,pid) && GetAncestor(h,GA_ROOT)==frame && activeFrame()==frame &&
                 IsWindowVisible(h) && IsWindowEnabled(h),"Wrong target or intervention");
     }
+    struct Timeout:std::runtime_error{Timeout():std::runtime_error("Readiness timeout"){} };
     template<class F> void until(F predicate,int seconds,bool focus=true){
         auto deadline=Clock::now()+std::chrono::seconds(seconds);
         do{
@@ -247,7 +248,7 @@ struct Foreground {
             if(predicate())return;
             std::this_thread::sleep_for(25ms);
         }while(Clock::now()<deadline);
-        throw std::runtime_error("Readiness timeout");
+        throw Timeout();
     }
     LRESULT msg(HWND h,UINT id,WPARAM wp=0,LPARAM lp=0){
         target(h);
@@ -461,6 +462,9 @@ struct Foreground {
         return true;
     }
     bool closing=false;
+#ifdef SC2_V19
+    bool walkMissing=false;
+#endif
     void closeOwned(bool walk=false){
         closing=true;
         for(int i=0;i<(walk?14:3);++i){
@@ -1118,7 +1122,7 @@ int suite(int argc,wchar_t** argv){
 int wmain(int argc,wchar_t** argv){
     try{
 #ifdef SC2_V19
-        if(argc>1 && (app::W(argv[1])==L"--walk" || app::W(argv[1])==L"--walk-lab"))
+        if(argc>1 && (app::W(argv[1])==L"--walk" || app::W(argv[1])==L"--walk-lab" || app::W(argv[1])==L"--walk-tail-lab"))
             return trial::walkRun(argc,argv);
         if(argc==2 && app::W(argv[1])==L"--verify")trial::verifyWalk();
 #endif
