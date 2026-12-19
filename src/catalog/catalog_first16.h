@@ -90,7 +90,20 @@ static LRESULT CALLBACK begin(int c,WPARAM wp,LPARAM lp){
                     if(layout!=triggers && ((layout && catalog::feature(L"SC2_ACCEL_UI") && catalog::feature(L"SC2_V11_UI")) ||
                        (triggers && catalog::feature(L"SC2_ACCEL_TRIGGERS") && catalog::feature(L"SC2_V11_TRIGGERS")))){
 #ifdef SC2_V17
-                        if(tree17::enabled(layout))tree17::attach(m.hwnd,layout);
+                        if(tree17::enabled(layout)){
+                            tree17::attach(m.hwnd,layout);
+#ifdef SC2_V19
+                            if(triggers && optedIn(L"SC2_V19_OPENING") && optedIn(L"SC2_V17_TRIGGER_INDEX")){
+                                // All three sibling classes and the root were checked above.
+                                // Never retrofit an index onto a populated tree.
+                                for(int child:{28,38}){
+                                    auto siblingTree=GetDlgItem(root,child);
+                                    if(siblingTree && GetParent(siblingTree)==root)
+                                        tree17::attach(siblingTree,false);
+                                }
+                            }
+#endif
+                        }
                         else
 #endif
                         if(optedIn(L"SC2_V16_LINKS")){

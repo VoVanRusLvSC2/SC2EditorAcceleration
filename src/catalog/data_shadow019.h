@@ -20,7 +20,7 @@ class LiteralCheck19 {
     unsigned filled=0;
     bool valid=false;
 public:
-    unsigned matched=0,different=0,late=0,queued=0;
+    unsigned matched=0,different=0,late=0,queued=0,verified=0;
     static data98745::FrozenRow literal(const std::wstring& name){
         return {std::string(reinterpret_cast<const char*>(name.data()),name.size()*sizeof(wchar_t)),{},0,0};
     }
@@ -33,7 +33,7 @@ public:
         view.document=1; // local redraw scope only
         ++view.revision;view.columns={1};
         ticket=transaction.enter(view);
-        filled=matched=different=late=queued=0;valid=true;
+        filled=matched=different=late=queued=verified=0;valid=true;
     }
     void observe(int row,const wchar_t* text,Pool* pool){
         if(!valid)return;
@@ -57,6 +57,7 @@ public:
            page.job.wait_for(std::chrono::seconds(0))==std::future_status::ready)page.keys=page.job.get();
         bool same=false;
         if(page.keys){
+            ++verified;
             auto& key=page.keys->objects.at(offset).name;
             same=key.size()==n*sizeof(wchar_t) && !std::memcmp(key.data(),text,key.size());
         }else if(offset<page.text.size())same=std::wstring_view(text,n)==page.text[offset];

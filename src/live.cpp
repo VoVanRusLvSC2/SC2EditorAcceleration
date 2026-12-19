@@ -811,9 +811,14 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
                     auto tick=std::stoull(row.substr(0,start));
                     auto event=row.substr(start+1,end-start-1);
                     require(event!="scene-failure" && event!="visible17-mismatch","Module failure");
-                    #ifdef SC2_V19
+#ifdef SC2_V19
                     require(event!="route19-mismatch" && event!="width19-mismatch","0.19 verification mismatch");
-                    if(event=="route19-verified")out<<"verified_routes,95\n";
+                    if(event=="route19-verified"){
+                        require(row.substr(end+1)=="95,0","Unexpected route manifest");
+                        out<<"verified_routes,95\n";
+                    }
+                    if(event=="layout19-check" || event.rfind("trigger19-",0)==0)
+                        require(row.substr(row.rfind(',')+1)=="0","Tree navigation mismatch");
 #endif
                     if(event=="extension18-ready")hostReady=true;
                     // Category trials open Units first. Count the initial binding

@@ -417,8 +417,11 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
             auto& trace=*p->literals19;
             if(m==WM_SETREDRAW && !wp)trace.begin();
             else if(m==WM_SETREDRAW && wp){
-                catalog::sessionMark("literal19-check",int(trace.matched),trace.different);
-                catalog::sessionMark("literal19-ready",int(trace.queued),trace.late);
+                if(trace.matched || trace.different || trace.queued){
+                    catalog::sessionMark("literal19-check",int(trace.matched),trace.different);
+                    catalog::sessionMark("literal19-ready",int(trace.queued),trace.late);
+                    catalog::sessionMark("literal19-verified",int(trace.verified));
+                }
                 trace.end();
             }else if(p->blocked && m==LVM_SETITEMW && lp){
                 auto& item=*reinterpret_cast<const LVITEMW*>(lp);
@@ -820,6 +823,7 @@ static bool attach(HWND h,bool initial=false){
 #ifdef SC2_V19
     if(p->geometry && Grid::enabled(L"SC2_V19_OPENING")){
         try{
+            p->audit=true;
             p->metrics19=std::make_unique<opening019::TextMetrics19>();
             p->literals19=std::make_unique<opening019::LiteralCheck19>();
         }catch(...){}

@@ -10,6 +10,7 @@ struct Shadow {
     std::unordered_map<HTREEITEM,Row> rows;
     Row root;
 #ifdef SC2_V19
+    int control=0;
     std::unique_ptr<opening019::TreeCheck19> check;
     std::unordered_map<HTREEITEM,uint32_t> ordinals;
     uint32_t ordinal(HTREEITEM h)const{return h && h!=TVI_ROOT?ordinals.at(h):0;}
@@ -69,7 +70,11 @@ struct Shadow {
     }
     void report(){
 #ifdef SC2_V19
-        if(check)catalog::sessionMark(check->layout?"layout19-check":"trigger19-check",int(check->hits),check->errors);
+        if(check){
+            const auto key=check->layout?"layout19-check":control==28?"trigger19-28":
+                control==38?"trigger19-38":"trigger19-18";
+            catalog::sessionMark(key,int(check->hits),check->errors);
+        }
         else if(!ordinals.empty())catalog::sessionMark("tree19-incomplete",int(ordinals.size()));
 #endif
         catalog::sessionMark("tree17-rows",count,other);
@@ -170,6 +175,7 @@ static void attach(HWND h,bool layout){
     auto s=std::unique_ptr<Shadow>(new(std::nothrow) Shadow);
 #ifdef SC2_V19
     if(s && accel17::option(L"SC2_V19_OPENING")){
+        s->control=GetDlgCtrlID(h);
         try{s->check=std::make_unique<opening019::TreeCheck19>(layout);}catch(...){}
     }
 #endif
