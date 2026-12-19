@@ -38,12 +38,14 @@ struct VerificationCost {
     double open=0,read=0,hash=0,total=0;
     uint64_t bytes=0;
 };
-inline std::string digest(HANDLE file,VerificationCost* cost=nullptr){
+inline std::string digest(HANDLE file,VerificationCost* cost=nullptr,
+                          const std::atomic<bool>* cancelled=nullptr){
     Hash h;
     if(BCryptOpenAlgorithmProvider(&h.alg,BCRYPT_SHA256_ALGORITHM,nullptr,0)<0 ||
        BCryptCreateHash(h.alg,&h.hash,nullptr,0,nullptr,0,0)<0)throw std::runtime_error("SHA-256 unavailable");
     std::unique_ptr<BYTE[]> buf(new BYTE[1024*1024]);
     for(;;){
+        if(cancelled && cancelled->load())throw std::runtime_error("Cancelled file check");
         auto start=Clock::now();
         DWORD n=0;
         if(!ReadFile(file,buf.get(),1024*1024,&n,nullptr))throw std::runtime_error("Read error");
@@ -72,9 +74,9 @@ struct Identity {
     VerificationCost cost;
     Handle lock;
     bool valid=false;
-    explicit Identity(const Path& exe):lock(readLock(exe)){
+    explicit Identity(const Path& exe,const std::atomic<bool>* cancelled=nullptr):lock(readLock(exe)){
         cost.open=ms(start);
-        if(lock)try{valid=digest(lock.value,&cost)==supported;}catch(...){}
+        if(lock)try{valid=digest(lock.value,&cost,cancelled)==supported;}catch(...){}
         cost.total=ms(start);
     }
     bool matches(HANDLE launchFile)const{
@@ -93,7 +95,10 @@ class Preflight {
     struct State {
         std::mutex mutex;
         std::condition_variable changed;
-        bool done=false,cancelled=false,taken=false;
+        const Path path;
+        explicit State(const Path& p):path(p){}
+        bool done=false,taken=false;
+        std::atomic<bool> cancelled{false};
         std::unique_ptr<Identity> id;
     };
     std::shared_ptr<State> current;
@@ -116,6 +121,7 @@ public:
     }
     bool start(const Path& path,std::chrono::milliseconds ttl=12s)noexcept{
         try{
+            if(current && current->path!=path)cancel();
             if(current){
                 std::lock_guard<std::mutex> l(current->mutex);
                 if(!current->done || current->id)return true;
@@ -124,11 +130,11 @@ public:
                 return f.wait_for(0ms)==std::future_status::ready;
             }),pending.end());
             if(pending.size()>=2)return false;
-            auto s=std::make_shared<State>();
+            auto s=std::make_shared<State>(path);
             pending.reserve(2);
-            pending.emplace_back(std::async(std::launch::async,[s,path,ttl]{
+            pending.emplace_back(std::async(std::launch::async,[s,ttl]{
                 std::unique_ptr<Identity> id;
-                try{id=std::make_unique<Identity>(path);}catch(...){}
+                try{id=std::make_unique<Identity>(s->path,&s->cancelled);}catch(...){}
                 std::unique_lock<std::mutex> l(s->mutex);
                 if(s->cancelled)return;
                 s->id=std::move(id);s->done=true;s->changed.notify_all();
@@ -396,35 +402,50 @@ struct Startup {
     std::array<Timing,3> times{};
     Time began{};
     bool started=false;
-    std::atomic<unsigned> next{0};
+    std::mutex assignment;
+    unsigned next=0;
     std::vector<unsigned> jobs;
     Plan plan;
     explicit Startup(const Plan& p):plan(p){
         if(!p.map.empty() && p.has(L"map-open"))jobs.push_back(0);
         if(p.has(L"startup-index") && env(L"SC2_V13_PRELOAD",L"1")==L"1")jobs.insert(jobs.end(),{1,2});
     }
-    void start()noexcept{
+    // Give each launched lane a distinct first job. Only the tail is
+    // claimed dynamically. If creating a lane fails, existing workers
+    // still consume its unassigned work without running I/O on the UI.
+    template<class Read,class Launch>
+    void dispatch(Read read,Launch launch)noexcept{
         if(started || jobs.empty())return;
         started=true;
         began=Clock::now();
-        for(unsigned i=0;i<std::min({unsigned(jobs.size()),unsigned(plan.workers),plan.has(L"map-3")?3u:2u});++i){
-            try{
-                lanes[i]=std::async(std::launch::async,[this,i]{
+        const auto count=std::min({unsigned(jobs.size()),unsigned(plan.workers),plan.has(L"map-3")?3u:2u});
+        try{
+            std::lock_guard<std::mutex> assigning(assignment);
+            for(unsigned i=0;i<count;++i){
+                lanes[i]=launch([this,i,read]{
+                    auto at=i;
                     for(;;){
-                        auto at=next.fetch_add(1);
-                        if(at>=jobs.size())break;
                         auto job=jobs[at];
                         const auto begin=Clock::now();
                         times[job].queued=std::chrono::duration<double,std::milli>(begin-began).count();
                         times[job].lane=i+1;
-                        try{
-                            results[job]=job?installed(job==1):warm(plan.map,plan.module,8*MiB,Clock::now()+2s,true);
-                        }catch(...){results[job]={};}
+                        try{results[job]=read(job);}catch(...){results[job]={};}
                         times[job].work=ms(begin);
+                        if(at+1>=jobs.size())break;
+                        std::lock_guard<std::mutex> claim(assignment);
+                        if(next>=jobs.size())break;
+                        at=next++;
                     }
                 });
-            }catch(...){break;}
-        }
+                if(!lanes[i].valid())break;
+                ++next;
+            }
+        }catch(...){ /* any missing jobs remain incomplete in the report */ }
+    }
+    void start()noexcept{
+        dispatch([this](unsigned job){
+            return job?installed(job==1):warm(plan.map,plan.module,8*MiB,Clock::now()+2s,true);
+        },[](auto task){return std::async(std::launch::async,std::move(task));});
     }
     // A ready future synchronizes the lane's result and timing writes.
     // The launcher can start observing the frame even with reads in flight.

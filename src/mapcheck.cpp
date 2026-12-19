@@ -236,6 +236,54 @@ void scope(){
     check(!plan.flags().count(L"SC2_V11_TRIGGERS"),"preserve Trigger tree");
     check(Plan{}.flags().at(L"SC2_V18_DATA_LOCAL")==L"0","local opt-in only");
 }
+void fileCheck(){
+    const auto path=binary()/(L"identity-mapcheck-"+std::to_wstring(GetCurrentProcessId())+L".txt");
+    {
+        Handle f(CreateFileW(path.c_str(),GENERIC_WRITE,0,nullptr,CREATE_NEW,FILE_ATTRIBUTE_TEMPORARY,nullptr));
+        DWORD n=0;
+        check(f && WriteFile(f.value,"SC2",3,&n,nullptr) && n==3,"temporary identity");
+    }
+    {
+        std::atomic<bool> stop{true};
+        Identity cancelled(path,&stop);
+        check(cancelled.lock && !cancelled.valid && cancelled.cost.bytes==0,"cancelled identity read");
+        Preflight preparation;
+        check(preparation.start(path.wstring()+L".missing") && preparation.start(path),"different selection");
+        auto fresh=preparation.claim();
+        check(fresh && !fresh->valid && fresh->cost.bytes==3,"wrong file identity");
+    }
+    check(fs::remove(path),"preflight release");
+}
+void lanes(){
+    auto plan=Plan{};
+    plan.workers=4;
+    plan.selected.insert(L"map-3");
+    auto verify=[&](unsigned limit){
+        Startup tasks(plan);
+        tasks.jobs={0,1,2};
+        std::array<std::atomic<unsigned>,3> reads;
+        for(auto& n:reads)n=0;
+        unsigned created=0;
+        tasks.dispatch([&](unsigned job){
+            ++reads[job];
+            Reading result;
+            result.bytes=job+1;result.complete=true;
+            return result;
+        },[&](auto task){
+            if(created==limit)throw std::runtime_error("test: no more threads");
+            ++created;
+            return std::async(std::launch::async,std::move(task));
+        });
+        tasks.finish();
+        for(unsigned i=0;i<3;++i){
+            check(reads[i]==unsigned(limit!=0),"startup duplicate or missing");
+            check(tasks.results[i].complete==bool(limit),"invalid lane status");
+            if(i<limit)check(tasks.times[i].lane==i+1,"first lane lost its job");
+            else check(tasks.times[i].lane<=limit,"invalid fallback");
+        }
+    };
+    verify(3);verify(1);verify(0);
+}
 void startupPoll(){
     Plan p;
     Startup tasks(p);
@@ -299,6 +347,6 @@ void ranges(){
 }
 }
 int main(){
-    try{preloads();proof();binding();scope();startupPoll();manifest();ranges();std::cout<<"OK offline map checks\n";return 0;}
+    try{preloads();proof();binding();scope();fileCheck();lanes();startupPoll();manifest();ranges();std::cout<<"OK offline map checks\n";return 0;}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }
