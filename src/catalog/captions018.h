@@ -16,13 +16,18 @@ public:
     using Label=std::shared_ptr<const std::wstring>;
     static constexpr unsigned limit=32768, pageSize=256, buckets=4096;
 private:
-    struct Page {
-        std::array<Label,pageSize> labels;
+    struct Chain {
         // Only a published entry can be read. An ordinal is stored plus one.
         std::array<uint16_t,pageSize> next,tag;
     };
+    struct Page : Chain { std::array<Label,pageSize> labels; };
+    // Module trees can build the strings directly in the indexed pages.
+    // A row owns an alias to its page, never the directory or a worker.
+    struct TextPage : Chain { std::array<std::wstring,pageSize> strings; };
+    using TextPages=std::array<std::shared_ptr<TextPage>,limit/pageSize>;
     using Head=std::atomic<unsigned>;
     std::array<std::unique_ptr<Page>,limit/pageSize> pages{};
+    const std::unique_ptr<TextPages> packed;
     std::unique_ptr<Head[]> heads;
     std::once_flag allocation;
     std::atomic<bool> initialized{false};
@@ -30,14 +35,37 @@ private:
     static unsigned hash(std::wstring_view key) noexcept{
         return unsigned(std::hash<std::wstring_view>{}(key));
     }
-    const Label& label(unsigned i)const{return pages[i/pageSize]->labels[i%pageSize];}
+    Chain& chain(unsigned i)const noexcept{
+        if(packed)return *(*packed)[i/pageSize];
+        return *pages[i/pageSize];
+    }
+    const std::wstring& text(unsigned i)const noexcept{
+        if(packed)return (*packed)[i/pageSize]->strings[i%pageSize];
+        return *pages[i/pageSize]->labels[i%pageSize];
+    }
+    Label label(unsigned i)const noexcept{
+        if(packed)return Label((*packed)[i/pageSize],&text(i));
+        return pages[i/pageSize]->labels[i%pageSize];
+    }
 public:
+    explicit CaptionDirectory(bool own=false):packed(own?std::make_unique<TextPages>():nullptr){}
     unsigned size()const noexcept{return used;}
     size_t reservedBytes()const noexcept{
-        return sizeof(*this)+((used+pageSize-1)/pageSize)*sizeof(Page)+(initialized.load(std::memory_order_acquire)?buckets*sizeof(Head):0);
+        const size_t count=(used+pageSize-1)/pageSize;
+        return sizeof(*this)+(packed?sizeof(TextPages)+count*sizeof(TextPage):count*sizeof(Page))+
+               (initialized.load(std::memory_order_acquire)?buckets*sizeof(Head):0);
+    }
+    Label store(std::wstring_view value){
+        if(!packed || used==limit || value.size()>510)return {};
+        auto& page=(*packed)[used/pageSize];
+        if(!page)page=std::make_shared<TextPage>();
+        auto& result=page->strings[used%pageSize];
+        result.assign(value);
+        ++used;
+        return Label(page,&result);
     }
     bool append(Label value){
-        if(!value || used==limit)return false;
+        if(packed || !value || used==limit)return false;
         auto& page=pages[used/pageSize];
         if(!page)page=std::make_unique<Page>();
         page->labels[used%pageSize]=std::move(value);
@@ -58,14 +86,15 @@ public:
     // Exactly one worker owns i. The release publishes label, tag AND next.
     // On a CAS failure acquire the new head before linking to its chain.
     void publish(unsigned i){
-        auto& page=*pages[i/pageSize];
+        auto& page=chain(i);
         const auto pos=i%pageSize;
-        const auto code=hash(*page.labels[pos]);
+        const auto& value=text(i);
+        const auto code=hash(value);
         auto& head=heads[code&(buckets-1)];
         page.tag[pos]=uint16_t(code>>12);
         auto prior=head.load(std::memory_order_acquire);
         do{
-            if(prior && *label(prior-1)==*page.labels[pos])return;
+            if(prior && text(prior-1)==value)return;
             page.next[pos]=uint16_t(prior);
         }while(!head.compare_exchange_weak(prior,i+1,std::memory_order_acq_rel,std::memory_order_acquire));
     }
@@ -86,9 +115,9 @@ private:
         // Keep collision cost bounded even for pathological editor content.
         for(unsigned probes=0;link && probes<64;++probes){
             auto i=link-1;
-            const auto& page=*pages[i/pageSize];
+            const auto& page=chain(i);
             const auto pos=i%pageSize;
-            if(page.tag[pos]==uint16_t(code>>12) && *page.labels[pos]==key)return page.labels[pos];
+            if(page.tag[pos]==uint16_t(code>>12) && text(i)==key)return label(i);
             link=page.next[pos];
         }
         return {};
@@ -119,6 +148,7 @@ private:
     // before dispatch. The table publishes its ordinal with release ordering.
     struct Stream {
         CaptionDirectory directory;
+        explicit Stream(bool own=false):directory(own){}
         unsigned queued=0,retryAt=0;
         std::atomic<unsigned> active{0},peak{0};
         struct Activity {
@@ -139,8 +169,10 @@ private:
     bool continuous=false;
     void append(accel17::Pool* pool,Label label){
         if(!stream)stream=std::make_shared<Stream>();
+        if(stream->directory.append(std::move(label)))dispatch(pool);
+    }
+    void dispatch(accel17::Pool* pool){
         auto& table=*stream;
-        if(!table.directory.append(std::move(label)))return;
         auto written=table.directory.size();
         auto count=written-table.queued;
         if(!pool || count<threshold(table.queued) || written<table.retryAt)return;
@@ -219,6 +251,18 @@ public:
         ++hits;
         last=ready->labels[id-1];
         return last;
+    }
+    // A packed stream never changes backing store while a batch is live.
+    // A full directory is just a miss; the caller can still store the label.
+    Label pack(accel17::Pool* pool,std::wstring_view value){
+        if(!continuous || value.size()>510)return {};
+        if(!stream)stream=std::make_shared<Stream>(true);
+        auto result=stream->directory.store(value);
+        if(result){
+            recent[hint(value)]=result;
+            dispatch(pool);
+        }
+        return result;
     }
     void add(accel17::Pool& pool,Label label){add(&pool,std::move(label));}
     void add(accel17::Pool* pool,Label label){

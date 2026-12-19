@@ -31,7 +31,7 @@ struct Scene15 {
     opening018::Captions captions;
     opening018::CaptionPages pages;
     bool usePages=false;
-    unsigned pageLabels=0;
+    unsigned pageLabels=0,packedLabels=0;
     accel17::Pool* lanes=nullptr;
     bool awaiting=false;
     bool levelSort=false,compact=false;
@@ -69,6 +69,12 @@ struct Scene15 {
         if(lanes || awaiting){
             try{
                 if(auto match=captions.find(text))return match;
+                if(compact && usePages){
+                    if(auto label=captions.pack(lanes,text)){
+                        ++pageLabels;++packedLabels;
+                        return label;
+                    }
+                }
                 auto label=usePages?pages.make(text):model->label(i,p,text);
                 if(usePages)++pageLabels;
                 captions.add(lanes,label);
@@ -301,6 +307,8 @@ struct Scene15 {
                 if(compact)sessionMark(module==1?"layout18-compact":"trigger18-compact",
                                        int(slots.size()),shared);
                 if(usePages)sessionMark(module==1?"layout18-pages":"trigger18-pages",int(pageLabels));
+                if(packedLabels)sessionMark(module==1?"layout18-packed":"trigger18-packed",
+                                             int(packedLabels),captions.queued());
                 usePages=false;pages.reset();
                 if(lanes || awaiting){
                     sessionMark(module==1?"layout18-captions":"trigger18-captions",int(captions.hits),captions.submitted);
@@ -438,7 +446,10 @@ struct Scene15 {
         if(result){
 #ifdef SC2_V18
             sortedLevels=0;
-            captions.clear();usePages=false;pages.reset();pageLabels=0;
+            // A native DeleteAll on an empty control can precede its first
+            // real insert. It should not turn off the selected page mode.
+            if(!slots.empty())usePages=false;
+            captions.clear();pages.reset();pageLabels=packedLabels=0;
 #endif
             base+=2*(slots.size()+1);
 #ifdef SC2_V18

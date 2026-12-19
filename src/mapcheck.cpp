@@ -76,6 +76,15 @@ void binding(){
         check(refused,"unconfirmed compact tree");
         log["compact_rows"]="32";
         pilot::validate(log);
+        log["compact_rows"]="1024";
+        log["features"]+="tree-pages captions opening-pool ";
+        log["labels_queued"]="512";log["peak_index_workers"]="1";log["parallel_caption_hits"]="1";
+        log["packed_labels"]="534";log["packed_queued"]="0";
+        refused=false;
+        try{pilot::validate(log);}catch(const std::invalid_argument&){refused=true;}
+        check(refused,"packed labels without dispatch");
+        log["packed_queued"]="512";
+        pilot::validate(log);
     }
     log["features"]="data-local ";
     for(auto window:{"Data","Actors","Models"}){

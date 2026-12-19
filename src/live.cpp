@@ -738,7 +738,7 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
             uint64_t displayReused=0,displayIndexed=0,displayPartial=0;
             uint64_t directInserts=0,captionHits=0,displayQueued=0,displayReady=0;
             uint64_t avoided=0,categoryFonts=0,poolHits=0,peakWorkers=0;
-            uint64_t compactRows=0,compactReuse=0;
+            uint64_t compactRows=0,compactReuse=0,packedLabels=0,packedQueued=0;
             uint64_t queuedLabels=0,stagedLabels=0,carriedLabels=0,prevHits=0,prevReads=0;
             if(loaded && fs::is_regular_file(marks)){
                 fs::copy_file(marks,dest/L"events.csv");
@@ -775,11 +775,18 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
                         (scenario==L"Triggers" && event=="trigger18-queued");
                     const bool sibling=(scenario==L"UI" && event=="layout18-prev") ||
                         (scenario==L"Triggers" && event=="trigger18-prev");
-                    if(compact || queued || sibling || (!tree && event=="data18-carried")){
+                    const bool packed=(scenario==L"UI" && event=="layout18-packed") ||
+                        (scenario==L"Triggers" && event=="trigger18-packed");
+                    if(compact || packed || queued || sibling || (!tree && event=="data18-carried")){
                         const auto split=row.find(',',end+1);
                         require(split!=row.npos,"Missing opening counter");
                         const auto count=std::stoull(row.substr(end+1,split-end-1));
                         const auto total=std::stoull(row.substr(split+1));
+                        if(packed){
+                            require(count>=total && count<=32768,"Invalid packed page counter");
+                            packedLabels+=count;packedQueued+=total;
+                            continue;
+                        }
                         if(compact){
                             require(count>=total && count<=100000,"Invalid compact tree counter");
                             compactRows+=count;compactReuse+=total;
@@ -839,6 +846,7 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
             if(loaded && !hostReady)activated=false;
             if(plan.has(L"tree-compact") && (scenario==L"UI" || scenario==L"Triggers"))
                 activated=activated && compactRows!=0;
+            out<<"packed_labels,"<<packedLabels<<"\npacked_queued,"<<packedQueued<<'\n';
             out<<"compact_rows,"<<compactRows<<"\ncompact_reused,"<<compactReuse<<'\n';
             out<<"local_grid,"<<localGrid<<"\nmodule_begin_tick,"<<test.moduleBegin<<'\n';
             out<<"labels_queued,"<<queuedLabels<<"\nlabels_staged,"<<stagedLabels

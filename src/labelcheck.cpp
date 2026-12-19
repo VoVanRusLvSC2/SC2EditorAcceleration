@@ -236,6 +236,40 @@ void directory(){
     std::cout<<"reserved: empty="<<empty<<" one="<<page<<" at512="<<d.reservedBytes()
              <<" old_arrays="<<previous<<'\n';
 }
+void packedTree(){
+    CaptionDirectory::Label kept;
+    {
+        CaptionDirectory packed(true),references;
+        check(!references.store(L"mixed") && !packed.append(make(L"mixed")),"mixed page kinds");
+        check(!packed.store(std::wstring(511,L'X')) && !packed.size(),"long label");
+        for(unsigned i=0;i<512;++i){
+            auto label=packed.store(i?L"":L"Before");
+            check(label && references.append(label),"indexed page");
+            if(!i)kept=label;
+        }
+        check(!packed.find(L"Before"),"early tree label");
+        packed.prepare();references.prepare();
+        packed.publish(256);packed.publish(0);packed.publish(1);
+        check(packed.find(L"Before")==kept && !packed.find(L"before") &&
+              packed.find(L"")->empty(),"exact empty label and case");
+        const auto old=references.reservedBytes()+512*sizeof(std::wstring);
+        check(packed.reservedBytes()<old,"no storage reduction");
+        std::cout<<"tree captions 512: separate="<<old<<" packed="<<packed.reservedBytes()<<'\n';
+    }
+    check(kept && *kept==L"Before","page outlives directory");
+    accel17::Pool pool(1);
+    Captions bank;
+    check(!bank.pack(&pool,L"no"),"nonstreaming");
+    bank.streaming();
+    auto first=bank.pack(nullptr,L"x1value");
+    for(unsigned i=1;i<512;++i)check(bool(bank.pack(&pool,L"x2value")),"pack tree");
+    pool.submit({},true,[]{return true;}).get();
+    check(bank.submitted==1 && bank.queued()==512 && bank.find(*first)==first &&
+          bank.hits==1 && !bank.nearby,"worker lookup");
+    bank.clear();
+    auto newer=bank.pack(nullptr,*first);
+    check(newer && newer!=first && *newer==*first && bank.find(*first)==newer,"new generation");
+}
 void functional(){
     accel17::Pool pool(2);
     Captions bank;
@@ -281,6 +315,6 @@ void functional(){
 }
 }
 int main(){
-    try{capacity();reuse();moduleRows();siblings();cells();directory();functional();std::cout<<"OK offline functional checks\n";return 0;}
+    try{capacity();reuse();moduleRows();siblings();cells();directory();packedTree();functional();std::cout<<"OK offline functional checks\n";return 0;}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }
