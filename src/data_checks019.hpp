@@ -1,5 +1,5 @@
 #pragma once
-#include "catalog/data019.h"
+#include "catalog/data_shadow019.h"
 namespace opening019 {
 using app::require;
 inline void checkData(Pool& pool){
@@ -64,6 +64,17 @@ inline void checkData(Pool& pool){
         }
         ++cases;
     }
+    LiteralCheck19 literals;
+    literals.begin();
+    for(int i=0;i<513;++i)literals.observe(i,L"captured",&pool);
+    literals.observe(512,L"captured",&pool);
+    literals.observe(512,L"changed",&pool);
+    literals.observe(512,L"captured",&pool);
+    require(literals.queued==512 && literals.matched==1 && literals.different==1,"Literal mismatch reused");
+    literals.begin();
+    literals.observe(5,L"gap",&pool);
+    literals.observe(0,L"other",&pool);
+    require(!literals.matched && !literals.queued,"Sparse display accepted");
     TextMetrics19 widths;
     auto revision=widths.generation();
     widths.remember(L"Models",142,revision);
@@ -97,7 +108,7 @@ inline void checkSchema(Pool& pool,const app::Path& path){
         data->fields[f[0]].push_back({f[0],f[2],offset,width});
         ++total;
     }
-    require(in.eof() && total==5442 && data->fields.size()==1141,"Different P1005 revision");
+    require(in.eof() && ((total==5442 && data->fields.size()==1141) || (total==6316 && data->fields.size()==1303)),"Different P1005 revision");
     data->revision=1;data->complete=true;
     data->objects={{8,"SAbilCmdButton",L"same",{},{}},{8,"SAbilCmdButton",L"same",0,{0,0}},
                    {15,"SAbilCmdButton",L"other",{}, {1}}};

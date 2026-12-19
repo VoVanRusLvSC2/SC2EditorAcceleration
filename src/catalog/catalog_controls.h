@@ -23,7 +23,7 @@
 #include "display018.h"
 #include "phase018.h"
 #ifdef SC2_V19
-#include "data019.h"
+#include "data_shadow019.h"
 #include "trees019.h"
 #endif
 #endif

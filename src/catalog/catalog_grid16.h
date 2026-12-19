@@ -57,6 +57,7 @@ static LRESULT CALLBACK observePrimary(HWND h,UINT m,WPARAM wp,LPARAM lp,UINT_PT
 struct Grid {
 #ifdef SC2_V19
     std::unique_ptr<opening019::TextMetrics19> metrics19;
+    std::unique_ptr<opening019::LiteralCheck19> literals19;
 #endif
     WNDPROC original=nullptr;
 #ifdef SC2_V18
@@ -411,6 +412,22 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
     }
 #endif
 #ifdef SC2_V19
+    if(p->literals19){
+        try{
+            auto& trace=*p->literals19;
+            if(m==WM_SETREDRAW && !wp)trace.begin();
+            else if(m==WM_SETREDRAW && wp){
+                catalog::sessionMark("literal19-check",int(trace.matched),trace.different);
+                catalog::sessionMark("literal19-ready",int(trace.queued),trace.late);
+                trace.end();
+            }else if(p->blocked && m==LVM_SETITEMW && lp){
+                auto& item=*reinterpret_cast<const LVITEMW*>(lp);
+                if(!item.iSubItem && item.mask==LVIF_TEXT && catalog::validText(item.pszText))
+                    trace.observe(item.iItem,item.pszText,accel17::available());
+            }else if(m==LVM_DELETEITEM || m==LVM_DELETEALLITEMS || m==LVM_SORTITEMS ||
+                     m==LVM_SORTITEMSEX || m==WM_SETTINGCHANGE)trace.end();
+        }catch(...){p->literals19.reset();catalog::sessionMark("literal19-fallback",0);}
+    }
     if(p->metrics19){
         auto& measurements=*p->metrics19;
         if(m==WM_SETREDRAW || m==WM_SETFONT || m==WM_THEMECHANGED || m==WM_SETTINGCHANGE ||
@@ -802,7 +819,10 @@ static bool attach(HWND h,bool initial=false){
     p->initial=initial;
 #ifdef SC2_V19
     if(p->geometry && Grid::enabled(L"SC2_V19_OPENING")){
-        try{p->metrics19=std::make_unique<opening019::TextMetrics19>();}catch(...){}
+        try{
+            p->metrics19=std::make_unique<opening019::TextMetrics19>();
+            p->literals19=std::make_unique<opening019::LiteralCheck19>();
+        }catch(...){}
     }
 #endif
 #ifdef SC2_V18
