@@ -507,6 +507,7 @@ struct Foreground {
             }
             return frameReady(L"Text") && !children().empty();
         },privateName.empty()?180:10,false);
+        log<<"text_confirmed_ms,"<<ms(start)<<'\n';
         source=frame;
         if(binding){
             target(source);
@@ -523,6 +524,7 @@ struct Foreground {
         for(auto h=GetTopWindow(nullptr);h;h=GetWindow(h,GW_HWNDNEXT))
             require(!belongs(h,pid) || label(title(h))!=module,"Already open");
         checkExclusive();
+        auto commandCost=Cost::capture(process,frame,pid);
         auto open=Clock::now();
         moduleBegin=actionBegin=GetTickCount64();
         issue(module,true);
@@ -549,6 +551,7 @@ struct Foreground {
             log<<"data_before_ms,"<<ms(open)<<"\ninitial_sha256,"<<initial<<'\n'<<std::flush;
             Cost::capture(process,frame,pid).emit(log,"units");
             checkExclusive();
+            commandCost=Cost::capture(process,frame,pid);
             open=Clock::now();
             actionBegin=GetTickCount64();
             issue(scenario,false);
@@ -558,6 +561,7 @@ struct Foreground {
         if(launchThread)log<<"module_on_launch_thread,"<<(GetWindowThreadProcessId(frame,nullptr)==launchThread)<<'\n';
         log<<"before_selection_ms,"<<response<<'\n';
         W evidence=hierarchy?tree(true):data(true);
+        Cost paintedCost;
         double selected=0,action=0,total=0;
         for(int attempt=0;;++attempt){
             selected=ms(open);
@@ -565,6 +569,9 @@ struct Foreground {
             actionEnd=GetTickCount64();
             action=ms(open);
             total=ms(start);
+            // Keep the sample belonging to the accepted painted frame.
+            // Validation sleeps and read-back are outside the final interval.
+            paintedCost=Cost::capture(process,frame,pid);
             std::this_thread::sleep_for(200ms);
             guard();
             if(!messages && layoutMessages()){
@@ -584,7 +591,8 @@ struct Foreground {
            <<"\nexpanded_levels,"<<expanded<<'\n';
         log<<"ui_messages,"<<messages<<'\n';
         log<<"selection_checkpoint_ms,"<<selected<<"\ncomposition_ms,"<<action-selected<<'\n';
-        Cost::capture(process,frame,pid).emit(log,"action");
+        commandCost.emit(log,"command");
+        paintedCost.emit(log,"action");
         log<<"reply_ms,"<<response<<"\naction_ms,"<<action<<"\nworkflow_ms,"<<total
            <<"\nsample_sha256,"<<checksum(evidence)<<"\nload_peak_pct,"<<peak
            <<"\nload_ok,"<<(peak<=25.0)<<'\n'<<std::flush;

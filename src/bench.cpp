@@ -104,6 +104,26 @@ void verifyMatrix(){
           report.str().find("Actors,0.18,data_before_ms")!=std::string::npos &&
           report.str().find("UI,0.18,action_ms,20.0000,10.0000,-10.0000,-50.0000,2.0000")!=std::string::npos &&
           report.str().find("p95")==std::string::npos,"Incorrect one-pair report");
+    auto phases=one;
+    for(auto& pair:phases)for(auto& r:pair){
+        r["create_begin_ms"]="1";r["created_ms"]="3";r["observer_ms"]="4";
+        r["text_confirmed_ms"]="9";r["command_process_cpu_ms"]="20";
+        r["action_process_cpu_ms"]=r["mode"]=="Original"?"24":"26";
+    }
+    std::ostringstream timing;
+    check(pairReport(map,phases,timing,true)==0 &&
+          timing.str().find("UI,selection_and_panel,18.0000,8.0000,-10.0000")!=std::string::npos &&
+          timing.str().find("Actors,units,4.0000,4.0000,0.0000")!=std::string::npos &&
+          timing.str().find("Models,process_cpu_separate,4.0000,6.0000,2.0000")!=std::string::npos &&
+          timing.str().find("Data,units,")==std::string::npos,"Wrong opening breakdown");
+    for(auto key:{"created_ms","text_confirmed_ms","command_process_cpu_ms"}){
+        auto badPhases=phases;
+        badPhases.back()[1][key]="30";
+        std::ostringstream partial;
+        bool rejected=false;
+        try{pairReport(map,badPhases,partial,true);}catch(const std::invalid_argument&){rejected=true;}
+        check(rejected && partial.str().empty(),"Published malformed opening phases");
+    }
     auto slowPair=one;
     slowPair.back()[1]["workflow_ms"]="35";
     check(pairReport(map,slowPair,report)==4,"Lost workflow slowdown");
@@ -475,10 +495,11 @@ int wmain(int argc,wchar_t** argv){
             std::cout<<"Report checks passed: "<<checked<<"\n";
             return 0;
         }
+        if(argc==4 && W(argv[1])==L"pair-phases")return pilot::pairFolders(argv[2],argv[3],true);
         if(argc==4 && W(argv[1])==L"pair-report")return pilot::pairFolders(argv[2],argv[3]);
         if(argc==4 && W(argv[1])==L"matrix")return pilot::matrixFolders(argv[2],argv[3]);
         if(argc>=4 && W(argv[1])==L"compare")return pilot::compare(Words(argv+2,argv+argc));
-        require(argc==3 || argc==4,"bench018 pair-report MAP SERIES | verify-reports | matrix FIXTURES SERIES | verify FIXTURES | startup FIXTURES [PAIRS] | cold-map FIXTURES");
+        require(argc==3 || argc==4,"bench018 pair-report|pair-phases MAP SERIES | verify-reports | matrix FIXTURES SERIES | verify FIXTURES | startup FIXTURES [PAIRS] | cold-map FIXTURES");
         W cmd=argv[1];
         if(cmd==L"labels" && argc==3){
             int pairs=std::stoi(argv[2]);

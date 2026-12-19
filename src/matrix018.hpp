@@ -32,8 +32,46 @@ inline void windowPair(const Pair& p){
             b.at("workers")=="8" || b.at("workers")=="12" || b.at("workers")=="16","Unverified worker count");
     same(a,b);
 }
+inline void phaseRows(const Pair& pair,std::ostream& out){
+    // Unlike pair-report, rows here are disjoint elapsed intervals. CPU is
+    // reported separately and never added to elapsed time.
+    struct Split {
+        double before,creation,registration,document,paint,units,other,reply,selection,composition,cpu;
+    };
+    auto split=[](const Log& r){
+        const double before=number(r,"create_begin_ms"),created=number(r,"created_ms"),
+                     observe=number(r,"observer_ms"),doc=number(r,"text_confirmed_ms"),
+                     text=number(r,"text_ms"),reply=number(r,"reply_ms"),
+                     selected=number(r,"selection_checkpoint_ms"),draw=number(r,"composition_ms"),
+                     action=number(r,"action_ms"),workflow=number(r,"workflow_ms"),
+                     from=number(r,"command_process_cpu_ms"),to=number(r,"action_process_cpu_ms");
+        const bool category=r.at("scenario")=="Models" || r.at("scenario")=="Actors";
+        const double units=category?number(r,"data_before_ms"):0;
+        require(before<=created && created<=observe && observe<=doc && doc<=text &&
+                reply<=selected && selected<=action && to>=from,"Unordered phase boundaries");
+        const auto other=workflow-text-units-action;
+        require(other>=-0.01 && std::abs(selected+draw-action)<0.01,"Unbalanced phase times");
+        return Split{before,created-before,observe-created,doc-observe,text-doc,units,
+                     (std::max)(0.,other),reply,selected-reply,draw,to-from};
+    };
+    auto a=split(pair[0]),b=split(pair[1]);
+    auto row=[&](const char* name,double x,double y){
+        out<<pair[0].at("scenario")<<','<<name<<','<<x<<','<<y<<','<<y-x<<'\n';
+    };
+    row("launcher",a.before,b.before);
+    row("create_process",a.creation,b.creation);
+    row("until_observer",a.registration,b.registration);
+    row("observer_to_document",a.document,b.document);
+    row("document_to_text_paint",a.paint,b.paint);
+    if(a.units)row("units",a.units,b.units);
+    row("between_commands",a.other,b.other);
+    row("to_control",a.reply,b.reply);
+    row("selection_and_panel",a.selection,b.selection);
+    row("composition",a.composition,b.composition);
+    row("process_cpu_separate",a.cpu,b.cpu);
+}
 // A single pass is descriptive. Validate raw logs before emitting any timings.
-inline int pairReport(const std::string& map,const std::vector<Pair>& pairs,std::ostream& out){
+inline int pairReport(const std::string& map,const std::vector<Pair>& pairs,std::ostream& out,bool phases=false){
     require(sha(map) && pairs.size()==std::size(windows),"Expected exactly five window pairs");
     std::ostringstream rows;
     rows<<std::fixed<<std::setprecision(4);
@@ -49,10 +87,11 @@ inline int pairReport(const std::string& map,const std::vector<Pair>& pairs,std:
         require((std::min)(x,y)>last && (i%2?y<x:x<y),"Unexpected launch order or repeated run");
         last=(std::max)(x,y);
         const auto category=i==1 || i==2;
+        if(phases)phaseRows(p,rows);
         auto phase=[&](const char* key){
             double orig=number(a,key),cand=number(b,key);
             require(orig>0 && cand>0,"Empty phase");
-            rows<<windows[i]<<','<<(x<y?"Original":"0.18")<<','<<key<<','<<orig<<','<<cand<<','
+            if(!phases)rows<<windows[i]<<','<<(x<y?"Original":"0.18")<<','<<key<<','<<orig<<','<<cand<<','
                 <<cand-orig<<','<<(cand/orig-1)*100<<','<<orig/cand<<'\n';
             slower|=cand>orig;
         };
@@ -64,11 +103,12 @@ inline int pairReport(const std::string& map,const std::vector<Pair>& pairs,std:
     out<<"# 0.18 pilot only, one pair per window, gate_eligible=0\n"
        <<"# map_sha256="<<map<<" workers="<<pairs.front()[1].at("workers")
        <<" dll_sha256="<<pairs.front()[1].at("dll_sha256")<<"\n"
-       <<"scenario,first,phase,original_ms,candidate_ms,delta_ms,change_pct,speedup\n"
+       <<(phases?"scenario,phase,original_ms,candidate_ms,delta_ms\n":
+          "scenario,first,phase,original_ms,candidate_ms,delta_ms,change_pct,speedup\n")
        <<rows.str();
     return slower?4:0;
 }
-inline int pairFolders(const Path& map,const Path& root){
+inline int pairFolders(const Path& map,const Path& root,bool phases=false){
     Handle lock(readLock(map));
     require(bool(lock),"Unreadable fixture");
     std::vector<Pair> pairs;
@@ -80,7 +120,7 @@ inline int pairFolders(const Path& map,const Path& root){
         auto path=root/(std::string(window)+"-1");
         pairs.push_back({read(path/L"original"),read(path/L"candidate")});
     }
-    return pairReport(digest(lock.value),pairs,std::cout);
+    return pairReport(digest(lock.value),pairs,std::cout,phases);
 }
 inline int matrix(const Maps& maps,std::vector<Pair> pairs,std::ostream& out){
     require(maps.size()==3 && !pairs.empty(),"Three distinct fixtures and paired trials required");

@@ -227,6 +227,7 @@ inline int run(const Plan& plan,Time start,Preflight* panel=nullptr,const TrialO
     if(!CreateProcessW(exe.c_str(),args.data(),nullptr,nullptr,FALSE,CREATE_UNICODE_ENVIRONMENT,
                        launchFile?block.data():nullptr,exe.parent_path().c_str(),&si,&process))
         throw std::runtime_error("Cannot start SC2 Editor");
+    const auto created=Clock::now();
     Handle host(process.hProcess),thread(process.hThread);
     // Launch the requested document first. Optional storage work overlaps
     // process initialization, without delaying CreateProcess or frame binding.
@@ -286,6 +287,11 @@ inline int run(const Plan& plan,Time start,Preflight* panel=nullptr,const TrialO
     }
     FrameBinding binding(host.value,process.dwProcessId,layout.hook?process.dwThreadId:0,
                          extension?extension->h:nullptr,callback,commands);
+    if(trial && trialLog){
+        using Millis=std::chrono::duration<double,std::milli>;
+        *trialLog<<"create_begin_ms,"<<Millis(creation-start).count()
+                 <<"\ncreated_ms,"<<Millis(created-start).count()<<'\n';
+    }
     if(trial)trial(host.value,process.dwProcessId,process.dwThreadId,callback?&binding:nullptr,report.marks);
     if(!trial && (callback || plan.monitor)){
         std::function<bool(HWND)> bind;
