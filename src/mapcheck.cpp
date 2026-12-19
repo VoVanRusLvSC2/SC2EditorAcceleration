@@ -85,6 +85,20 @@ void binding(){
         check(refused,"packed labels without dispatch");
         log["packed_queued"]="512";
         pilot::validate(log);
+        log["features"]="layout-tree trigger-tree tree-prev trigger-height ";
+        log["logical_hits"]="3";log["logical_reads"]="4";
+        log["deferred_heights"]="0";log["height_writes"]="3";
+        auto rejected=[&]{
+            try{pilot::validate(log);}catch(const std::invalid_argument&){return true;}
+            return false;
+        };
+        check(rejected()==(log["scenario"]=="Triggers"),"height scope");
+        log["deferred_heights"]="2";
+        pilot::validate(log);
+        log["logical_hits"]="5";
+        check(rejected(),"more hits than reads");
+        log["logical_hits"]="0";
+        check(rejected(),"no virtual neighbors");
     }
     log["features"]="data-local ";
     for(auto window:{"Data","Actors","Models"}){
@@ -118,6 +132,16 @@ void binding(){
     }
 }
 void scope(){
+    for(auto option:{L"tree-prev",L"trigger-height"}){
+        bool failed=false;
+        try{parse({L"--mode",L"Experimental",L"--enable",option});}
+        catch(const std::invalid_argument&){failed=true;}
+        check(failed,"virtual mode without tree");
+    }
+    auto hidden=parse({L"--mode",L"Experimental",L"--enable",L"tree-prev",L"trigger-height",L"trigger-tree"});
+    check(hidden.flags().at(L"SC2_V18_TRIGGER_HEIGHT")==L"1" &&
+          hidden.flags().at(L"SC2_V18_TREE_PREV")==L"1" &&
+          Plan{}.flags().at(L"SC2_V18_TRIGGER_HEIGHT")==L"0","tree experiments opt in");
     auto compact=parse({L"--mode",L"Experimental",L"--enable",L"tree-compact",L"trigger-tree"});
     check(compact.flags().at(L"SC2_V18_TREE_COMPACT")==L"1","compact flag");
     bool refused=false;

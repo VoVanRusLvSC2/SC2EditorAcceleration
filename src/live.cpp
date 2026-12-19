@@ -738,6 +738,7 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
             uint64_t displayReused=0,displayIndexed=0,displayPartial=0;
             uint64_t directInserts=0,captionHits=0,displayQueued=0,displayReady=0;
             uint64_t avoided=0,categoryFonts=0,poolHits=0,peakWorkers=0;
+            uint64_t deferredHeights=0,heightWrites=0,logicalHits=0,logicalReads=0;
             uint64_t compactRows=0,compactReuse=0,packedLabels=0,packedQueued=0;
             uint64_t queuedLabels=0,stagedLabels=0,carriedLabels=0,prevHits=0,prevReads=0;
             if(loaded && fs::is_regular_file(marks)){
@@ -777,7 +778,10 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
                         (scenario==L"Triggers" && event=="trigger18-prev");
                     const bool packed=(scenario==L"UI" && event=="layout18-packed") ||
                         (scenario==L"Triggers" && event=="trigger18-packed");
-                    if(compact || packed || queued || sibling || (!tree && event=="data18-carried")){
+                    const bool adjacent=(scenario==L"UI" && event=="layout18-adjacent") ||
+                        (scenario==L"Triggers" && event=="trigger18-adjacent");
+                    const bool heights=scenario==L"Triggers" && event=="trigger18-height";
+                    if(heights || adjacent || compact || packed || queued || sibling || (!tree && event=="data18-carried")){
                         const auto split=row.find(',',end+1);
                         require(split!=row.npos,"Missing opening counter");
                         const auto count=std::stoull(row.substr(end+1,split-end-1));
@@ -793,7 +797,9 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
                             continue;
                         }
                         require(count<=total,"Invalid opening counter");
-                        if(queued){queuedLabels+=count;stagedLabels+=total;}
+                        if(heights){deferredHeights+=count;heightWrites+=total;}
+                        else if(adjacent){logicalHits+=count;logicalReads+=total;}
+                        else if(queued){queuedLabels+=count;stagedLabels+=total;}
                         else if(sibling){prevHits+=count;prevReads+=total;}
                         else carriedLabels+=count;
                     }
@@ -846,6 +852,8 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
             if(loaded && !hostReady)activated=false;
             if(plan.has(L"tree-compact") && (scenario==L"UI" || scenario==L"Triggers"))
                 activated=activated && compactRows!=0;
+            out<<"deferred_heights,"<<deferredHeights<<"\nheight_writes,"<<heightWrites
+               <<"\nlogical_hits,"<<logicalHits<<"\nlogical_reads,"<<logicalReads<<'\n';
             out<<"packed_labels,"<<packedLabels<<"\npacked_queued,"<<packedQueued<<'\n';
             out<<"compact_rows,"<<compactRows<<"\ncompact_reused,"<<compactReuse<<'\n';
             out<<"local_grid,"<<localGrid<<"\nmodule_begin_tick,"<<test.moduleBegin<<'\n';

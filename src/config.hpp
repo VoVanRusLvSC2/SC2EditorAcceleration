@@ -119,7 +119,9 @@ inline constexpr Feature features[]={
     {L"tree-local",L"UI и Triggers · локально",L"SC2_V18_TREE_LOCAL"},
     {L"data-local",L"Data · локально",L"SC2_V18_DATA_LOCAL"},
     {L"tree-compact",L"UI, Triggers · память",L"SC2_V18_TREE_COMPACT"},
-    {L"data-reuse",L"Data · повтор строк",L"SC2_V18_DATA_REUSE"}
+    {L"data-reuse",L"Data · повтор строк",L"SC2_V18_DATA_REUSE"},
+    {L"tree-prev",L"UI, Triggers · соседи",L"SC2_V18_TREE_PREV"},
+    {L"trigger-height",L"Triggers · высота узла",L"SC2_V18_TRIGGER_HEIGHT"}
 };
 inline bool known(const W& text){
     for(auto& f:features)if(text==f.name)return true;
@@ -176,7 +178,8 @@ struct Plan {
         require(!has(L"data-reuse") || has(L"data-snapshot"),"data-reuse requires data-snapshot");
         require(!has(L"data-snapshot") || (has(L"data-visible") && has(L"data-parallel")),
                 "data-snapshot requires data-visible and data-parallel");
-        require(!(has(L"captions") || has(L"reserve") || has(L"tree-pages") || has(L"tree-params") || has(L"tree-inserts") || has(L"tree-level") || has(L"tree-local") || has(L"tree-compact")) ||
+        require(!has(L"trigger-height") || has(L"trigger-tree"),"trigger-height requires trigger-tree");
+        require(!(has(L"tree-prev") || has(L"captions") || has(L"reserve") || has(L"tree-pages") || has(L"tree-params") || has(L"tree-inserts") || has(L"tree-level") || has(L"tree-local") || has(L"tree-compact")) ||
                 has(L"layout-tree") || has(L"trigger-tree"),"Choose layout-tree or trigger-tree");
         require(!has(L"tree-local") || (!has(L"layout-index") && !has(L"trigger-index")),
                 "Local tree mode requires a single tree policy");

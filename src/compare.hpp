@@ -120,6 +120,14 @@ inline void validate(const Log& r){
             require(r.count("packed_labels") && r.count("packed_queued") &&
                     number(r,"packed_queued")>=512 && number(r,"packed_labels")>=number(r,"packed_queued") &&
                     number(r,"packed_queued")<=number(r,"labels_queued"),"No packed tree batch");
+        if(tree && r.at("features").find("tree-prev")!=std::string::npos)
+            require(r.count("logical_hits") && r.count("logical_reads") &&
+                    number(r,"logical_hits")>0 && number(r,"logical_hits")<=number(r,"logical_reads"),
+                    "No virtual previous sibling during opening");
+        if(scenario=="Triggers" && r.at("features").find("trigger-height")!=std::string::npos)
+            require(r.count("deferred_heights") && r.count("height_writes") &&
+                    number(r,"deferred_heights")>0 && number(r,"deferred_heights")<=number(r,"height_writes"),
+                    "No hidden height at first submission");
         if(tree && r.at("features").find("tree-level")!=std::string::npos)
             require(number(r,"remaining_virtual")>0,"No selective tree sort");
         if((scenario=="Actors" || scenario=="Models") && r.at("features").find("data-fill")!=std::string::npos)
