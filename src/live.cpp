@@ -233,12 +233,15 @@ struct Foreground {
         }
     }
     bool messages=false;
+    struct ChangingTarget:std::invalid_argument{
+        ChangingTarget():std::invalid_argument("Wrong target or intervention"){}
+    };
     void target(HWND h){
         guard();
         if(!messages && !closing && scenario==L"UI" && frame!=activeFrame() &&
            belongs(frame,pid) && confirmed(title(frame),L"UI"))layoutMessages();
-        require(belongs(h,pid) && GetAncestor(h,GA_ROOT)==frame && activeFrame()==frame &&
-                IsWindowVisible(h) && IsWindowEnabled(h),"Wrong target or intervention");
+        if(!belongs(h,pid) || GetAncestor(h,GA_ROOT)!=frame || activeFrame()!=frame ||
+           !IsWindowVisible(h) || !IsWindowEnabled(h))throw ChangingTarget();
     }
     struct Timeout:std::runtime_error{Timeout():std::runtime_error("Readiness timeout"){} };
     template<class F> void until(F predicate,int seconds,bool focus=true){

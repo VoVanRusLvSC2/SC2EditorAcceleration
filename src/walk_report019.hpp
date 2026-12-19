@@ -117,6 +117,7 @@ inline std::string status(const Log& x,const Log& y,bool equal){
     if(!equal)return "different_sample";
     if(x.at("action")=="Text")return "partial_cpu";
     if(x.at("proof")=="terrain_controls_hidden_palette")return "hidden_palette";
+    if(x.at("proof")=="asset_tree_hidden_list")return "hidden_file_list";
     if(x.at("load_ok")!="1" || y.at("load_ok")!="1")return "background";
     return "diagnostic";
 }
@@ -163,6 +164,12 @@ inline void verify(){
     const std::string row="Data,3.8,56.8,100,3900,"+std::string(64,'a')+",object_fields,1097,198,0,25,1.5,1,0";
     auto x=sample(row),y=x;
     require(same(x,y) && status(x,y,true)=="diagnostic","25 percent boundary");
+    auto hidden=x;
+    hidden.at("action")="Browse";hidden.at("proof")="asset_tree_hidden_list";
+    require(status(hidden,hidden,true)=="hidden_file_list","Hidden list marked visible");
+    auto visible=hidden;
+    visible.at("proof")="asset_tree_and_list";
+    require(!same(hidden,visible),"Visibility changed during comparison");
     y.at("load_ok")="0";
     require(status(x,y,true)=="background","Unfiltered load");
     y.at("panel")="199";

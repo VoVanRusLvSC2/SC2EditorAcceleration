@@ -27,6 +27,18 @@ inline bool walkConsole(HMENU menu,UINT& result){
     }
     return matches==1 && result && result<65535;
 }
+// The file list may live on a hidden page. Read the logical count only.
+// Never address a new selection, send input or switch that page.
+inline bool archiveCount(HWND root,DWORD pid,DWORD_PTR& rows,bool& visible){
+    const auto files=GetDlgItem(root,18);
+    auto valid=[&]{return belongs(root,pid) && belongs(files,pid) &&
+        GetParent(files)==root && GetAncestor(files,GA_ROOT)==root &&
+        GetDlgItem(root,18)==files && GetDlgCtrlID(files)==18 && kind(files)==WC_LISTVIEWW;};
+    if(!valid())return false;
+    visible=IsWindowVisible(files) && IsWindowEnabled(files);
+    return SendMessageTimeoutW(files,LVM_GETITEMCOUNT,0,0,SMTO_ABORTIFHUNG|SMTO_ERRORONEXIT,2000,&rows) &&
+        valid() && visible==bool(IsWindowVisible(files) && IsWindowEnabled(files)) && rows<=500000;
+}
 inline void verifyWalk(){
     std::set<W> items;
     for(auto& m:walkMain)require(items.insert(m).second,"Repeated module");
@@ -40,6 +52,21 @@ inline void verifyWalk(){
     require(walkConsole(menu,id) && id==118,"Console command");
     require(AppendMenuW(sub,MF_STRING,119,L"Console") && !walkConsole(menu,id),"Ambiguous console");
     DestroyMenu(menu);
+    INITCOMMONCONTROLSEX init{sizeof(INITCOMMONCONTROLSEX),ICC_LISTVIEW_CLASSES};
+    require(InitCommonControlsEx(&init),"Common controls");
+    auto root=CreateWindowW(L"STATIC",L"",WS_POPUP,0,0,1,1,nullptr,nullptr,nullptr,nullptr);
+    auto list=CreateWindowW(WC_LISTVIEWW,L"",WS_CHILD|LVS_REPORT|LVS_OWNERDATA,0,0,1,1,
+                            root,HMENU(INT_PTR(18)),nullptr,nullptr);
+    DWORD_PTR count=1;
+    bool visible=true;
+    const auto pid=GetCurrentProcessId();
+    require(root && list && archiveCount(root,pid,count,visible) && !visible && !count &&
+        !archiveCount(root,pid+1,count,visible),"Hidden archive ownership");
+    SendMessageW(list,LVM_SETITEMCOUNT,39,0);
+    require(archiveCount(root,pid,count,visible) && !visible && count==39,"Archive count refresh");
+    DestroyWindow(list);
+    require(!archiveCount(root,pid,count,visible),"Missing archive list");
+    DestroyWindow(root);
     std::cout<<"Walk: module sequence, categories and unique Console command OK\n";
 }
 class Walk {
@@ -78,7 +105,7 @@ class Walk {
     }
     // Read stable control structure and populated list/tree sizes without
     // including HWNDs, transient focus, redraw state or user-specific names.
-    bool paletteVisible=false;
+    bool paletteVisible=false,listingVisible=false;
     W controls(bool terrain=false){
         std::vector<W> shape;
         bool palette=false,summary=false;
@@ -165,9 +192,11 @@ class Walk {
         f.primaryRows=f.msg(h,TVM_GETCOUNT);
         require(f.primaryRows>0 && f.primaryRows<=500000,"Asset count");
         if(browse){
-            auto files=f.control(18,WC_LISTVIEWW);
-            f.panelUnits=f.msg(files,LVM_GETITEMCOUNT);
-            require(f.panelUnits<=500000,"Archive listing count");
+            f.target(f.frame);
+            DWORD_PTR count=0;
+            require(archiveCount(f.frame,f.pid,count,listingVisible),"Archive listing count");
+            f.panelUnits=count;
+            path+=listingVisible?L"/shown":L"/hidden";
         }
         return path+L"/"+std::to_wstring(f.primaryRows)+L"/"+std::to_wstring(f.panelUnits);
     }
@@ -210,6 +239,43 @@ class Walk {
         auto tick=GetTickCount64();
         auto begin=Clock::now();
         start();
+        // Creation may replace a child between enumeration and WM_GETCOUNT.
+        // On the private desktop only, retry the read-only sample and paint
+        // checkpoint. The command above is sent exactly once. Never catch
+        // a lost job, a user intervention, or an input/selection failure.
+        if(privateRun && (name==L"Overview Manager" || name==L"Terrain" || name==L"Console")){
+            const HWND owner=f.frame;
+            unsigned retries=0;
+            f.until([&]{
+                ++retries;
+                f.guard();
+                if(!belongs(owner,f.pid) || f.frame!=owner || f.activeFrame()!=owner ||
+                   !IsWindowVisible(owner) || !IsWindowEnabled(owner) || label(title(owner))!=name)return false;
+                try{
+                    f.target(owner);
+                    auto state=controls(name==L"Terrain");
+                    if(state.empty())return false;
+                    f.paint();
+                    auto ready=Clock::now();
+                    auto end=GetTickCount64();
+                    auto cpu=Snapshot::now(f.process);
+                    auto measuredPeak=f.peak;
+                    std::this_thread::sleep_for(200ms);
+                    f.target(owner);
+                    if(controls(name==L"Terrain")!=state)return false;
+                    f.target(owner);
+                    f.peak=measuredPeak;
+                    f.log<<"read_retries_"<<ascii(name)<<','<<(retries-1)<<'\n';
+                    if(name==L"Terrain"){
+                        f.log<<"terrain_palette_visible,"<<paletteVisible<<'\n';
+                        proof=paletteVisible?"terrain_palette":"terrain_controls_hidden_palette";
+                    }
+                    record(name,begin,tick,ready,end,state,proof,cpu);
+                    return true;
+                }catch(const Foreground::ChangingTarget&){return false;}
+            },name==L"Terrain"?45:20);
+            return;
+        }
         W value=sample(true);
         for(unsigned tries=0;;++tries){
             require(tries<8 && !value.empty(),"No stable sample");
@@ -227,6 +293,10 @@ class Walk {
                 if(name==L"Terrain"){
                     f.log<<"terrain_palette_visible,"<<paletteVisible<<'\n'<<std::flush;
                     proof=paletteVisible?"terrain_palette":"terrain_controls_hidden_palette";
+                }
+                if(name==L"Browse"){
+                    f.log<<"archive_list_visible,"<<listingVisible<<'\n'<<std::flush;
+                    proof=listingVisible?"asset_tree_and_list":"asset_tree_hidden_list";
                 }
                 record(name,begin,tick,ready,end,value,proof,cpu);return;
             }
