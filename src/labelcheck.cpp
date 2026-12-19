@@ -223,6 +223,47 @@ void bounds(){
     for(unsigned i=0;i<5;++i)runs.record(4,i*3,rect(3*i));
     check(!runs.find(4,0,value) && runs.find(4,12,value) && !runs.find(4,11,value),"range eviction");
 }
+void stage(){
+    accel17::Pool pool(1);
+    auto drain=[&]{pool.submit({},false,[]{return true;}).get();};
+    FirstBands bands;
+    bands.announce(50001);
+    check(!bands.observe(1),"invalid capacity");
+    bands.announce(1024);
+    check(!bands.observe(0) && !bands.observe(7),"invalid staged column");
+    for(unsigned i=1;i<=32;++i)check(bands.observe(i%2?1:4)==(i==32),"sampling");
+    bands.start(nullptr);
+    check(!bands.offered(),"cold submission");
+    bands.start(&pool);
+    drain();
+    check(bands.offered()==7 && !bands.take(5),"column inference");
+    for(unsigned i=0;i<7;++i){
+        auto page=bands.take(1);
+        check(page && page->slot(7,4,false) && !page->slot(7,3,false) &&
+              !page->slot(0,1,false)->generation,"unexpected column contents");
+    }
+    check(bands.taken()==7 && !bands.take(1),"double handoff");
+    bands.reset();
+    check(!bands.offered() && !bands.taken(),"stale telemetry");
+    CaptionPages pages;
+    pages.prepare(&pool,2);
+    drain();
+    auto label=pages.make(L"immutable label");
+    for(unsigned i=0;i<128;++i)pages.make(L"entry");
+    check(pages.taken()==2,"caption handoff");
+    pages.reset();
+    check(!pages.taken() && *label==L"immutable label","caption lifetime");
+
+    std::promise<void> release;
+    auto stalled=pool.submit({},true,[f=release.get_future()]{f.wait();return true;});
+    pages.prepare(&pool,2);
+    auto local=pages.make(L"immediate fallback");
+    auto used=pages.taken();
+    pages.reset();
+    release.set_value();
+    drain();
+    check(stalled.get() && !used && !pages.offered() && *local==L"immediate fallback","cancelled supply");
+}
 void bands(){
     accel17::Pool pool(1);
     BandRecycle cache;
@@ -388,6 +429,6 @@ void functional(){
 }
 }
 int main(){
-    try{capacity();reuse();moduleRows();siblings();cells();bounds();bands();directory();packedTree();functional();std::cout<<"OK offline functional checks\n";return 0;}
+    try{capacity();reuse();moduleRows();siblings();cells();bounds();stage();bands();directory();packedTree();functional();std::cout<<"OK offline functional checks\n";return 0;}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }

@@ -70,6 +70,12 @@ struct Grid {
 #ifdef SC2_V18
     opening018::BandRecycle::Pages pages{};
     std::unique_ptr<opening018::BandRecycle> recycler;
+    std::unique_ptr<opening018::FirstBands> fresh;
+    void finishBands(){
+        if(!fresh)return;
+        if(fresh->offered())catalog::sessionMark("data18-stage",int(fresh->taken()),fresh->offered());
+        fresh->reset();
+    }
     std::unique_ptr<opening018::RowBounds> bounds;
     unsigned boundsHits=0,boundsChecks=0;
 #else
@@ -277,10 +283,13 @@ struct Grid {
         auto& page=pages[i.iItem/128];
         if(!page && !create)return nullptr;
 #ifdef SC2_V18
+        if(fresh && create && fresh->observe(unsigned(i.iSubItem)))
+            fresh->start(accel17::available());
         if(!page && recycler){
             if(i.iItem>=384 && !accel17::available())accel17::requestRuntime();
             page=recycler->take();
         }
+        if(!page && fresh)page=fresh->take(unsigned(i.iSubItem));
 #endif
         if(!page)page=std::make_unique<Page>();
 #ifdef SC2_V18
@@ -362,11 +371,12 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
        p->display.ready()){
         if(auto rows=p->display.prepared())catalog::sessionMark("display18-ready",int(rows));
     }
-    if((p->labels || p->reuseDisplay || p->recycler) && (m==WM_PAINT || m==WM_SETFOCUS || m==WM_SHOWWINDOW || m==WM_DESTROY ||
+    if((p->labels || p->reuseDisplay || p->recycler || p->fresh) && (m==WM_PAINT || m==WM_SETFOCUS || m==WM_SHOWWINDOW || m==WM_DESTROY ||
        (m>=WM_KEYFIRST && m<=WM_KEYLAST) || (m>=WM_MOUSEFIRST && m<=WM_MOUSELAST))){
         if(p->labels)p->labels->bank.discardPrevious();
         if(p->reuseDisplay)p->display.boundary();
         if(p->recycler)p->recycler->boundary();
+        p->finishBands();
     }
     // A paint can end the initial query burst before any items arrive.
     // Only resume on a new native write while redraw remains suppressed.
@@ -402,6 +412,7 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
     if(m==WM_SETREDRAW){
         p->report();
 #ifdef SC2_V18
+        p->finishBands();
         if(p->fillEnabled){
             if(wp && p->categoryFill)p->finishOpening();
             if(!wp && !p->opening)p->startFontPass();
@@ -447,6 +458,10 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
 #endif
     if(!p->blocked)return pass();
 #ifdef SC2_V18
+    if(p->fresh && m==LVM_SETITEMCOUNT && !lp && wp>=1024 && wp<=50000){
+        p->fresh->announce(wp);
+        accel17::requestRuntime();
+    }
     if(p->capture && m==LVM_SETITEMCOUNT && !lp){
         p->display.announce(wp);
         if(p->display.needsPool())p->display.stage(accel17::requestRuntime());
@@ -752,6 +767,8 @@ static bool attach(HWND h,bool initial=false){
     }
     if(p->geometry && Grid::enabled(L"SC2_V18_DATA_RUNS"))
         p->bounds.reset(new(std::nothrow) opening018::RowBounds);
+    if(p->cells && Grid::enabled(L"SC2_V18_DATA_STAGE"))
+        p->fresh.reset(new(std::nothrow) opening018::FirstBands);
     if(p->cells && Grid::enabled(L"SC2_V18_DATA_BANDS"))
         p->recycler.reset(new(std::nothrow) opening018::BandRecycle);
     if(p->cells && Grid::enabled(L"SC2_V18_OPENING_POOL"))

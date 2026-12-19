@@ -1,8 +1,45 @@
 #pragma once
 #include "row_cells018.h"
-#include "scheduler17.h"
+#include "page_supply018.h"
 
 namespace opening018 {
+// The 98745 size announcement is a bound for speculative storage only.
+// Observe the actual subitems of the first rows before choosing columns.
+class FirstBands {
+    unsigned count=0,columns=0,writes=0;
+    bool started=false;
+    using Page=std::unique_ptr<RowBand>;
+    PageSupply<Page,128> supply;
+public:
+    void reset()noexcept{
+        supply.reset();
+        count=columns=writes=0;
+        started=false;
+    }
+    void announce(size_t rows)noexcept{
+        if(!count && rows>=1024 && rows<=50000)
+            count=(std::min)(128u,(unsigned(rows)+127)/128);
+    }
+    bool observe(unsigned column)noexcept{
+        if(started || !count || !column || column>6)return false;
+        columns|=1u<<column;
+        return ++writes%32==0;
+    }
+    void start(accel17::Pool* pool)noexcept{
+        if(!pool || started || !columns || !count)return;
+        started=true;
+        supply.start(pool,count-1,[mask=columns]{
+            auto page=std::make_unique<RowBand>();
+            for(unsigned c=1;c<=6;++c)if(mask&(1u<<c))page->slot(0,c,true);
+            return page;
+        });
+    }
+    unsigned offered()const noexcept{return supply.offered;}
+    unsigned taken()const noexcept{return supply.taken;}
+    Page take(unsigned column)noexcept{
+        return column && column<=6 && (columns&(1u<<column)) ? supply.take() : nullptr;
+    }
+};
 // The queue only sees retired, accelerator-owned storage. A ready batch
 // contains empty columns. Its old ordinals are never used as row identities.
 class BandRecycle {

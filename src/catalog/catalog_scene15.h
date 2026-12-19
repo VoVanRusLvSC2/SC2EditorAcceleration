@@ -32,6 +32,12 @@ struct Scene15 {
     opening018::Captions captions;
     opening018::CaptionPages pages;
     bool usePages=false;
+    unsigned stagePages=0;
+    void stageCaptions(accel17::Pool* pool){
+        if(!pool)return;
+        pages.prepare(pool,stagePages);
+        stagePages=0;
+    }
     unsigned pageLabels=0,packedLabels=0;
     accel17::Pool* lanes=nullptr;
     bool awaiting=false;
@@ -52,6 +58,10 @@ struct Scene15 {
             awaiting=!lanes;
             if(lanes)accel17::samplePressure(*lanes);
         }
+        if(usePages && accel17::option(L"SC2_V18_TREE_STAGE")){
+            stagePages=module==1?172u:34u;
+            stageCaptions(accel17::requestRuntime());
+        }
         phase.begin(lanes,module);
         // Hints only. Still accept arbitrary counts and normal dynamic growth.
         if(accel17::option(L"SC2_V18_RESERVE")){
@@ -65,6 +75,7 @@ struct Scene15 {
 #endif
     assets14::Label caption(unsigned i,unsigned p,std::wstring_view text){
 #ifdef SC2_V18
+        if(stagePages && !(i%64))stageCaptions(accel17::available());
         if(awaiting && !(i%64)){
             if(auto pool=accel17::available()){
                 lanes=pool;awaiting=false;
@@ -345,6 +356,9 @@ struct Scene15 {
                 if(usePages)sessionMark(module==1?"layout18-pages":"trigger18-pages",int(pageLabels));
                 if(packedLabels)sessionMark(module==1?"layout18-packed":"trigger18-packed",
                                              int(packedLabels),captions.queued());
+                if(pages.offered())sessionMark(module==1?"layout18-stage":"trigger18-stage",
+                                              int(pages.taken()),pages.offered());
+                stagePages=0;
                 usePages=false;pages.reset();
                 if(lanes || awaiting){
                     sessionMark(module==1?"layout18-captions":"trigger18-captions",int(captions.hits),captions.submitted);
@@ -491,8 +505,10 @@ struct Scene15 {
             heightWrites=hiddenHeights=previousLookups=previousHits=0;
             // A native DeleteAll on an empty control can precede its first
             // real insert. It should not turn off the selected page mode.
-            if(!slots.empty())usePages=false;
-            captions.clear();pages.reset();pageLabels=packedLabels=0;
+            if(!slots.empty()){
+                usePages=false;stagePages=0;pages.reset();
+            }
+            captions.clear();pageLabels=packedLabels=0;
 #endif
             base+=2*(slots.size()+1);
 #ifdef SC2_V18

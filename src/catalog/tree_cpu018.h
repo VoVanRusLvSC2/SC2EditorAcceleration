@@ -1,4 +1,5 @@
 #pragma once
+#include "page_supply018.h"
 #include <array>
 #include <cstdint>
 #include <cstddef>
@@ -59,13 +60,20 @@ public:
 class CaptionPages {
     using Page=std::array<std::wstring,128>;
     std::shared_ptr<Page> current;
+    PageSupply<std::shared_ptr<Page>,172> supply;
     unsigned used=0;
 public:
     using Label=std::shared_ptr<const std::wstring>;
-    void reset(){current.reset();used=0;}
+    void prepare(accel17::Pool* pool,unsigned pages)noexcept{
+        supply.start(pool,pages,[]{return std::make_shared<Page>();});
+    }
+    unsigned offered()const noexcept{return supply.offered;}
+    unsigned taken()const noexcept{return supply.taken;}
+    void reset(){current.reset();used=0;supply.reset();}
     Label make(std::wstring_view value){
         if(!current || used==current->size()){
-            current=std::make_shared<Page>();
+            auto page=supply.take();
+            current=page?std::move(page):std::make_shared<Page>();
             used=0;
         }
         auto& slot=(*current)[used];

@@ -53,6 +53,7 @@ void grid(){
     accel17::published.store(&pool);
     SetEnvironmentVariableW(L"SC2_V16_CELLS",L"1");
     SetEnvironmentVariableW(L"SC2_V18_DATA_BANDS",L"1");
+    SetEnvironmentVariableW(L"SC2_V18_DATA_STAGE",L"1");
     SetEnvironmentVariableW(L"SC2_V17_DATA_VISIBLE",L"1");
     SetEnvironmentVariableW(L"SC2_V17_DATA_AUDIT",L"0");
     SetEnvironmentVariableW(L"SC2_V18_DATA_RUNS",L"1");
@@ -76,15 +77,22 @@ void grid(){
     };
     SendMessageW(h,WM_SETREDRAW,FALSE,0);
     item.iSubItem=1;item.pszText=const_cast<wchar_t*>(L"before");
+    require(state->fresh!=nullptr,"no stage flag");
+    SendMessageW(h,LVM_SETITEMCOUNT,1024,0);
     require(ListView_SetItem(h,&item)!=0,"initial cell");
+    for(int i=1;i<32;++i)require(state->slot(item)!=nullptr,"sample");
+    pool.submit({},false,[]{return true;}).get();
+    require(state->fresh->offered()==7,"count hint missed");
     for(int i=1;i<8;++i){
         item.iItem=i*128;
         auto slot=state->slot(item);
         slot->assign(L"after",{});slot->generation=state->generation;
     }
+    require(state->fresh->taken()==7,"background pages unused");
+    read(1,L"before");
     SendMessageW(h,WM_SETREDRAW,TRUE,0);
     pool.submit({},false,[]{return true;}).get();
-    require(!state->pages[0],"detachment");
+    require(!state->pages[0] && !state->fresh->offered(),"detachment");
     SendMessageW(h,WM_SETREDRAW,FALSE,0);
     item.iItem=0;item.pszText=const_cast<wchar_t*>(L"after");
     require(ListView_SetItem(h,&item) && state->recycler->recycled==1,"reuse of detached band");
@@ -114,7 +122,13 @@ void grid(){
     accel17::published.store(nullptr);
 }
 void verify(bool layout,bool enabled){
+    accel17::Pool pool(1);
+    accel17::published.store(&pool);
     TestTree t(layout,enabled);
+    if(enabled){
+        TreeView_DeleteAllItems(t.h);
+        pool.submit({},false,[]{return true;}).get();
+    }
     auto root=t.add(TVI_ROOT,L"folder");
     auto first=t.add(root,L"first");
     auto last=t.add(root,L"last");
@@ -124,6 +138,7 @@ void verify(bool layout,bool enabled){
             TreeView_GetPrevSibling(t.h,middle)==first &&
             !TreeView_GetPrevSibling(t.h,first),"sibling order");
     if(enabled){
+        require(view->pages.taken()==1,"missing prebuilt page on first tree");
         require(view->created==1 && view->previousHits==3,"unnecessary siblings");
         auto& m=*view->model;
         require(m.handleAt(0)==root && m.handleAt(2)==last && m.handleAt(3)==middle && !m.handleAt(4),
@@ -161,6 +176,7 @@ void verify(bool layout,bool enabled){
         require(replacement!=root && !view->owns(last) && view->model->handleAt(2)==grandchild &&
                 view->depthAt(2)==2,"recycled handle or parent");
     }
+    accel17::published.store(nullptr);
 }
 }
 int main(){
@@ -168,7 +184,7 @@ int main(){
         INITCOMMONCONTROLSEX init{sizeof(init),ICC_TREEVIEW_CLASSES|ICC_LISTVIEW_CLASSES};
         require(InitCommonControlsEx(&init)!=FALSE,"common controls");
         for(auto name:{L"SC2_V17_LAYOUT_TREE",L"SC2_V17_TRIGGER_TREE",L"SC2_V18_READS",
-                       L"SC2_V18_TREE_PREV",L"SC2_V18_TRIGGER_HEIGHT"})
+                       L"SC2_V18_TREE_PREV",L"SC2_V18_TRIGGER_HEIGHT",L"SC2_V18_TREE_PAGES",L"SC2_V18_TREE_STAGE"})
             SetEnvironmentVariableW(name,L"1");
         for(auto name:{L"SC2_V18_CAPTIONS",L"SC2_V18_METRICS",L"SC2_V18_TREE_INSERTS",L"SC2_V18_TREE_PARAMS"})
             SetEnvironmentVariableW(name,L"0");
