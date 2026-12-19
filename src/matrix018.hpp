@@ -24,6 +24,7 @@ inline int matrix(const Maps& maps,std::vector<Pair> pairs,std::ostream& out){
     for(const auto& p:pairs){
         auto& a=p[0];auto& b=p[1];
         for(auto& log:p){
+            require(log.count("action_proof"),"Missing first-action proof in matrix");
             validate(log);
             require(sha(log.at("sample_sha256")) && maps.count(log.at("map_sha256")),"Unknown fixture or digest");
             auto category=log.at("scenario")=="Models" || log.at("scenario")=="Actors";
@@ -81,6 +82,29 @@ inline int matrix(const Maps& maps,std::vector<Pair> pairs,std::ostream& out){
        <<" target_missed="<<miss<<" gate_eligible=0\n";
     return regression?4:incomplete?5:miss?6:0;
 }
+inline std::vector<Pair> readSeries(const Maps& maps,const Path& root){
+    std::vector<Pair> pairs;
+    auto add=[&](const Path& folder,const std::string& expected){
+        Pair pair{read(folder/L"original"),read(folder/L"candidate")};
+        if(!expected.empty())for(auto& arm:pair)
+            require(arm.at("map_sha256")==expected,"Wrong fixture in suite");
+        pairs.push_back(std::move(pair));
+    };
+    for(const auto& entry:fs::directory_iterator(root)){
+        if(!entry.is_directory())continue;
+        auto map=std::find_if(maps.begin(),maps.end(),[&](const auto& m){
+            return entry.path().filename()==Path(m.second);
+        });
+        if(map==maps.end())add(entry.path(),{});
+        else{
+            const auto before=pairs.size();
+            for(auto& child:fs::directory_iterator(entry.path()))
+                if(child.is_directory())add(child.path(),map->first);
+            require(before!=pairs.size(),"Empty fixture suite");
+        }
+    }
+    return pairs;
+}
 inline int matrixFolders(const Path& fixtures,const Path& root){
     Maps maps;
     for(auto name:{"DustlineJunction","NightfallEvacuation","DangerZone"}){
@@ -89,11 +113,6 @@ inline int matrixFolders(const Path& fixtures,const Path& root){
         require(bool(lock),"Unreadable fixture");
         maps.emplace(digest(lock.value),name);
     }
-    std::vector<Pair> pairs;
-    for(const auto& entry:fs::directory_iterator(root)){
-        if(!entry.is_directory())continue;
-        pairs.push_back({read(entry.path()/L"original"),read(entry.path()/L"candidate")});
-    }
-    return matrix(maps,std::move(pairs),std::cout);
+    return matrix(maps,readSeries(maps,root),std::cout);
 }
 }

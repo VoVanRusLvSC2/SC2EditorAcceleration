@@ -72,7 +72,35 @@ inline void sameCandidate(const Log& a,const Log& b){
     for(auto key:{"runner_sha256","dll_sha256","extension","workers","mode","features"})
         require(a.count(key)==b.count(key) && (!a.count(key) || a.at(key)==b.at(key)),"Mixed candidates");
 }
+// Only primary trials can supply evidence for the three-map window matrix.
+// The ordinary pilot reader remains available for archived, older logs.
+inline void openingProof(const Log& r){
+    require(r.count("action_proof") && r.at("action_proof")=="1" &&
+            r.at("isolated")=="0" && r.at("diagnostic")=="0","No primary action proof");
+    checkBinding(r,r.at("mode")!="Original" && !launcherOnly(r));
+    require(r.count("runner_sha256") && r.at("runner_sha256").size()==64 &&
+            r.at("runner_sha256").find_first_not_of("0123456789abcdef")==std::string::npos,"Invalid runner");
+    auto integral=[&](const char* key,double limit){
+        auto v=number(r,key);
+        require(v==std::floor(v) && v<=limit,"Bad count");
+        return v;
+    };
+    auto tree=r.at("scenario")=="UI" || r.at("scenario")=="Triggers";
+    auto levels=integral("expanded_levels",4);
+    require(tree?levels>0:levels==0,"Invalid branch evidence");
+    require(integral("primary_rows",500000)>levels && integral("panel_units",4294967295.0)>0,
+            "Missing selected content or panel");
+    if(r.at("scenario")=="Triggers")
+        require(integral("trigger_active_panels",2)>0,"No active Trigger panel");
+    const auto selected=number(r,"selection_checkpoint_ms"),draw=number(r,"composition_ms");
+    require(number(r,"reply_ms")<=selected && std::abs(selected+draw-number(r,"action_ms"))<0.01,
+            "Missing selection or composition time");
+    require(number(r,"module_begin_tick")>0 &&
+            number(r,"module_begin_tick")<=number(r,"action_begin_tick") &&
+            number(r,"action_begin_tick")<=number(r,"action_end_tick"),"Invalid command interval");
+}
 inline void validate(const Log& r){
+    if(r.count("action_proof"))openingProof(r);
     require(!r.count("diagnostic") || r.at("diagnostic")=="0","Diagnostic timings excluded");
     if(r.count("ui_messages")){
         auto warnings=r.at("ui_messages");
@@ -165,8 +193,9 @@ inline void validate(const Log& r){
 inline void same(const Log& a,const Log& b){
     for(auto key:{"scenario","map_sha256","sample_sha256","editor_sha256"})
         require(a.at(key)==b.at(key),"Different document, scenario or result");
-    for(auto key:{"runner_sha256","ui_messages","ui_message_count","ui_message_sha256"})
-        require(a.count(key)==b.count(key) && (!a.count(key) || a.at(key)==b.at(key)),"Different editor warnings");
+    for(auto key:{"runner_sha256","ui_messages","ui_message_count","ui_message_sha256",
+                  "action_proof","primary_rows","panel_units","expanded_levels"})
+        require(a.count(key)==b.count(key) && (!a.count(key) || a.at(key)==b.at(key)),"Different runner, warnings or selected content");
     if(a.at("scenario")=="Models" || a.at("scenario")=="Actors")
         require(a.at("initial_sha256")==b.at("initial_sha256"),"Units mismatch");
 }

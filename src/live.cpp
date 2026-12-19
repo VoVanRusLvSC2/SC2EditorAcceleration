@@ -182,6 +182,8 @@ struct Foreground {
     Snapshot previous{};
     double peak=0;
     Time sampled{};
+    uint64_t primaryRows=0,panelUnits=0;
+    unsigned expanded=0;
     HWND activeFrame()const{
         if(privateName.empty())return GetForegroundWindow();
         struct Frames {DWORD pid;HWND top=nullptr;bool failed=false;};
@@ -303,9 +305,10 @@ struct Foreground {
         require(DwmFlush()==S_OK,"No composition checkpoint");
         target(frame);
     }
-    W listSample(HWND h){
+    W listSample(HWND h,uint64_t* observed=nullptr){
         auto count=msg(h,LVM_GETITEMCOUNT);
         require(count>0 && count<=500000,"Invalid list count");
+        if(observed)*observed=uint64_t(count);
         W out=std::to_wstring(count);
         Accessible access(h);
         for(auto i:{1,int(count/2+1),int(count)}){
@@ -325,7 +328,7 @@ struct Foreground {
             until([&]{return control(2025,WC_LISTVIEWW)!=nullptr;},15);
             table=control(1025,WC_LISTVIEWW);
         }
-        auto rows=listSample(table);
+        auto rows=listSample(table,&primaryRows);
         if(select){
             Accessible access(table);
             target(table);
@@ -338,7 +341,7 @@ struct Foreground {
         };
         if(select)until(ready,12);
         require(ready(),"No selected object or fields");
-        return rows+L"/"+listSample(control(2025,WC_LISTVIEWW));
+        return rows+L"/"+listSample(control(2025,WC_LISTVIEWW),&panelUnits);
     }
     W tree(bool select){
         auto h=control(18,WC_TREEVIEWW);
@@ -346,6 +349,7 @@ struct Foreground {
         Accessible access(h);
         auto node=msg(h,TVM_GETNEXTITEM,TVGN_ROOT);
         W path;
+        expanded=0;panelUnits=0;
         for(int depth=0;depth<5;++depth){
             require(node!=0,"Missing root");
             auto id=msg(h,TVM_MAPHTREEITEMTOACCID,WPARAM(node));
@@ -356,15 +360,21 @@ struct Foreground {
             if(select && !(msg(h,TVM_GETITEMSTATE,WPARAM(node),TVIS_EXPANDED)&TVIS_EXPANDED))
                 msg(h,TVM_EXPAND,TVE_EXPAND,node);
             require((msg(h,TVM_GETITEMSTATE,WPARAM(node),TVIS_EXPANDED)&TVIS_EXPANDED)!=0,"Branch did not open");
+            ++expanded;
             node=next;
         }
         if(select)msg(h,TVM_SELECTITEM,TVGN_CARET,node);
         require(msg(h,TVM_GETNEXTITEM,TVGN_CARET)==node,"Tree selection lost");
-        path+=L"/"+std::to_wstring(msg(h,TVM_GETCOUNT));
+        auto nodes=msg(h,TVM_GETCOUNT);
+        require(nodes>0 && nodes<=500000,"Invalid tree count");
+        primaryRows=uint64_t(nodes);
+        path+=L"/"+std::to_wstring(nodes);
         if(scenario==L"UI"){
             auto doc=control(19,L"Scintilla");
-            require(doc && msg(doc,2006)>0,"Empty Layout document");
-            path+=L"/"+std::to_wstring(msg(doc,2006));
+            auto length=doc?msg(doc,2006):0;
+            require(length>0,"Empty Layout document");
+            panelUnits=uint64_t(length);
+            path+=L"/"+std::to_wstring(length);
         }else{
             unsigned visible=0;
             for(auto id:{28,38}){
@@ -378,9 +388,10 @@ struct Foreground {
                 DWORD_PTR count=0;
                 require(SendMessageTimeoutW(other,TVM_GETCOUNT,0,0,SMTO_ABORTIFHUNG|SMTO_ERRORONEXIT,2000,&count)
                         && count<500000,"Trigger panel timeout");
-                if(shown && IsWindowEnabled(other))++visible;
+                const bool active=shown && IsWindowEnabled(other);
+                if(active){++visible;panelUnits+=count;}
                 if(select)log<<"trigger_"<<id<<"_visible,"<<shown<<"\ntrigger_"<<id<<"_rows,"<<count<<'\n'<<std::flush;
-                path+=L"/"+std::to_wstring(id)+(shown?L"v":L"h")+std::to_wstring(count);
+                path+=L"/"+std::to_wstring(id)+(active?L"v":shown?L"d":L"h")+std::to_wstring(count);
             }
             if(select)log<<"trigger_active_panels,"<<visible<<'\n';
             require(visible || !privateName.empty(),"No visible companion panel");
@@ -550,10 +561,14 @@ struct Foreground {
             }
             require(frameReady(module),"Lost module during validation");
             auto check=hierarchy?tree(false):data(false);
-            if(check==evidence)break;
+            // A stable empty companion is not a ready editing panel.
+            // Diagnostic observations on private desktops remain diagnostic.
+            if(check==evidence && (panelUnits || !privateName.empty()))break;
             require(attempt<5,"Unstable content");
             evidence=std::move(check);
         }
+        log<<"action_proof,1\nprimary_rows,"<<primaryRows<<"\npanel_units,"<<panelUnits
+           <<"\nexpanded_levels,"<<expanded<<'\n';
         log<<"ui_messages,"<<messages<<'\n';
         log<<"selection_checkpoint_ms,"<<selected<<"\ncomposition_ms,"<<action-selected<<'\n';
         Cost::capture(process,frame,pid).emit(log,"action");

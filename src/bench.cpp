@@ -78,10 +78,19 @@ void verifyMatrix(){
         if(a["scenario"]=="Actors" || a["scenario"]=="Models"){
             a["initial_sha256"]=std::string(64,'f');a["data_before_ms"]="4";
         }
+        a["action_proof"]="1";a["diagnostic"]="0";a["isolated"]="0";
+        a["runner_sha256"]=std::string(64,'e');a["extension_ready"]="0";
+        a["primary_rows"]="10";a["panel_units"]="5";
+        a["expanded_levels"]=a["scenario"]=="Triggers" || a["scenario"]=="UI"?"1":"0";
+        a["trigger_active_panels"]="1";a["module_begin_tick"]="1";
+        a["action_begin_tick"]="2";a["action_end_tick"]="3";
+        a["selection_checkpoint_ms"]="19";a["composition_ms"]="1";
         auto b=a;
+        b["extension_ready"]="1";
         b["features"]="test";b["workers"]="2";b["dll_sha256"]=std::string(64,'d');
         b["mode"]="Experimental";b["extension"]="1";b["activated"]="1";
         b["action_ms"]=name=="a"?"20":name=="b"?"10":"5";
+        b["selection_checkpoint_ms"]=std::to_string(std::stoi(b["action_ms"])-1);
         a["start_utc"]=std::to_string(stampId+i%2);b["start_utc"]=std::to_string(stampId+1-i%2);
         stampId+=2;
         pairs.push_back({a,b});
@@ -110,7 +119,7 @@ void verifyMatrix(){
     try{matrix(maps,mixed,result);}catch(const std::invalid_argument&){refused=true;}
     check(refused,"Non-alternating matrix");
     auto slow=pairs;
-    for(auto& p:slow)if(p[1].at("action_ms")=="10")p[1]["action_ms"]="11";
+    for(auto& p:slow)if(p[1].at("action_ms")=="10"){p[1]["action_ms"]="11";p[1]["selection_checkpoint_ms"]="10";}
     check(matrix(maps,slow,result)==6,"Missed individual target");
     pairs.pop_back();
     check(matrix(maps,pairs,result)==5,"Missing pair");

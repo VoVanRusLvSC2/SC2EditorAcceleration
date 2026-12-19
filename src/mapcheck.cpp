@@ -1,6 +1,6 @@
-// Short functional checks, one empty temporary path for plan validation.
+// Short functional checks using one empty temporary fixture and two tiny CSV logs.
 // No editor, map reader, installation access or disk preloads.
-#include "compare.hpp"
+#include "matrix018.hpp"
 using namespace app;
 namespace {
 void check(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
@@ -60,6 +60,62 @@ void preloads(){
     pilot::validate(log);
     reject("preload_map_regions","0");
     reject("local_grid","0");
+}
+void proof(){
+    using namespace pilot;
+    const auto key=std::string(64,'a');
+    Log a={{"complete","1"},{"unchanged","1"},{"editor_sha256",supported},
+        {"scenario","Triggers"},{"map_sha256",key},{"sample_sha256",std::string(64,'b')},
+        {"load_ok","1"},{"load_peak_pct","25"},{"reply_ms","1"},{"text_ms","10"},{"action_ms","2"},
+        {"workflow_ms","14"},{"mode","Original"},{"extension","0"},{"features",""},
+        {"workers","0"},{"extension_ready","0"},{"runner_sha256",std::string(64,'c')},
+        {"action_proof","1"},{"primary_rows","4"},{"panel_units","2"},{"expanded_levels","1"},
+        {"trigger_active_panels","1"},{"isolated","0"},{"diagnostic","0"},{"start_utc","100"},
+        {"module_begin_tick","4"},{"action_begin_tick","4"},{"action_end_tick","7"},
+        {"selection_checkpoint_ms","1.75"},{"composition_ms","0.25"}};
+    validate(a);
+    for(auto field:{"panel_units","trigger_active_panels","expanded_levels","composition_ms","action_end_tick"}){
+        auto bad=a;
+        bad[field]="0";
+        bool refused=false;
+        try{validate(bad);}catch(const std::invalid_argument&){refused=true;}
+        check(refused,"incomplete action");
+    }
+    auto b=a;
+    b["mode"]="Experimental";b["extension"]="1";b["extension_ready"]="1";
+    b["activated"]="1";b["features"]="trigger-tree ";b["workers"]="2";
+    b["dll_sha256"]=std::string(64,'d');b["start_utc"]="200";
+    validate(b);
+    auto root=binary()/(L"proof-mapcheck-"+std::to_wstring(GetCurrentProcessId()));
+    check(fs::create_directory(root),"temporary proof folder");
+    auto folder=root/"DustlineJunction"/"Triggers-1";
+    auto save=[&](const char* arm,const Log& rows){
+        check(fs::create_directories(folder/arm),"temporary arm");
+        std::ofstream out(folder/arm/"trial.csv");
+        out<<"key,value\n";
+        for(auto& row:rows)out<<row.first<<','<<row.second<<'\n';
+        out.close();
+        check(bool(out),"temporary proof file");
+    };
+    save("original",a);save("candidate",b);
+    Maps maps={{key,"DustlineJunction"},{std::string(64,'e'),"NightfallEvacuation"},
+               {std::string(64,'f'),"DangerZone"}};
+    auto pairs=readSeries(maps,root);
+    check(pairs.size()==1 && readSeries(maps,folder.parent_path()).size()==1,"nested and flat matrix");
+    std::ostringstream result;
+    check(matrix(maps,pairs,result)==5,"one pair passed full matrix");
+    bool refused=false;
+    pairs[0][1].erase("action_proof");
+    try{matrix(maps,pairs,result);}catch(const std::invalid_argument&){refused=true;}
+    check(refused,"missing action proof");
+    std::swap(maps.at(key),maps.at(std::string(64,'e')));
+    refused=false;
+    try{readSeries(maps,root);}catch(const std::invalid_argument&){refused=true;}
+    check(refused,"misfiled trial");
+    for(auto arm:{"original","candidate"}){
+        fs::remove(folder/arm/"trial.csv");fs::remove(folder/arm);
+    }
+    fs::remove(folder);fs::remove(folder.parent_path());fs::remove(root);
 }
 void binding(){
     pilot::Log log={{"complete","1"},{"unchanged","1"},{"editor_sha256",supported},
@@ -243,6 +299,6 @@ void ranges(){
 }
 }
 int main(){
-    try{preloads();binding();scope();startupPoll();manifest();ranges();std::cout<<"OK offline map checks\n";return 0;}
+    try{preloads();proof();binding();scope();startupPoll();manifest();ranges();std::cout<<"OK offline map checks\n";return 0;}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }
