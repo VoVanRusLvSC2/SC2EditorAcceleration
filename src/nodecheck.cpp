@@ -7,6 +7,42 @@
 #pragma comment(linker,"/manifestdependency:\"type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
 namespace {
 using namespace app;
+void accounting(){
+    accel17::Pool pool(1);
+    SetEnvironmentVariableW(L"SC2_V18_METRICS",L"1");
+    opening018::Phase phase;
+    for(bool cold:{true,false}){
+        accel17::published.store(cold?nullptr:&pool);
+        // No sleep or frame loop. Simulate an earlier tick in this test
+        // because a one-item job can finish within the system clock tick.
+        phase.begin(nullptr,4);
+        require(phase.phase==4 && phase.start.total,"phase start");
+        --phase.start.total;
+        if(cold)accel17::published.store(&pool);
+        pool.submit({},true,[]{return 1;}).get();
+        // Wait until the first job's accounting is published. The marker
+        // for the next job is posted on the same single-worker FIFO.
+        std::promise<void> release;
+        auto gate=release.get_future().share();
+        std::promise<void> entered;
+        auto ready=entered.get_future();
+        auto fence=pool.submit({},true,[&entered,gate]{entered.set_value();gate.wait();return 1;});
+        ready.wait();
+        uint64_t completed=UINT64_MAX;
+        phase.end([&](const char* key,int id,uint64_t n){
+            if(id==4 && std::string_view(key)=="phase18-jobs")completed=n;
+        });
+        release.set_value();
+        fence.get();
+        require(completed==1,"wrong per-category worker count");
+        // Use a fresh baseline only after the fence itself has retired.
+        const auto limit=GetTickCount64()+2000;
+        while(pool.metrics().running && GetTickCount64()<limit)Sleep(1);
+        require(!pool.metrics().running,"fence retirement");
+    }
+    accel17::published.store(nullptr);
+    SetEnvironmentVariableW(L"SC2_V18_METRICS",L"0");
+}
 struct TestTree {
     HWND owner=nullptr,h=nullptr;
     TestTree(bool layout,bool enabled){
@@ -196,6 +232,7 @@ int main(){
         SetEnvironmentVariableW(L"SC2_V18_RESERVE",L"0");
         verify(false,true);
         verify(true,true);
+        accounting();
         grid();
         std::cout<<"OK message-only tree and list checks\n";
         return 0;

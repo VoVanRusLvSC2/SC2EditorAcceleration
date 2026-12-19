@@ -139,6 +139,7 @@ struct Grid {
     std::unique_ptr<FillLabels> labels;
     void startFontPass(){
         categoryFill=opening=true;
+        phase.begin(nullptr,4);
         fontHits=queries=changes=writes=0;
         font=0;++fontEpoch;
     }
@@ -151,6 +152,7 @@ struct Grid {
         if(!opening)return;
         opening=false;font=0;++fontEpoch;
         if(categoryFill){
+            phase.end(catalog::sessionMark);
             if(queries)catalog::sessionMark("data18-category-font",int(fontHits),queries);
             categoryFill=false;
             return;

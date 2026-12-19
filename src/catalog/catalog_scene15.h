@@ -58,11 +58,11 @@ struct Scene15 {
             awaiting=!lanes;
             if(lanes)accel17::samplePressure(*lanes);
         }
+        phase.begin(lanes,module);
         if(usePages && accel17::option(L"SC2_V18_TREE_STAGE")){
             stagePages=module==1?172u:34u;
             stageCaptions(accel17::requestRuntime());
         }
-        phase.begin(lanes,module);
         // Hints only. Still accept arbitrary counts and normal dynamic growth.
         if(accel17::option(L"SC2_V18_RESERVE")){
             auto n=module==1?22000u:4300u;

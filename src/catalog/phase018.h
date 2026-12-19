@@ -42,14 +42,21 @@ struct Phase {
     accel17::Pool* pool=nullptr;
     unsigned phase=0;
     void begin(accel17::Pool* p,unsigned id){
-        pool=p;
-        if(accel17::option(L"SC2_V18_METRICS") && start.read(p))phase=id;
+        phase=0;
+        if(!accel17::option(L"SC2_V18_METRICS"))return;
+        // A pre-existing pool has lifetime counters. Capture its baseline
+        // even if this particular control hasn't requested a worker yet.
+        start={};
+        pool=p?p:accel17::available();
+        if(start.read(pool))phase=id;
     }
     template<class Mark> void end(Mark mark){
         if(!phase)return;
         int id=int(phase);
         phase=0;
         Sample now;
+        // A cold pool can be published between begin and the first paint.
+        if(!pool)pool=accel17::available();
         if(!now.read(pool) || now.total<=start.total)return;
         auto delta=now.total-start.total,own=now.process-start.process;
         auto ui=now.ui-start.ui,workers=now.pool.cpu-start.pool.cpu;
@@ -60,7 +67,10 @@ struct Phase {
         mark("phase18-end-mhz",id,now.freq.mhz);
         mark("phase18-limit-mhz",id,now.freq.limit);
         mark("phase18-cycles",id,now.pool.cycles-start.pool.cycles);
-        if(pool){
+        mark("phase18-jobs",id,now.pool.completed-start.pool.completed);
+        // Categories have different row counts. Don't treat Models after
+        // Units as a regression of the same operation.
+        if(pool && id>0 && id<=3){
             static thread_local uint64_t prior[4]{};
             auto duration=now.wall-start.wall;
             auto& prev=prior[id];
