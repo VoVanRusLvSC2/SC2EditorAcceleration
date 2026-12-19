@@ -2,6 +2,7 @@
 #include "reports019.hpp"
 #include "archive019.hpp"
 #include "data_checks019.hpp"
+#include "population_checks019.hpp"
 #include "catalog/trees019.h"
 #include "catalog/dependencies019.h"
 #include "catalog/routes019.h"
@@ -122,6 +123,7 @@ int wmain(int argc,wchar_t** argv){
         if(workers>8)require(env(L"SC2_V18_STABLE_HOST")==L"1","Wide experiments paused");
         accel17::Pool pool(workers,32,workers==8);
         checkData(pool);
+        PopulationReplay19::run(pool);
         checkTrees(pool);
         checkMap(pool);
         auto schema=env(L"SC2_SCHEMA19");
