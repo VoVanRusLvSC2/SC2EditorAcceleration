@@ -1,6 +1,6 @@
 # SC2 Editor Acceleration 0.19 Preview · C++17 x64
 
-[Оригинал и 0.19 на Dustline Junction](evidence-019/WALK_RU.md) · [Сравнение времени открытия по архивным парам](evidence-019/WINDOWS_RU.md) · [Новые алгоритмы и проверки 0.19](evidence-019/FILL_RU.md) · [Первый отчёт 0.19](evidence-019/REPORT_RU.md)
+[Дополнительные окна и разброс времени](evidence-019/WALK_TAIL_RU.md) · [Оригинал и 0.19 на Dustline Junction](evidence-019/WALK_RU.md) · [Сравнение времени открытия по архивным парам](evidence-019/WINDOWS_RU.md) · [Новые алгоритмы и проверки 0.19](evidence-019/FILL_RU.md) · [Первый отчёт 0.19](evidence-019/REPORT_RU.md)
 
 На этой ветке сборка 0.19 создаётся отдельно через `build019.cmd` в `L:\SC2_Acceleration\P279\0.19\preview-walk`. Снимки исследовательских схем восстанавливает `schema019.ps1`. Для проверки используйте `bench019.cmd verify`.
 
