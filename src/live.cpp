@@ -79,6 +79,12 @@ bool equal(const W& name,const W& key){
     if(key==L"Actors")return name==L"Актёры" || name==L"Актеры" || name==L"Акторы" || name==L"Действующие лица";
     if(key==L"Models")return name==L"Модели";
     if(key==L"Table View")return name==L"Таблица" || name==L"Табличный вид";
+    if(key==L"XML View")return name==L"XML" || name==L"Просмотр XML" || name==L"Вид XML";
+    if(key==L"Effects")return name==L"Эффекты";
+    if(key==L"Abilities")return name==L"Способности";
+    if(key==L"Behaviors")return name==L"Поведения" || name==L"Модели поведения";
+    if(key==L"Weapons")return name==L"Оружие";
+    if(key==L"Validators")return name==L"Валидаторы";
     return false;
 }
 void scan(HMENU menu,const W& key,int depth,bool module,std::vector<UINT>& ids){
@@ -455,15 +461,19 @@ struct Foreground {
         return true;
     }
     bool closing=false;
-    void closeOwned(){
+    void closeOwned(bool walk=false){
         closing=true;
-        for(int i=0;i<3;++i){
+        for(int i=0;i<(walk?14:3);++i){
             if(WaitForSingleObject(process,300)!=WAIT_TIMEOUT)return;
             guard();
             frame=activeFrame();
             auto t=title(frame),app=label(t);
-            require((app==L"Text" || app==L"Data" || app==L"UI" || app==L"Triggers") &&
-                    confirmed(t,app) && t.find(L'*')==W::npos,"Unexpected window, leaving open");
+            const bool extra=walk && (app==L"Import" || app==L"AI" || app==L"Overview Manager" ||
+                app==L"Cutscenes" || app==L"Terrain");
+            const bool documentWindow=(extra || app==L"Text" || app==L"Data" || app==L"UI" || app==L"Triggers") &&
+                confirmed(t,app);
+            require((documentWindow || (walk && (app==L"Console" || app==L"Browse"))) &&
+                    t.find(L'*')==W::npos,"Unexpected window, leaving open");
             target(frame);
             require(PostMessageW(frame,WM_CLOSE,0,0)!=FALSE,"Cannot request close");
             if(frame==source){
@@ -486,7 +496,7 @@ struct Foreground {
         auto path=name.substr(at+4,end-at-4);
         return lower(Path(path.substr(0,path.find(L" > "))).filename().wstring())==L"seed.sc2map";
     }
-    void execute(HANDLE child,DWORD id,Time start,FrameBinding* binding){
+    void prepare(HANDLE child,DWORD id,Time start,FrameBinding* binding){
         process=child;pid=id;previous=Snapshot::now(child);sampled=Clock::now();
         log<<"pid,"<<pid<<"\nextension,"<<bool(binding)<<'\n'<<std::flush;
         log<<"observer_ms,"<<ms(start)<<'\n';
@@ -518,6 +528,9 @@ struct Foreground {
         paint();
         log<<"text_ms,"<<ms(start)<<'\n'<<std::flush;
         Cost::capture(process,frame,pid).emit(log,"text");
+    }
+    void execute(HANDLE child,DWORD id,Time start,FrameBinding* binding){
+        prepare(child,id,start,binding);
         const bool categoryTest=scenario==L"Actors" || scenario==L"Models";
         const bool hierarchy=scenario==L"UI" || scenario==L"Triggers";
         const W module=categoryTest?L"Data":scenario;
@@ -815,12 +828,13 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
                     auto event=row.substr(start+1,end-start-1);
                     require(event!="scene-failure" && event!="visible17-mismatch","Module failure");
 #ifdef SC2_V19
-                    require(event!="route19-mismatch" && event!="width19-mismatch","0.19 verification mismatch");
+                    require(event!="route19-mismatch" && event!="width19-mismatch" &&
+                            event!="data19-count-mismatch","0.19 verification mismatch");
                     if(event=="route19-verified"){
                         require(row.substr(end+1)=="95,0","Unexpected route manifest");
                         out<<"verified_routes,95\n";
                     }
-                    if(event=="layout19-check" || event.rfind("trigger19-",0)==0)
+                    if(event=="layout19-check" || event=="trigger19-18" || event=="trigger19-28" || event=="trigger19-38")
                         require(row.substr(row.rfind(',')+1)=="0","Tree navigation mismatch");
 #endif
                     if(event=="extension18-ready")hostReady=true;
@@ -1098,8 +1112,16 @@ int suite(int argc,wchar_t** argv){
     return excluded?5:worse?4:0;
 }
 }
+#ifdef SC2_V19
+#include "walk019.hpp"
+#endif
 int wmain(int argc,wchar_t** argv){
     try{
+#ifdef SC2_V19
+        if(argc>1 && (app::W(argv[1])==L"--walk" || app::W(argv[1])==L"--walk-lab"))
+            return trial::walkRun(argc,argv);
+        if(argc==2 && app::W(argv[1])==L"--verify")trial::verifyWalk();
+#endif
         if(argc==2 && app::W(argv[1])==L"--verify"){trial::verifySuite();std::cout<<"Suite order verified.\n";}
         if(argc>1 && app::W(argv[1])==L"--suite")return trial::suite(argc,argv);
         return runOne(argc,argv,0);
