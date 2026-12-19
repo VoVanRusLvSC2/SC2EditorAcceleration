@@ -3,6 +3,7 @@
 #include "config.hpp"
 #include "catalog/catalog_controls.h"
 #include "catalog/catalog_tree17.h"
+#include "catalog/catalog_grid16.h"
 #pragma comment(linker,"/manifestdependency:\"type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
 namespace {
 using namespace app;
@@ -45,6 +46,53 @@ struct TestTree {
         require(value==std::wstring_view(name) && item.iIntegral==height,"different text or height");
     }
 };
+// One real row. Seven additional sparse cache bands are seeded directly;
+// no bulk insert, timer, redraw loop or interaction with other processes.
+void grid(){
+    accel17::Pool pool(1);
+    accel17::published.store(&pool);
+    SetEnvironmentVariableW(L"SC2_V16_CELLS",L"1");
+    SetEnvironmentVariableW(L"SC2_V18_DATA_BANDS",L"1");
+    SetEnvironmentVariableW(L"SC2_V18_OPENING_POOL",L"0");
+    auto parent=CreateWindowW(L"STATIC",L"",0,0,0,0,0,HWND_MESSAGE,nullptr,nullptr,nullptr);
+    auto h=CreateWindowW(WC_LISTVIEWW,L"",WS_CHILD|LVS_REPORT,0,0,100,100,parent,HMENU(1025),nullptr,nullptr);
+    require(parent && h && !IsWindowVisible(h),"message-only list");
+    for(int col=0;col<2;++col){
+        LVCOLUMNW column{};column.mask=LVCF_WIDTH;column.cx=40;
+        require(ListView_InsertColumn(h,col,&column)==col,"column");
+    }
+    LVITEMW item{};
+    item.mask=LVIF_TEXT;item.pszText=const_cast<wchar_t*>(L"initial");
+    require(ListView_InsertItem(h,&item)==0 && grid16::attach(h,true),"grid attachment");
+    auto* state=reinterpret_cast<grid16::Grid*>(GetPropW(h,grid16::prop));
+    require(state && state->recycler,"missing grid recycler");
+    auto read=[&](int column,std::wstring_view expected){
+        wchar_t value[32]{};
+        ListView_GetItemText(h,0,column,value,32);
+        require(expected==value,"stale literal in native list");
+    };
+    SendMessageW(h,WM_SETREDRAW,FALSE,0);
+    item.iSubItem=1;item.pszText=const_cast<wchar_t*>(L"before");
+    require(ListView_SetItem(h,&item)!=0,"initial cell");
+    for(int i=1;i<8;++i){
+        item.iItem=i*128;
+        auto slot=state->slot(item);
+        slot->assign(L"after",{});slot->generation=state->generation;
+    }
+    SendMessageW(h,WM_SETREDRAW,TRUE,0);
+    pool.submit({},false,[]{return true;}).get();
+    require(!state->pages[0],"detachment");
+    SendMessageW(h,WM_SETREDRAW,FALSE,0);
+    item.iItem=0;item.pszText=const_cast<wchar_t*>(L"after");
+    require(ListView_SetItem(h,&item) && state->recycler->recycled==1,"reuse of detached band");
+    read(1,L"after");
+    item.iSubItem=0;item.pszText=const_cast<wchar_t*>(L"primary");
+    require(ListView_SetItem(h,&item)!=0,"primary write");
+    read(0,L"primary");
+    SendMessageW(h,WM_SETREDRAW,TRUE,0);
+    DestroyWindow(parent);
+    accel17::published.store(nullptr);
+}
 void verify(bool layout,bool enabled){
     TestTree t(layout,enabled);
     auto root=t.add(TVI_ROOT,L"folder");
@@ -81,7 +129,7 @@ void verify(bool layout,bool enabled){
 }
 int main(){
     try{
-        INITCOMMONCONTROLSEX init{sizeof(init),ICC_TREEVIEW_CLASSES};
+        INITCOMMONCONTROLSEX init{sizeof(init),ICC_TREEVIEW_CLASSES|ICC_LISTVIEW_CLASSES};
         require(InitCommonControlsEx(&init)!=FALSE,"common controls");
         for(auto name:{L"SC2_V17_LAYOUT_TREE",L"SC2_V17_TRIGGER_TREE",L"SC2_V18_READS",
                        L"SC2_V18_TREE_PREV",L"SC2_V18_TRIGGER_HEIGHT"})
@@ -92,7 +140,8 @@ int main(){
         verify(false,false);
         verify(false,true);
         verify(true,true);
-        std::cout<<"OK message-only tree checks\n";
+        grid();
+        std::cout<<"OK message-only tree and list checks\n";
         return 0;
     }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }

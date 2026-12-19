@@ -30,6 +30,15 @@ class RowBand {
     using Column=std::array<RowCell,128>;
     std::array<std::unique_ptr<Column>,6> columns{};
 public:
+    // Called with exclusive ownership, after detaching from the UI.
+    // No document text, pooled reference or generation survives a reset.
+    void clear()noexcept{
+        for(auto& column:columns)if(column)
+            for(auto& cell:*column){
+                cell.generation=0;
+                cell.value.emplace<0>();
+            }
+    }
     RowCell* slot(unsigned offset,unsigned subitem,bool create){
         if(offset>=128 || !subitem || subitem>columns.size())return nullptr;
         auto& column=columns[subitem-1];

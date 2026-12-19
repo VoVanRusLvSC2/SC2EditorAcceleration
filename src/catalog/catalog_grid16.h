@@ -4,6 +4,7 @@
 // writes to subitems. Column zero can trigger LVN_ITEMCHANGING even on repeats.
 #ifdef SC2_V18
 #include "grid_meter018.h"
+#include "band_recycle018.h"
 #endif
 namespace grid16 {
 #ifdef SC2_GRID_AUDIT17
@@ -65,7 +66,12 @@ struct Grid {
     };
     struct Page { Cell cells[128][6]; };
 #endif
+#ifdef SC2_V18
+    opening018::BandRecycle::Pages pages{};
+    std::unique_ptr<opening018::BandRecycle> recycler;
+#else
     std::unique_ptr<Page> pages[128];
+#endif
     unsigned long long generation=1,version=0;
     bool cells=catalog::feature(L"SC2_V16_CELLS");
 #ifdef SC2_V17
@@ -239,16 +245,34 @@ struct Grid {
             skipped=states=rects=checked=0;
         }
     }
+    void releasePages(){
+#ifdef SC2_V18
+        if(recycler){
+            auto reused=recycler->recycled;
+            recycler->recycled=0;
+            auto queued=recycler->retire(pages,accel17::available());
+            if(queued || reused)catalog::sessionMark("data18-bands",int(queued),reused);
+            if(queued)return;
+        }
+#endif
+        for(auto& page:pages)page.reset();
+    }
     void endInitial(){
         report();
         initial=false;
         invalidate();
-        for(auto& page:pages)page.reset();
+        releasePages();
     }
     Cell* slot(const LVITEMW& i,bool create=true){
         if(unsigned(i.iItem)>=16384 || i.iSubItem<=0 || i.iSubItem>6)return nullptr;
         auto& page=pages[i.iItem/128];
         if(!page && !create)return nullptr;
+#ifdef SC2_V18
+        if(!page && recycler){
+            if(i.iItem>=384 && !accel17::available())accel17::requestRuntime();
+            page=recycler->take();
+        }
+#endif
         if(!page)page=std::make_unique<Page>();
 #ifdef SC2_V18
         return page->slot(i.iItem%128,i.iSubItem,create);
@@ -329,10 +353,11 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
        p->display.ready()){
         if(auto rows=p->display.prepared())catalog::sessionMark("display18-ready",int(rows));
     }
-    if((p->labels || p->reuseDisplay) && (m==WM_PAINT || m==WM_SETFOCUS || m==WM_SHOWWINDOW || m==WM_DESTROY ||
+    if((p->labels || p->reuseDisplay || p->recycler) && (m==WM_PAINT || m==WM_SETFOCUS || m==WM_SHOWWINDOW || m==WM_DESTROY ||
        (m>=WM_KEYFIRST && m<=WM_KEYLAST) || (m>=WM_MOUSEFIRST && m<=WM_MOUSELAST))){
         if(p->labels)p->labels->bank.discardPrevious();
         if(p->reuseDisplay)p->display.boundary();
+        if(p->recycler)p->recycler->boundary();
     }
     // A paint can end the initial query burst before any items arrive.
     // Only resume on a new native write while redraw remains suppressed.
@@ -403,7 +428,7 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
 #endif
         p->invalidate();
         if(wp && p->initial)p->endInitial();
-        else if(wp && p->cells)for(auto& page:p->pages)page.reset();
+        else if(wp && p->cells)p->releasePages();
         return pass();
     }
 #ifdef SC2_GRID_BENCH18
@@ -695,6 +720,8 @@ static bool attach(HWND h,bool initial=false){
     if(Grid::enabled(L"SC2_V18_METRICS")){
         try{p->meter=std::make_shared<GridMeter>();}catch(...){delete p;return false;}
     }
+    if(p->cells && Grid::enabled(L"SC2_V18_DATA_BANDS"))
+        p->recycler.reset(new(std::nothrow) opening018::BandRecycle);
     if(p->cells && Grid::enabled(L"SC2_V18_OPENING_POOL"))
         p->labels.reset(new(std::nothrow) Grid::FillLabels);
     p->opening=initial && Grid::enabled(L"SC2_V18_FONT");

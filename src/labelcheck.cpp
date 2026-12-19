@@ -4,6 +4,7 @@
 #include <windows.h>
 #include "catalog/captions018.h"
 #include "catalog/row_cells018.h"
+#include "catalog/band_recycle018.h"
 #include "catalog/tree_cpu018.h"
 #include "catalog/display018.h"
 #include <iostream>
@@ -200,6 +201,56 @@ void cells(){
     check(full<oldBytes && one*5<oldBytes,"band size");
     std::cout<<"grid band: old="<<oldBytes<<" one="<<one<<" full="<<full<<'\n';
 }
+void bands(){
+    accel17::Pool pool(1);
+    BandRecycle cache;
+    BandRecycle::Pages rows{};
+    auto fill=[&]{
+        auto label=make(L"Actors");
+        for(unsigned i=0;i<8;++i){
+            auto& row=rows[3*i];
+            row=std::make_unique<RowBand>();
+            auto cell=row->slot(7,3,true);
+            cell->assign(*label,label);cell->generation=71;
+            row->slot(32,1,true)->assign(L"private",nullptr);
+        }
+        return std::weak_ptr<const std::wstring>(label);
+    };
+    auto life=fill();
+    check(!cache.retire(rows,nullptr) && rows[0] && !life.expired(),"cold fallback");
+    check(cache.retire(rows,&pool)==8 && !rows[0],"detached pages");
+    pool.submit({},false,[]{return true;}).get();
+    check(life.expired(),"retained document reference");
+    for(unsigned i=0;i<8;++i){
+        auto page=cache.take();
+        check(bool(page),"missing clean page");
+        auto cell=page->slot(7,3,false);
+        auto local=page->slot(32,1,false);
+        check(cell && !cell->generation && cell->value.index()==0 &&
+              local && local->value.index()==0 && !page->slot(0,6,false),"stale cell");
+    }
+    check(!cache.take() && cache.recycled==8,"page reused twice");
+    fill();
+    check(cache.retire(rows,&pool)==8,"next fill");
+    cache.boundary();
+    pool.submit({},false,[]{return true;}).get();
+    check(!cache.take(),"interaction retained result");
+    rows[0]=std::make_unique<RowBand>();
+    check(!cache.retire(rows,&pool) && rows[0],"small fill");
+    // Hold the only worker to force a genuinely late result. Always
+    // release it before assertions, even when the policy changes.
+    std::promise<void> release;
+    auto gate=release.get_future().share();
+    auto held=pool.submit({},true,[gate]{gate.wait();return true;});
+    fill();
+    auto first=cache.retire(rows,&pool);
+    auto late=cache.take();
+    fill();
+    auto second=cache.retire(rows,&pool);
+    release.set_value();
+    held.get();
+    check(first==8 && !late && !second && rows[0],"late batch fallback");
+}
 void directory(){
     CaptionDirectory d;
     auto first=make(L"Модель");
@@ -315,6 +366,6 @@ void functional(){
 }
 }
 int main(){
-    try{capacity();reuse();moduleRows();siblings();cells();directory();packedTree();functional();std::cout<<"OK offline functional checks\n";return 0;}
+    try{capacity();reuse();moduleRows();siblings();cells();bands();directory();packedTree();functional();std::cout<<"OK offline functional checks\n";return 0;}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }
