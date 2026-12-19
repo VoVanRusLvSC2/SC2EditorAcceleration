@@ -21,6 +21,8 @@ struct TableSnapshot19 {
     std::vector<int> destinations;
     unsigned flags=0;
     bool attached=true,knownNameProvider=false;
+    // Explicit replay capability. Display text is NOT a general locale key.
+    bool bytewiseNameOrder=false;
     size_t count()const{return attached?(matches.empty()?objects.size():matches.size()):0;}
     Ordinal source(Ordinal i)const{return matches.empty()?i:matches.at(i);}
 };
@@ -54,28 +56,49 @@ public:
         }
     };
     using Ready=std::shared_ptr<const Prepared>;
+private:
+    struct NameView {
+        Ready table;
+        data98745::SortInput spec;
+        struct Item {std::string_view name,extra;Ordinal sourceRank=0,number=0;};
+        explicit NameView(Ready data):table(std::move(data)){
+            auto& view=table->input->view;
+            spec.kinds=view.columns;spec.primary=view.primary;spec.ascending=view.ascending;
+        }
+        const data98745::SortInput& definition()const noexcept{return spec;}
+        size_t count()const{return table->input->count();}
+        Item at(Ordinal row)const{return {table->text(table->input->source(row),spec.primary),{},0,0};}
+    };
+    struct Order {
+        const std::vector<Ordinal> rows;
+        Order(std::vector<Ordinal> permutation,size_t count):rows(std::move(permutation)){
+            if(rows.size()!=count)throw std::invalid_argument("Incomplete table order");
+            std::vector<unsigned char> seen(rows.size());
+            for(auto i:rows)if(i>=seen.size() || seen[i]++)throw std::invalid_argument("Bad table order");
+        }
+    };
+    using Permutation=std::shared_ptr<const Order>;
+public:
     // Only the permutation is per pass. Reuse prepared text even when the
     // order changes. The sink still receives every per-cell callback.
     class Pass {
         Ready data;
         Ticket ticket;
-        std::vector<Ordinal> order;
+        Permutation order;
         size_t next=0;
     public:
-        Pass(Ready prepared,Ticket t,std::vector<Ordinal> permutation)
+        Pass(Ready prepared,Ticket t,Permutation permutation)
             :data(std::move(prepared)),ticket(std::move(t)),order(std::move(permutation)){
-            if(!data || !ticket.owner || ticket.stale() || order.size()!=data->input->count())
+            if(!data || !ticket.owner || ticket.stale() || !order || order->rows.size()!=data->input->count())
                 throw std::invalid_argument("Unusable table pass");
-            std::vector<unsigned char> seen(order.size());
-            for(auto i:order)if(i>=seen.size() || seen[i]++)throw std::invalid_argument("Bad table order");
         }
-        bool done()const{return next==order.size();}
+        bool done()const{return next==order->rows.size();}
         template<class Sink>
         bool emit(size_t budget,Sink& sink){
             if(ticket.stale())return false;
             while(budget-- && !done()){
                 auto row=Ordinal(next++);
-                auto ordinal=order[row];
+                auto ordinal=order->rows[row];
                 auto src=data->input->source(ordinal);
                 sink.begin(ordinal);
                 for(auto col:data->visible){
@@ -103,8 +126,16 @@ private:
     Ticket ticket;
     std::future<Ready> pending;
     Ready ready;
+    using Sorted=std::future<data98745::OrderResult>;
+    std::future<Sorted> dividing;
+    Sorted sorting;
+    Permutation permutation;
+    bool attempted=false;
 public:
-    void reset()noexcept{transaction.reset();ready.reset();pending={};source.reset();}
+    void reset()noexcept{
+        transaction.reset();ready.reset();pending={};source.reset();
+        dividing={};sorting={};permutation.reset();attempted=false;
+    }
     void start(Pool& pool,Source input){
         if(!input || input->count()>500000 || input->objects.size()>500000 ||
            input->view.columns.size()!=input->destinations.size() || input->destinations.size()>32 ||
@@ -127,20 +158,23 @@ public:
         if(!input->count()){ready=out;return;}
         // Deduplicate by source position only. Equal text and IDs can refer
         // to different objects. Match ordinal and source ordinal stay distinct.
-        std::vector<unsigned char> seen(input->objects.size());
-        for(Ordinal i=0;i<input->count();++i){
-            auto src=input->source(i);
-            if(src>=seen.size())throw std::invalid_argument("Invalid filter");
-            if(!seen[src]){seen[src]=1;out->sources.push_back(src);}
+        if(!input->matches.empty()){
+            std::vector<unsigned char> seen(input->objects.size());
+            for(auto src:input->matches){
+                if(src>=seen.size())throw std::invalid_argument("Invalid filter");
+                if(!seen[src]){seen[src]=1;out->sources.push_back(src);}
+            }
         }
+        // Unfiltered rows are already unique. No serial scan or ordinal copy.
+        const auto count=out->sources.empty()?input->count():out->sources.size();
         if(out->hasNames && (input->flags&2))out->expanded.resize(input->objects.size());
         auto t=ticket;
-        pending=pool.blocks(ticket,true,out->sources.size(),128,
+        pending=pool.blocks(ticket,true,count,128,
             [out,t](size_t a,size_t b){
                 unsigned made=0;
                 for(auto i=a;i<b;++i){
                     if(t.stale())throw std::runtime_error("Cancelled table");
-                    auto src=out->sources[i];
+                    auto src=out->sources.empty()?Ordinal(i):out->sources[i];
                     auto& row=out->input->objects[src];
                     if(row.fields.size()!=out->input->destinations.size())
                         throw std::invalid_argument("Incomplete row");
@@ -169,7 +203,30 @@ public:
     std::optional<Pass> pass(std::vector<Ordinal> order){
         auto result=poll();
         if(!result)return {};
-        return Pass(result,ticket,std::move(order));
+        return Pass(result,ticket,std::make_shared<const Order>(std::move(order),source->count()));
+    }
+    // A cold call posts immutable keys. Later owner calls collect without
+    // waiting. Only a confirmed byte-comparison domain may use this path.
+    std::optional<Pass> namePass(Pool& pool)noexcept{
+        auto table=poll();
+        if(!table || !table->hasNames || !source->bytewiseNameOrder ||
+           source->view.primary>=source->view.columns.size() ||
+           source->view.columns[source->view.primary]!=1 || !source->count())return {};
+        try{
+            if(!attempted){
+                attempted=true;
+                dividing=data98745::prepareOrderView(pool,ticket,std::make_shared<const NameView>(table));
+            }
+            constexpr auto zero=std::chrono::seconds(0);
+            if(dividing.valid() && dividing.wait_for(zero)==std::future_status::ready)sorting=dividing.get();
+            if(sorting.valid() && sorting.wait_for(zero)==std::future_status::ready){
+                auto result=sorting.get();
+                if(ticket.stale() || ticket.value!=result.generation)return {};
+                permutation=std::make_shared<const Order>(std::move(result.order),source->count());
+            }
+            if(permutation)return Pass(table,ticket,permutation);
+        }catch(...){reset();}
+        return {};
     }
     // Only the standalone harness has access to a blocking check.
     friend struct PopulationReplay19;

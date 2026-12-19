@@ -25,6 +25,61 @@ struct PopulationReplay19 {
     static std::string reference(const Snapshot::Object& row,unsigned mask){
         return mask&2?row.primary+" ("+row.secondary+")":row.display;
     }
+    static auto collectOrder(Table& table,Pool& pool){
+        auto pass=table.namePass(pool);
+        if(table.dividing.valid()){
+            table.dividing.wait(); // Test-only synchronization.
+            pass=table.namePass(pool);
+        }
+        if(table.sorting.valid()){
+            table.sorting.wait();
+            pass=table.namePass(pool);
+        }
+        return pass;
+    }
+    static void checkOrder(Pool& pool,const Snapshot& sample){
+        using app::require;
+        Table table;
+        for(bool ascending:{true,false})for(bool filtered:{false,true}){
+            auto s=std::make_shared<Snapshot>(sample);
+            s->flags=2|8|16|64;
+            s->view.columns=data98745::columnKinds(s->flags);
+            s->view.primary=1;s->view.ascending=ascending;
+            s->destinations={-1,0,1,2};
+            s->bytewiseNameOrder=true;
+            while(s->objects.size()<521)s->objects.push_back(sample.objects[s->objects.size()%257]);
+            if(filtered)for(unsigned i=0;i<521;++i)s->matches.push_back((i*3)%257);
+            table.start(pool,s);
+            auto prepared=collect(table);
+            require(prepared && prepared->namesBuilt==(filtered?257u:521u),"Prepared NAME count");
+            auto expected=data98745::sortOrdinals(s->count(),[&](Ordinal a,Ordinal b){
+                int r=reference(s->objects.at(s->source(a)),s->flags).compare(
+                    reference(s->objects.at(s->source(b)),s->flags));
+                return ascending?r:-r;
+            });
+            auto first=collectOrder(table,pool);
+            auto cached=table.permutation;
+            require(first && cached && cached->rows==expected,"Parallel order changed ties");
+            table.start(pool,s);
+            auto again=table.namePass(pool);
+            require(again && table.permutation==cached && !table.dividing.valid() &&
+                !table.sorting.valid(),"Unchanged view sorted twice");
+            Sink left,right;
+            require(first->emit(521,left) && first->done() && again->emit(521,right) && again->done()
+                && left.strings==right.strings && left.events==right.events,"Replay drift");
+            auto held=table.namePass(pool);
+            auto changed=std::make_shared<Snapshot>(*s);
+            changed->bytewiseNameOrder=false;++changed->view.locale;
+            table.start(pool,changed);
+            require(!held->emit(1,left) && collect(table) && !table.namePass(pool) && !table.attempted,
+                "Unverified collation used");
+            bool rejected=false;
+            try{table.pass(std::vector<Ordinal>(521,0));}catch(const std::invalid_argument&){rejected=true;}
+            require(rejected,"Duplicate order accepted");
+        }
+        std::cout<<"order: 521 rows, 4 permutations reused, one NAME column, "
+                    "both directions, filter duplicates and locale fallback OK\n";
+    }
     static void run(Pool& pool){
         using app::require;
         auto data=std::make_shared<Snapshot>();
@@ -41,6 +96,7 @@ struct PopulationReplay19 {
             for(unsigned j=0;j<4;++j)row.fields.push_back({"type",i+j,i-j});
             data->objects.push_back(std::move(row));
         }
+        checkOrder(pool,*data);
         Table table;
         unsigned cases=0;
         for(auto scenario:{"Data","Actors","Models"})for(unsigned mask:{0u,2u,4u,6u})
@@ -90,6 +146,18 @@ struct PopulationReplay19 {
         small->matches={0,1};
         table.start(pool,small);
         require(bool(collect(table)),"Missing small table");
+        struct CancellingSink:Sink {
+            Table* owner=nullptr;
+            void text(Ordinal i,int col,std::string_view value){
+                Sink::text(i,col,value);owner->reset();
+            }
+        } stopped;
+        stopped.owner=&table;
+        auto interrupted=table.pass({0,1});
+        require(interrupted && !interrupted->emit(2,stopped) && stopped.strings.size()==1 &&
+            stopped.events.size()==8 && !table.poll(),"Reentrant change emitted stale attributes");
+        table.start(pool,small);
+        require(bool(collect(table)),"Restart after cancelled callback");
         auto before=table.pass({0,1});Sink sink;
         require(before->emit(1,sink),"First slice");
         auto replaced=std::make_shared<Snapshot>(*small);

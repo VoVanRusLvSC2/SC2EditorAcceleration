@@ -92,6 +92,7 @@ struct SortInput {
     Ordinal primary=0;
     bool ascending=true;
     size_t count()const{return filter.empty()?objects.size():filter.size();}
+    const SortInput& definition()const noexcept{return *this;}
     const FrozenRow& at(Ordinal row)const{return objects.at(filter.empty()?row:filter.at(row));}
 };
 struct SortPlan {
@@ -126,14 +127,17 @@ struct OrderResult {
     std::vector<Ordinal> order;
     uint64_t comparisons;
 };
-struct Job {
-    std::shared_ptr<const SortInput> input;
+// A read-only adapter can lend already prepared keys without building
+// another vector of strings. Keep the 0.18 owned-key API below.
+template<class Input>
+struct OrderJob {
+    std::shared_ptr<const Input> input;
     SortPlan plan;
     accel17::Ticket ticket;
     std::vector<Ordinal> order;
     uint64_t initial=0;
-    explicit Job(std::shared_ptr<const SortInput> in,accel17::Ticket t)
-        :input(std::move(in)),plan(*input),ticket(t),order(input->count()){}
+    explicit OrderJob(std::shared_ptr<const Input> in,accel17::Ticket t)
+        :input(std::move(in)),plan(input->definition()),ticket(t),order(input->count()){}
     auto comparison(uint64_t& calls)const{
         return [this,&calls](Ordinal a,Ordinal b){
             if(!(++calls%256) && ticket.stale())throw std::runtime_error("sort cancelled");
@@ -144,7 +148,7 @@ struct Job {
         std::iota(order.begin(),order.end(),0u);
         for(Ordinal i=0;i<order.size();++i){
             if(!(i%256) && ticket.stale())throw std::runtime_error("stale input");
-            auto& row=input->at(i);
+            const auto& row=input->at(i);
             if((plan.key==SortPlan::Key::Source && row.sourceRank>INT32_MAX) ||
                (plan.key==SortPlan::Key::Number && row.number>INT32_MAX))
                 throw std::out_of_range("unverified numeric domain");
@@ -170,11 +174,12 @@ struct Job {
 // The first stage queues independent spans and returns immediately. No future
 // is waited on by a worker, even with one lane. Consumers must check the ticket
 // again before use and fall back on any missing or cancelled result.
-inline auto prepareOrder(accel17::Pool& pool,accel17::Ticket ticket,std::shared_ptr<const SortInput> input){
+template<class Input>
+inline auto prepareOrderView(accel17::Pool& pool,accel17::Ticket ticket,std::shared_ptr<const Input> input){
     if(!input || !input->count() || input->count()>500000 || !ticket.owner)
         throw std::invalid_argument("missing snapshot");
     return pool.submit(ticket,true,[&pool,ticket,input=std::move(input)]{
-        auto job=std::make_shared<Job>(input,ticket);
+        auto job=std::make_shared<OrderJob<Input>>(input,ticket);
         auto spans=job->divide(pool.metrics().lanes);
         const auto count=spans.size();
         return pool.independent(ticket,true,count,
@@ -188,5 +193,9 @@ inline auto prepareOrder(accel17::Pool& pool,accel17::Ticket ticket,std::shared_
                 return OrderResult{job->ticket.value,std::move(job->order),calls};
             });
     });
+}
+using Job=OrderJob<SortInput>;
+inline auto prepareOrder(accel17::Pool& pool,accel17::Ticket ticket,std::shared_ptr<const SortInput> input){
+    return prepareOrderView(pool,ticket,std::move(input));
 }
 }
