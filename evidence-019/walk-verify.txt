@@ -1,0 +1,17 @@
+walk: panel equality, load boundary, malformed and ineligible evidence OK
+core: 95 entries, 132 chained ranges, 2 Data routes, fixed 8, 32/28, cancellation OK
+reports: routes, median and nearest-rank p95 OK
+matrix: 48 synthetic pilot and release-boundary checks OK
+Data model 0: 3928 -> 256 key builds, identical comparisons and permutation
+Data model 1: 3948 -> 256 key builds, identical comparisons and permutation
+Data model 2: 11794 -> 256 key builds, identical comparisons and permutation
+Data: 8 cases, cancellation, re-entry and font changes OK
+order: 521 rows, 4 permutations reused, one NAME column, both directions, filter duplicates and locale fallback OK
+fill: 72 passes, identical bytes and callback order, 257 expanded names for 1028 NAME writes in the two-pass model, stale snapshots rejected
+virtual labels: 24 bounded reads, 4 unchanged writes, 4 renames, empty text, UTF-16 and failure fallback OK
+hot reads: report size, sentinel, mutation and sibling fallback OK
+labels: 34 alternating reads, 2 allocations of text, 32 immediate hits, first 256 captions dispatched, 3 adjacent passes, width sentinels and scope OK
+trees: 513 nodes, duplicate labels, 2570 ordered link checks, invalid parent and mismatch OK
+map model: 3 requests -> 2 reads, original layer order and cycle fallback OK
+schema: 5442 fields, 1141 owners, 228 non-inline candidates (metadata only), ordered references OK
+schema: 6316 fields, 1303 owners, 228 non-inline candidates (metadata only), ordered references OK
