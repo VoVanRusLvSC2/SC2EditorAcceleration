@@ -31,12 +31,12 @@ inline int matrix(const Maps& maps,std::vector<Pair> pairs,std::ostream& out){
             double expected=number(log,"text_ms")+number(log,"action_ms")+(category?number(log,"data_before_ms"):0);
             require(number(log,"workflow_ms")+0.01>=expected,"Workflow excludes a phase");
         }
-        require(a.at("mode")=="Original" && b.at("mode")!="Original" && sha(b.at("dll_sha256")),"Wrong pair");
+        require(a.at("mode")=="Original" && b.at("mode")!="Original" && b.at("extension")=="1" &&
+                b.count("dll_sha256") && sha(b.at("dll_sha256")),"Window matrix requires a DLL candidate");
         require(b.at("workers")=="1" || b.at("workers")=="2" || b.at("workers")=="4" ||
                 b.at("workers")=="8" || b.at("workers")=="12" || b.at("workers")=="16","Unverified worker count");
         same(a,b);
-        for(auto key:{"dll_sha256","workers","mode","features"})
-            require(pairs.front()[1].at(key)==b.at(key),"Mixed candidates");
+        sameCandidate(pairs.front()[1],b);
         auto x=stamp(a),y=stamp(b);
         require(x!=y && first(p)>last,"Interleaved or reused trials");
         last=(std::max)(x,y);

@@ -690,8 +690,10 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
                 scenario==L"Triggers","Choose Data, Actors, Models, UI or Triggers");
         auto original=fs::canonical(argv[2]);
         require(lower(original.extension().wstring())==L".sc2map" && ordinary(original) && local(original),"Invalid fixture");
-        auto plan=parse(Words(argv+5,argv+argc));
-        require(plan.map.empty() && plan.module==L"Text" && !plan.preview &&
+        auto plan=parse(Words(argv+5,argv+argc),original);
+        require(!lab || !(plan.has(L"startup-index") || plan.has(L"map-open")),
+                "Launcher preloads require primary trials");
+        require(plan.map==original && plan.module==L"Text" && !plan.preview &&
                 (plan.mode==L"Original" || plan.mode==L"Experimental" || plan.mode==L"Performance" || plan.mode==L"Maximum"),"Unsupported candidate");
         auto dest=fs::absolute(argv[4]);
         require(local(dest),"Local output required");
@@ -702,6 +704,7 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
         auto ascii=[](const W& s){std::string value;for(auto c:s)value+=char(c);return value;};
         out<<std::setprecision(12);
         out<<"key,value\neditor_sha256,"<<supported<<"\nmap_sha256,"<<sha<<"\nscenario,"<<ascii(scenario)<<"\n";
+        out<<"runner_sha256,"<<fileHash(executable())<<'\n';
         plan.map=dest/L"Seed.SC2Map";
         plan.monitor=true;
         require(fs::copy_file(original,plan.map) && fileHash(plan.map)==sha,"Fixture mismatch");
@@ -844,7 +847,7 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
                <<"\nactivated,"<<activated<<'\n';
         };
         if(lab)toolkit(plan,observe);
-        else run(plan,begin,nullptr,observe);
+        else run(plan,begin,nullptr,observe,&out);
         CoUninitialize();
         require(fileHash(original)==sha && fileHash(plan.map)==sha,"Map changed");
         out<<"unchanged,1\ncomplete,1\ngate_eligible,0\n";
@@ -900,8 +903,9 @@ int suite(int argc,wchar_t** argv){
     const auto map=fs::canonical(argv[2]),dest=fs::absolute(argv[3]);
     require(ordinary(map) && local(map) && lower(map.extension().wstring())==L".sc2map" && local(dest),"Expected local fixture");
     Words options(argv+5,argv+argc);
-    auto candidate=parse(options);
-    require(candidate.extension() && candidate.map.empty() && candidate.module==L"Text" &&
+    auto candidate=parse(options,map);
+    require((candidate.extension() || candidate.has(L"startup-index") || candidate.has(L"map-open")) &&
+            candidate.map==map && candidate.module==L"Text" &&
             !candidate.metrics && !candidate.preview && env(L"SC2_V18_STABLE_HOST")==L"1","Expected enabled candidate");
     ensureAvailable(stamp);
     require(fs::create_directories(dest),"Output directory already exists");
@@ -935,8 +939,9 @@ int suite(int argc,wchar_t** argv){
                <<','<<pilot::number(a,"workflow_ms")<<','<<pilot::number(b,"workflow_ms")<<',';
         try{
             pilot::same(a,b);
-            require(b.at("extension_ready")=="1","DLL not confirmed");
-        }catch(...){summary<<",mismatch_or_missing_extension\n"<<std::flush;throw;}
+            pilot::checkBinding(a,false);
+            pilot::checkBinding(b,candidate.extension());
+        }catch(...){summary<<",mismatch_or_unexpected_extension\n"<<std::flush;throw;}
         try{pilot::validate(a);pilot::validate(b);}
         catch(const std::exception& e){
             summary<<",excluded "<<e.what()<<'\n'<<std::flush;

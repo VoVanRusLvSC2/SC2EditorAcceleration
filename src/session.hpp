@@ -178,7 +178,7 @@ struct FrameBinding {
     }
 };
 using TrialObserver=std::function<void(HANDLE,DWORD,DWORD,FrameBinding*,const W&)>;
-inline int run(const Plan& plan,Time start,Preflight* panel=nullptr,const TrialObserver& trial={}){
+inline int run(const Plan& plan,Time start,Preflight* panel=nullptr,const TrialObserver& trial={},std::ostream* trialLog=nullptr){
     auto command=plan.command();
     const Path exe=command[0];
     require(fs::is_regular_file(exe),"SC2Editor_x64.exe not found. Check SC2_INSTALL");
@@ -291,6 +291,7 @@ inline int run(const Plan& plan,Time start,Preflight* panel=nullptr,const TrialO
         report.observe(host.value,process.dwProcessId,bind,startup);
     }else{
         startup.finish();
+        if(trial && trialLog)startup.trialLog(*trialLog,start);
         report.startupProgress(startup);
     }
     return 0;

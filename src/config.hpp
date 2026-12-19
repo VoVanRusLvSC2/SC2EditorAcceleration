@@ -44,12 +44,13 @@ inline W env(const wchar_t* name,W fallback=L""){
     value.resize(n);
     return value;
 }
-inline Path binary(){
+inline Path executable(){
     W name(32768,0);
     auto n=GetModuleFileNameW(nullptr,name.data(),DWORD(name.size()));
     if(!n || n>=name.size())throw std::runtime_error("No executable path");
-    return Path(name.substr(0,n)).parent_path();
+    return Path(name.substr(0,n));
 }
+inline Path binary(){return executable().parent_path();}
 inline Path home(){return fs::absolute(env(L"SC2_V18_HOME",binary().wstring()));}
 inline Path game(){return fs::absolute(env(L"SC2_INSTALL",LR"(C:\Program Files (x86)\StarCraft II)"));}
 inline Path editor(){return game()/L"Support64"/L"SC2Editor_x64.exe";}
@@ -208,8 +209,11 @@ struct Plan {
         return result;
     }
 };
-inline Plan parse(const Words& args){
-    Plan p;std::set<W> found;
+inline Plan parse(const Words& args,const Path& fixture={}){
+    // In trials the positional map is mandatory and supplied separately.
+    // Validate it before map-3 dependencies. Reject any second positional map.
+    Plan p;p.map=fixture;
+    std::set<W> found;
     for(size_t i=0;i<args.size();++i){
         auto arg=args[i];
         if(arg.substr(0,2)!=L"--"){

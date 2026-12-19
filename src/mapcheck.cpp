@@ -1,8 +1,66 @@
-// Short in-memory checks. No editor, archives, installation or disk preloads.
+// Short functional checks, one empty temporary path for plan validation.
+// No editor, map reader, installation access or disk preloads.
 #include "compare.hpp"
 using namespace app;
 namespace {
 void check(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
+void preloads(){
+    const auto path=binary()/(L"fixture-mapcheck-"+std::to_wstring(GetCurrentProcessId())+L".SC2Map");
+    Handle placeholder(CreateFileW(path.c_str(),GENERIC_READ|DELETE,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,
+                                   nullptr,CREATE_NEW,FILE_ATTRIBUTE_TEMPORARY|FILE_FLAG_DELETE_ON_CLOSE,nullptr));
+    check(bool(placeholder),"temporary fixture path");
+    Words args={L"--mode",L"Experimental",L"--workers",L"4",L"--enable",L"map-open",L"startup-index",L"map-3"};
+    auto candidate=parse(args,path);
+    check(candidate.has(L"map-3") && !candidate.extension() && candidate.map==fs::canonical(path),"fixture parse");
+    args.push_back(path.wstring());
+    bool refused=false;
+    try{parse(args,path);}catch(const std::invalid_argument&){refused=true;}
+    check(refused,"positional replacement");
+    Startup tasks(candidate);
+    tasks.jobs={0,1,2};
+    tasks.began=Clock::now();
+    for(unsigned i=0;i<3;++i){
+        tasks.times[i]={0.1,0.2,i+1};
+        tasks.results[i].complete=true;
+        tasks.results[i].bytes=1024;
+        tasks.results[i].regions=1;
+    }
+    std::ostringstream data;
+    tasks.trialLog(data,tasks.began-1ms);
+    pilot::Log log={{"complete","1"},{"unchanged","1"},{"editor_sha256",supported},
+        {"scenario","Data"},{"map_sha256",std::string(64,'a')},{"sample_sha256",std::string(64,'b')},
+        {"load_ok","1"},{"load_peak_pct","25"},{"reply_ms","1"},{"text_ms","10"},{"action_ms","2"},
+        {"workflow_ms","14"},{"mode","Experimental"},{"extension","0"},{"features","map-open startup-index map-3 "},
+        {"workers","4"},{"runner_sha256",std::string(64,'c')},{"activated","0"},{"extension_ready","0"}};
+    std::istringstream input(data.str());
+    std::string line;
+    while(std::getline(input,line)){
+        auto pos=line.find(',');
+        log.emplace(line.substr(0,pos),line.substr(pos+1));
+    }
+    pilot::validate(log);
+    auto reject=[&](const char* key,const char* value){
+        auto bad=log;
+        bad[key]=value;
+        bool failed=false;
+        try{pilot::validate(bad);}catch(const std::invalid_argument&){failed=true;}
+        check(failed,"invalid startup evidence accepted");
+    };
+    reject("preload_map_complete","0");
+    reject("preload_map_end_ms","12");
+    reject("preload_runtime_lane","2");
+    reject("preload_index_bytes","0");
+    reject("features","map-open startup-index map-3 data-local ");
+    reject("extension","1");
+    reject("extension_ready","1");
+    log["features"]+="data-local ";
+    log["dll_sha256"]=std::string(64,'d');
+    log["activated"]=log["extension"]=log["extension_ready"]=log["local_grid"]="1";
+    pilot::checkBinding(log,true);
+    pilot::validate(log);
+    reject("preload_map_regions","0");
+    reject("local_grid","0");
+}
 void binding(){
     pilot::Log log={{"complete","1"},{"unchanged","1"},{"editor_sha256",supported},
         {"scenario","Data"},{"map_sha256",std::string(64,'a')},{"sample_sha256",std::string(64,'b')},
@@ -118,6 +176,6 @@ void ranges(){
 }
 }
 int main(){
-    try{binding();scope();startupPoll();manifest();ranges();std::cout<<"OK offline map checks\n";return 0;}
+    try{preloads();binding();scope();startupPoll();manifest();ranges();std::cout<<"OK offline map checks\n";return 0;}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }

@@ -385,7 +385,7 @@ inline Reading installed(bool index){
         auto r=warm(p,L"",16*MiB-total.bytes,end,false,scratch.get());
         total.bytes+=r.bytes;
         total.regions+=r.regions;
-        if(!r.complete && r.bytes)return total;
+        if(!r.complete)return total;
     }
     total.complete=total.bytes>0;return total;
 }
@@ -434,6 +434,19 @@ struct Startup {
         return true;
     }
     void finish(){for(auto& worker:lanes)if(worker.valid())worker.wait();}
+    void trialLog(std::ostream& out,Time launch)const{
+        if(jobs.empty())return;
+        require(ready(),"Incomplete startup observation");
+        for(auto job:jobs){
+            const auto& timing=times[job];
+            const auto& data=results[job];
+            const auto prefix=std::string("preload_")+(job==0?"map":job==1?"index":"runtime");
+            auto end=std::chrono::duration<double,std::milli>(began-launch).count()+timing.queued+timing.work;
+            out<<prefix<<"_lane,"<<timing.lane<<'\n'<<prefix<<"_bytes,"<<data.bytes<<'\n'
+               <<prefix<<"_complete,"<<data.complete<<'\n'<<prefix<<"_regions,"<<data.regions<<'\n'
+               <<prefix<<"_end_ms,"<<(timing.lane?end:0)<<'\n';
+        }
+    }
     ~Startup(){finish();}
 };
 }

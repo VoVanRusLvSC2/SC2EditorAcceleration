@@ -26,6 +26,52 @@ inline double number(const Log& r,const char* key){
     require(n==s.size() && std::isfinite(v) && v>=0,"Bad sample");
     return v;
 }
+inline bool launcherOnly(const Log& r){
+    bool map=false,index=false,third=false,other=false;
+    std::istringstream input(r.at("features"));
+    std::string option;
+    while(input>>option){
+        if(option=="map-open")map=true;
+        else if(option=="startup-index")index=true;
+        else if(option=="map-3")third=true;
+        else other=true;
+    }
+    if(!map && !index && !third)return false;
+    const auto workers=number(r,"workers");
+    require(workers==1 || workers==2 || workers==4 || workers==8 || workers==12 || workers==16,
+            "Unsupported startup worker count");
+    require(!third || (map && index && workers>=4),"Invalid third-lane candidate");
+    require(r.count("runner_sha256") && r.at("runner_sha256").size()==64 &&
+            r.at("runner_sha256").find_first_not_of("0123456789abcdef")==std::string::npos,"Unidentified runner");
+    std::set<unsigned> lanes;
+    auto read=[&](const std::string& prefix,double limit){
+        auto field=[&](const char* suffix){
+            auto key=prefix+suffix;
+            require(r.count(key)!=0,"Missing preload evidence");
+            return number(r,key.c_str());
+        };
+        auto bytes=field("_bytes"),lane=field("_lane"),end=field("_end_ms");
+        require(field("_complete")==1 && bytes>0 && bytes<=limit && field("_regions")>0 &&
+                lane>=1 && lane<=workers && lane<=(third?3:2) && lane==std::floor(lane) &&
+                end>0 && end<=number(r,"text_ms"),"Incomplete or late startup job");
+        lanes.insert(unsigned(lane));
+    };
+    if(map)read("preload_map",8*MiB);
+    if(index){
+        read("preload_index",16*MiB);
+        read("preload_runtime",16*MiB);
+    }
+    require(!third || lanes.size()==3,"Third lane not observed");
+    return !other;
+}
+inline void checkBinding(const Log& r,bool expected){
+    const auto flag=expected?"1":"0";
+    require(r.at("extension")==flag && r.at("extension_ready")==flag,"Unexpected DLL state");
+}
+inline void sameCandidate(const Log& a,const Log& b){
+    for(auto key:{"runner_sha256","dll_sha256","extension","workers","mode","features"})
+        require(a.count(key)==b.count(key) && (!a.count(key) || a.at(key)==b.at(key)),"Mixed candidates");
+}
 inline void validate(const Log& r){
     require(!r.count("diagnostic") || r.at("diagnostic")=="0","Diagnostic timings excluded");
     if(r.count("ui_messages")){
@@ -48,7 +94,16 @@ inline void validate(const Log& r){
         require(r.at("initial_sha256").size()==64 && number(r,"data_before_ms")>0,"Missing Units");
     if(r.at("mode")=="Original"){
         require(r.at("extension")=="0" && r.at("workers")=="0" && r.at("features").empty(),"Non-stock original");
+        for(const auto& item:r)require(item.first.rfind("preload_",0)!=0,"Preload on original");
     }else{
+        if(launcherOnly(r)){
+            checkBinding(r,false);
+            // These arms measure launch/workflow only. They are never DLL
+            // activation evidence and cannot enter the five-window gate.
+            require(r.at("mode")=="Experimental" && r.at("extension")=="0" &&
+                    !r.count("dll_sha256") && r.at("activated")=="0","Invalid launcher-only arm");
+            return;
+        }
         require((r.at("mode")=="Performance" || r.at("mode")=="Maximum" || r.at("mode")=="Experimental") &&
             !r.at("features").empty() && r.at("extension")=="1" &&
             r.at("dll_sha256").size()==64 && r.at("activated")=="1","No module activation evidence");
@@ -80,7 +135,7 @@ inline void validate(const Log& r){
 inline void same(const Log& a,const Log& b){
     for(auto key:{"scenario","map_sha256","sample_sha256","editor_sha256"})
         require(a.at(key)==b.at(key),"Different document, scenario or result");
-    for(auto key:{"ui_messages","ui_message_count","ui_message_sha256"})
+    for(auto key:{"runner_sha256","ui_messages","ui_message_count","ui_message_sha256"})
         require(a.count(key)==b.count(key) && (!a.count(key) || a.at(key)==b.at(key)),"Different editor warnings");
     if(a.at("scenario")=="Models" || a.at("scenario")=="Actors")
         require(a.at("initial_sha256")==b.at("initial_sha256"),"Units mismatch");
@@ -111,8 +166,7 @@ inline int compare(const Words& folders){
         auto order=std::stoull(a.at("start_utc"))<std::stoull(b.at("start_utc"));
         if(!pairs.empty()){
             same(pairs.front()[0],a);
-            for(auto key:{"dll_sha256","workers","mode","features"})
-                require(pairs.front()[1].at(key)==b.at(key),"Mixed candidates");
+            sameCandidate(pairs.front()[1],b);
             if(order==first)alternating=false;
         }
         first=order;
