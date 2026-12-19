@@ -4,6 +4,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <type_traits>
 namespace opening018 {
 // Only displayed text and original positions are meaningful for this snapshot.
 // The temporary views borrow the sealed vector during construction only.
@@ -19,15 +20,21 @@ struct DisplayIndex {
     };
     // No UI objects. Each lane writes only its disjoint range. The worker
     // winning a slot is arbitrary; the final ordinal always follows row order.
-    static std::future<Result> parallel(accel17::Pool& pool,accel17::Ticket ticket,Names&& names,
-                                        std::unique_ptr<Tables> prepared={}){
+    friend class Display;
+private:
+    template<bool owned>
+    static auto produce(accel17::Pool& pool,accel17::Ticket ticket,Names&& names,
+                         std::unique_ptr<Tables> prepared,bool keepPlain){
+        // Only the private capture can reclaim storage after publication.
+        // Public search results stay const and are consumed exactly once.
+        using Published=std::conditional_t<owned,std::shared_ptr<DisplayIndex>,Result>;
         auto index=std::make_shared<DisplayIndex>();
         index->names=std::move(names);
         const size_t count=index->names.size();
         if(count<2048){
-            return pool.submit(ticket,true,[ticket,index]()->Result{
+            return pool.submit(ticket,true,[ticket,index,keepPlain]()->Published{
                 index->build(ticket);
-                if(ticket.stale() || index->first.empty())return {};
+                if(ticket.stale() || (!keepPlain && index->first.empty()))return {};
                 return index;
             });
         }
@@ -39,7 +46,7 @@ struct DisplayIndex {
                 auto read=[&](unsigned i)->std::wstring_view{return index->names[i];};
                 for(auto i=begin;i<end;++i)index->group[i]=slots->intern(unsigned(i),read);
                 return end;
-            },[ticket,index,count](std::vector<size_t>)->Result{
+            },[ticket,index,count,keepPlain](std::vector<size_t>)->Published{
                 std::vector<unsigned> order(count,~0u);
                 index->first.reserve(count/2);
                 for(unsigned i=0;i<count;++i){
@@ -47,13 +54,24 @@ struct DisplayIndex {
                     auto& id=order[index->group[i]];
                     if(id==~0u){
                         id=unsigned(index->first.size());
-                        if(id>=count/2)return {};
+                        if(id>=count/2){
+                            if(!keepPlain)return {};
+                            // Too many distinct names for grouped search.
+                            // The names alone remain useful for a second fill.
+                            index->first.clear();index->group.clear();
+                            return index;
+                        }
                         index->first.push_back(i);
                     }
                     index->group[i]=id;
                 }
                 return index;
             });
+    }
+public:
+    static auto parallel(accel17::Pool& pool,accel17::Ticket ticket,Names&& names,
+                         std::unique_ptr<Tables> prepared={}){
+        return produce<false>(pool,ticket,std::move(names),std::move(prepared),false);
     }
     template<class Predicate>
     static std::future<std::vector<int>> search(accel17::Pool& pool,accel17::Ticket ticket,
@@ -118,8 +136,12 @@ class Display {
     DisplayIndex::Names input;
     std::vector<unsigned char> seen;
     using Result=std::shared_ptr<const DisplayIndex>;
-    std::future<Result> building;
-    Result completed;
+    using Owned=std::shared_ptr<DisplayIndex>;
+    std::future<Owned> building;
+    Owned completed,previous;
+    bool canReuse=false;
+    static constexpr unsigned maxRetained=16384;
+    unsigned previousCount=0;
     struct Storage {
         DisplayIndex::Names rows;
         std::vector<unsigned char> marks;
@@ -137,7 +159,14 @@ class Display {
     }
     bool valid=false,started=false,staged=false;
 public:
-    unsigned repeats=0;
+    unsigned repeats=0,retained=0;
+    bool reused=false,indexed=false;
+    // Do not carry state across an interactive boundary. Search can still
+    // verify the completed result against the current control independently.
+    void boundary()noexcept{
+        canReuse=false;previous.reset();previousCount=0;
+        if(completed && completed->first.empty())completed.reset();
+    }
     bool usedRows=false,usedTables=false;
     // 98745 0x1F2FEF0 announces capacity before the native insert loop.
     // The value is not a trusted row count or a signal to skip any write.
@@ -152,17 +181,28 @@ public:
         try{
             if(!epoch)epoch=std::make_shared<std::atomic<uint64_t>>(1);
             accel17::Ticket ticket{epoch,epoch->load()};
-            if(input.capacity()<n)
+            if(!previous && input.capacity()<n)
                 rowsJob=pool->submit(ticket,true,[n]{return std::make_unique<Storage>(n);});
-            if(n>=2048)
+            if(n>=2048 && !previous)
                 tablesJob=pool->submit(ticket,true,[n]{return std::make_unique<DisplayIndex::Tables>(n);});
         }catch(...){ /* Growth on demand is still valid. */ }
     }
     ~Display(){if(epoch)++*epoch;}
-    void begin()noexcept{
+    void begin(bool reuse=false)noexcept{
+        previous.reset();previousCount=0;
+        if(reuse && canReuse){
+            prepared(); // zero-time check, never wait on a worker
+            if(completed && completed->names.size()<=maxRetained){
+                previous=std::move(completed);
+                previousCount=unsigned(previous->names.size());
+                input=std::move(previous->names);
+            }
+        }
+        if(!previous)input.clear();
         if(epoch)++*epoch;
         rowsJob={};tablesJob={};hint=extent=0;staged=usedRows=usedTables=false;
-        building={};completed.reset();input.clear();seen.clear();filled=repeats=0;valid=true;started=false;
+        building={};completed.reset();seen.clear();filled=repeats=retained=0;valid=true;started=false;
+        canReuse=reuse;reused=indexed=false;
     }
     void capture(int row,const wchar_t* text)noexcept{
         if(!valid)return;
@@ -172,19 +212,25 @@ public:
         try{
             if(!filled){
                 if(auto storage=take(rowsJob)){
-                    input.swap(storage->rows);seen.swap(storage->marks);
-                    usedRows=true;
+                    if(!previous){
+                        input.swap(storage->rows);seen.swap(storage->marks);
+                        usedRows=true;
+                    }
                 }
                 rowsJob={};
             }
             extent=(std::max)(extent,unsigned(row)+1);
-            if(input.size()<=unsigned(row)){
-                input.resize(size_t(row)+1);
-                seen.resize(input.size());
-            }
-            if(!seen[row]){seen[row]=1;++filled;}
-            else if(input[row]==std::wstring_view(text,length)){++repeats;return;}
-            input[row].assign(text,length);
+            if(input.size()<=unsigned(row))input.resize(size_t(row)+1);
+            if(seen.size()<=unsigned(row))seen.resize(size_t(row)+1);
+            const auto value=std::wstring_view(text,length);
+            if(!seen[row]){
+                seen[row]=1;++filled;
+                if(unsigned(row)<previousCount && input[row]==value){++retained;return;}
+            }else if(input[row]==value){++repeats;return;}
+            // Even a temporary change disqualifies reuse of the grouping.
+            // Other untouched string buffers can still be retained.
+            previous.reset();
+            input[row].assign(value);
         }catch(...){valid=false;}
     }
     bool startWorkers()noexcept{
@@ -194,8 +240,17 @@ public:
     bool eligible()const noexcept{return valid && filled>=1024 && filled==extent;}
     unsigned finish(accel17::Pool* pool)noexcept{
         rowsJob={};
-        if(!pool || !eligible()){valid=false;tablesJob={};return 0;}
+        if(!pool || !eligible()){
+            valid=canReuse=false;previous.reset();tablesJob={};return 0;
+        }
         valid=false;
+        if(previous && canReuse && filled==previousCount && retained==filled){
+            previous->names=std::move(input);
+            completed=std::move(previous);tablesJob={};
+            reused=true;indexed=!completed->first.empty();
+            return 0; // no new work was enqueued
+        }
+        previous.reset();
         try{
             if(!epoch)epoch=std::make_shared<std::atomic<uint64_t>>(1);
             accel17::Ticket ticket{epoch,epoch->load()};
@@ -203,7 +258,8 @@ public:
             tablesJob={};
             usedTables=prepared && prepared->positions.size()==extent;
             input.resize(extent);
-            building=DisplayIndex::parallel(*pool,ticket,std::move(input),std::move(prepared));
+            building=DisplayIndex::produce<true>(*pool,ticket,std::move(input),std::move(prepared),
+                                                canReuse && extent<=maxRetained);
             return building.valid()?filled:0;
         }catch(...){return 0;}
     }
@@ -212,10 +268,14 @@ public:
     }
     unsigned prepared()noexcept{
         if(ready()){
-            try{completed=building.get();}
+            try{
+                completed=building.get();
+                if(completed && completed->first.empty() && !canReuse)
+                    completed.reset();
+            }
             catch(...){completed.reset();}
         }
-        return completed?unsigned(completed->names.size()):0;
+        return completed && !completed->first.empty()?unsigned(completed->names.size()):0;
     }
     Result verified(const DisplayIndex::Names& rows)noexcept{
         if(!prepared())return {};

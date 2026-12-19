@@ -19,7 +19,7 @@ void capacity(){
     // One worker and a FIFO barrier, only in this test. Never time a fill.
     accel17::Pool pool(1);
     Display display;
-    display.begin();
+    display.begin(true);
     display.announce(50001);
     check(!display.needsPool(),"unbounded count");
     display.announce(2048);
@@ -33,7 +33,10 @@ void capacity(){
     check(display.finish(&pool)==2048 && display.usedRows && display.usedTables,"staged storage");
     pool.submit({},true,[]{return true;}).get();
     check(display.prepared()==2048,"prepared display");
-    display.begin();
+    display.begin(true);
+    for(int i=2048;i--;)display.capture(i,i%2?L"A":L"B");
+    check(!display.finish(&pool) && display.reused && display.indexed,"parallel reuse");
+    display.begin(true);
     display.announce(2048);display.stage(&pool);
     pool.submit({},true,[]{return true;}).get();
     for(int i=0;i<1024;++i)display.capture(i,L"Y");
@@ -46,6 +49,60 @@ void capacity(){
     check(!display.eligible() && !display.finish(&pool),"incomplete estimate");
     display.begin();
     check(!display.needsPool() && !display.usedRows && !display.prepared(),"reset");
+}
+void reuse(){
+    accel17::Pool pool(1);
+    Display display;
+    const auto drain=[&]{pool.submit({},true,[]{return true;}).get();};
+    DisplayIndex::Names names(1024);
+    for(int i=0;i<1024;++i)names[i]=i%3==0?L"Model":i%3==1?L"Actor":L"";
+    auto fill=[&](bool enabled=true){
+        display.begin(enabled);
+        for(int i=int(names.size());i--;)display.capture(i,names[i].c_str());
+    };
+    fill();
+    check(display.finish(&pool)==1024,"initial capture");
+    drain();
+    display.begin(true);
+    display.announce(2048);display.stage(&pool);
+    for(int i=0;i<1024;++i)display.capture(i,names[i].c_str());
+    display.capture(1,L"Actor");
+    check(!display.finish(&pool) && display.reused && display.indexed && display.repeats==1 &&
+          display.retained==1024 && !display.usedRows && !display.usedTables,"complete reuse");
+    auto held=display.verified(names);
+    check(held && held->first.size()==3 && held->group[1023]==0,"preserved order");
+    fill();
+    check(!display.retained && display.finish(&pool)==1024,"immutable search snapshot");
+    drain();
+    names[1]=L"actor";
+    fill();
+    check(display.finish(&pool)==1024 && !display.reused && display.retained==1023,"one changed");
+    drain();
+    fill();
+    display.capture(7,L"");display.capture(7,L"Actor");
+    check(display.finish(&pool)==1024 && !display.reused,"transient change");
+    drain();
+    display.boundary();
+    fill();
+    check(!display.retained && display.finish(&pool)==1024,"interaction");
+    drain();
+    display.begin(true);
+    for(int i=1;i<1024;++i)display.capture(i,names[i].c_str());
+    check(!display.finish(&pool) && !display.reused && !display.prepared(),"hole");
+    check(held->names[1]==L"Actor","borrowed mutable result");
+    for(int i=0;i<1024;++i)names[i]=std::to_wstring(i);
+    fill();
+    check(display.finish(&pool)==1024,"unique names");
+    drain();
+    check(!display.prepared(),"must not publish incomplete groups");
+    fill();
+    check(!display.finish(&pool) && display.reused && !display.indexed &&
+          !display.verified(names),"plain reuse");
+    fill(false);
+    check(!display.retained && display.finish(&pool)==1024,"opt out");
+    drain();
+    fill();
+    check(!display.retained && !display.finish(nullptr),"no pool");
 }
 void moduleRows(){
     using Label=CaptionDirectory::Label;
@@ -224,6 +281,6 @@ void functional(){
 }
 }
 int main(){
-    try{capacity();moduleRows();siblings();cells();directory();functional();std::cout<<"OK offline functional checks\n";return 0;}
+    try{capacity();reuse();moduleRows();siblings();cells();directory();functional();std::cout<<"OK offline functional checks\n";return 0;}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }
