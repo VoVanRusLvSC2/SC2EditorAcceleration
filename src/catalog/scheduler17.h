@@ -166,7 +166,6 @@ private:
         };
         auto group=std::make_shared<Group>();
         group->parts.resize(chunks);
-        group->left=lanes;
         auto future=group->result.get_future();
         auto lane=[=]{
             try{
@@ -186,8 +185,14 @@ private:
         {
             std::lock_guard<std::mutex> guard(lock);
             prune();
-            if(stop || ticket.stale() || foreground.size()+background.size()+lanes>capacity(urgent))
-                return std::future<Result>{};
+            const auto used=foreground.size()+background.size();
+            const auto room=capacity(urgent);
+            if(stop || ticket.stale() || used>=room)return std::future<Result>{};
+            // Each lane claims chunks until the whole request is complete.
+            // Admit fewer lanes under contention without dropping a single
+            // chunk. Publish the exact reducer count before unlocking.
+            lanes=(std::min)({lanes,room-used,size_t(allowed.load())});
+            group->left=lanes;
             auto& q=urgent?foreground:background;
             auto size=q.size();
             try{for(size_t i=0;i<lanes;++i)q.push_back({ticket,lane});}

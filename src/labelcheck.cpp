@@ -223,6 +223,31 @@ void bounds(){
     for(unsigned i=0;i<5;++i)runs.record(4,i*3,rect(3*i));
     check(!runs.find(4,0,value) && runs.find(4,12,value) && !runs.find(4,11,value),"range eviction");
 }
+void queueWidth(){
+    // Two sleeping jobs keep both lanes occupied without any CPU load.
+    // Leave one queue entry for a two-part request, then none for the next.
+    using namespace std::chrono_literals;
+    accel17::Pool pool(2,2);
+    std::promise<void> release;
+    auto gate=release.get_future().share();
+    std::promise<void> entered1,entered2;
+    auto f1=entered1.get_future(),f2=entered2.get_future();
+    auto first=pool.submit({},true,[&entered1,gate]{entered1.set_value();gate.wait();return 1;});
+    auto second=pool.submit({},true,[&entered2,gate]{entered2.set_value();gate.wait();return 2;});
+    const auto both=f1.wait_for(2s)==std::future_status::ready && f2.wait_for(2s)==std::future_status::ready;
+    auto queued=pool.submit({},true,[]{return 3;});
+    auto group=[&]{
+        return pool.independent({},true,4,[](size_t i,size_t){return i;},
+            [](std::vector<size_t> v){return v;});
+    };
+    auto partial=group();
+    auto full=group();
+    release.set_value();
+    check(both && first.get()==1 && second.get()==2 && queued.get()==3,"queue control");
+    check(partial.valid() && partial.wait_for(2s)==std::future_status::ready &&
+          partial.get()==std::vector<size_t>{0,1,2,3},"one free slot must complete all parts");
+    check(!full.valid(),"full queue exceeded");
+}
 void stage(){
     accel17::Pool pool(1);
     auto drain=[&]{pool.submit({},false,[]{return true;}).get();};
@@ -429,6 +454,6 @@ void functional(){
 }
 }
 int main(){
-    try{capacity();reuse();moduleRows();siblings();cells();bounds();stage();bands();directory();packedTree();functional();std::cout<<"OK offline functional checks\n";return 0;}
+    try{capacity();reuse();moduleRows();siblings();cells();bounds();queueWidth();stage();bands();directory();packedTree();functional();std::cout<<"OK offline functional checks\n";return 0;}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }
