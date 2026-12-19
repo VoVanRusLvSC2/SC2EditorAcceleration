@@ -100,6 +100,7 @@ inline constexpr Module modules[]={
 struct Feature {const wchar_t *name,*title,*variable;};
 inline constexpr Feature features[]={
 #ifdef SC2_V19
+    {L"opening19",L"Data / UI / Triggers · сверка",L"SC2_V19_OPENING"},
     {L"routes19",L"P1005 · RVA",L"SC2_V19_ROUTES"},
 #endif
     {L"assets",L"Пути ресурсов",L"SC2_V17_ASSETS"},
@@ -220,6 +221,11 @@ struct Plan {
                 "Local tree mode requires a single tree policy");
         for(W prefix:{L"layout",L"trigger"})
             require(has(L"links")+has(prefix+L"-tree")+has(prefix+L"-index")<=1,"Conflicting tree modes");
+        #ifdef SC2_V19
+        require(!has(L"opening19") || has(L"data-visible") || has(L"layout-index") || has(L"trigger-index"),
+                "opening19 needs data-visible, layout-index or trigger-index");
+        if(has(L"routes19") || has(L"opening19"))monitor=true;
+#endif
         require(!metrics || (mode==L"Experimental" && extension()),"Metrics require an Experimental DLL feature");
         require(!preload || preview,"Offline reads require --dry-run");
     }
@@ -228,7 +234,7 @@ struct Plan {
         auto put=[&](const W& key,bool on){result[key]=on?L"1":L"0";};
         for(auto& f:features)if(f.variable)put(f.variable,has(f.name));
         bool jump=has(L"jump")||has(L"data-index")||has(L"data-parallel");
-        bool first=has(L"grid")||has(L"data-labels")||has(L"data-visible")||has(L"data-local");
+        bool first=(has(L"opening19") && has(L"data-visible"))||has(L"grid")||has(L"data-labels")||has(L"data-visible")||has(L"data-local");
         bool scene=has(L"scene")||has(L"scene-reuse");
         put(L"SC2_V17_JUMP",jump);put(L"SC2_V16_JUMP",jump);
         put(L"SC2_V16_FIRST_GRID",first);put(L"SC2_V16_GRID",first||jump);

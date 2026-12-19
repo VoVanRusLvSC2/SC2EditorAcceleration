@@ -22,6 +22,9 @@
 #include "tree_cpu018.h"
 #include "display018.h"
 #include "phase018.h"
+#ifdef SC2_V19
+#include "data019.h"
+#endif
 #endif
 #endif
 

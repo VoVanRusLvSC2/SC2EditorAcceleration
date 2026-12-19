@@ -1,4 +1,5 @@
 #include "config.hpp"
+#include "data_checks019.hpp"
 #include "catalog/routes019.h"
 #include "catalog/scheduler17.h"
 using namespace app;
@@ -33,7 +34,16 @@ void verifyCore(){
 int wmain(int argc,wchar_t** argv){
     try{
         Words a(argv+1,argv+argc);
-        if(a==Words{L"verify"}){verifyCore();return 0;}
-        throw std::invalid_argument("Expected verify");
+        if(a==Words{L"verify"})verifyCore();
+        else if(a.size()!=3 || a[0]!=L"replay" || a[1]!=L"--workers" ||
+            std::find(widths.begin(),widths.end(),a[2])==widths.end())
+            throw std::invalid_argument("Expected verify or replay --workers N");
+        const auto workers=a.size()==3?std::stoul(a[2]):2u;
+        if(workers>8)require(env(L"SC2_V18_STABLE_HOST")==L"1","Wide experiments paused");
+        accel17::Pool pool(workers,32,workers==8);
+        checkData(pool);
+        checkSchema(pool,env(L"SC2_SCHEMA19",LR"(E:\SK2\Decompilator Blizzards\IDA\SC2Editor-RecoveredCpp\Reports\P994-P1005\SCHEMA_FIELDS.csv)"));
+        return 0;
+
     }catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 2;}
 }

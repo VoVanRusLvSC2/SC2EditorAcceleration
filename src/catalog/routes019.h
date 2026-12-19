@@ -51,6 +51,8 @@ inline bool compatible(){
 template<class Mark>
 inline void sample(const CWPSTRUCT& msg,Mark mark){
     static thread_local unsigned serial=0;
+    static thread_local unsigned emitted=0;
+    if(emitted>=96)return;
     switch(msg.message){
         case WM_SETREDRAW:case WM_INITDIALOG:break;
         case LVM_SETITEMW:case LVM_SETITEMTEXTW:case LVM_INSERTITEMW:case TVM_INSERTITEMW:
@@ -61,11 +63,11 @@ inline void sample(const CWPSTRUCT& msg,Mark mark){
     void* frames[64]{};
     auto n=CaptureStackBackTrace(0,64,frames,nullptr);
     auto base=reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
-    for(unsigned i=0;i<n;++i){
+    for(unsigned i=0;i<n && emitted<96;++i){
         auto delta=reinterpret_cast<uintptr_t>(frames[i])-base;
         if(!delta || delta>UINT32_MAX)continue;
-        if(auto path=origin(uint32_t(delta)))mark(path,msg.message,serial);
-        if(auto r=lookup(uint32_t(delta-1)))mark("route19",r->first,msg.message);
+        if(auto path=origin(uint32_t(delta))){++emitted;mark(path,msg.message,serial);}
+        if(auto r=lookup(uint32_t(delta-1))){++emitted;mark("route19",r->first,msg.message);}
     }
 }
 #endif

@@ -55,6 +55,9 @@ static LRESULT CALLBACK observePrimary(HWND h,UINT m,WPARAM wp,LPARAM lp,UINT_PT
 }
 #endif
 struct Grid {
+#ifdef SC2_V19
+    std::unique_ptr<opening019::TextMetrics19> metrics19;
+#endif
     WNDPROC original=nullptr;
 #ifdef SC2_V18
     using Cell=opening018::RowCell;
@@ -405,6 +408,43 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
         if(m==WM_DESTROY || m==WM_PAINT || m==WM_SETFOCUS ||
            (m==LVM_GETITEMCOUNT && InSendMessage()) || (m>=WM_KEYFIRST && m<=WM_KEYLAST) ||
            (m>=WM_MOUSEFIRST && m<=WM_MOUSELAST))p->finishOpening();
+    }
+#endif
+#ifdef SC2_V19
+    if(p->metrics19){
+        auto& measurements=*p->metrics19;
+        if(m==WM_SETREDRAW || m==WM_SETFONT || m==WM_THEMECHANGED || m==WM_SETTINGCHANGE ||
+           m==WM_STYLECHANGED || m==WM_DPICHANGED || m==WM_DPICHANGED_BEFOREPARENT ||
+           m==WM_DPICHANGED_AFTERPARENT || m==WM_FONTCHANGE || m==WM_SYSCOLORCHANGE ||
+           m==LVM_SETEXTENDEDLISTVIEWSTYLE || m==WM_DISPLAYCHANGE){
+            measurements.invalidate();
+            if(m==WM_SETREDRAW && wp && measurements.requests){
+                catalog::sessionMark("width19-shadow",int(measurements.hits),measurements.requests);
+                measurements.hits=measurements.requests=0;
+            }
+        }
+        if(p->blocked && m==LVM_GETSTRINGWIDTHW && !wp && lp){
+            auto text=reinterpret_cast<LPCWSTR>(lp);
+            if(!catalog::validText(text))return pass();
+            const auto length=wcsnlen_s(text,257);
+            if(!length || length>256)return pass();
+            wchar_t copy[256];
+            std::copy_n(text,length,copy);
+            const std::wstring_view key(copy,length);
+            auto epoch=measurements.generation();
+            auto expected=measurements.lookup(key);
+            // Shadow only. A callback can change the font or destroy the grid.
+            auto actual=pass();
+            if(recent==h && value==p && p->metrics19 && epoch==p->metrics19->generation()){
+                if(expected && actual!=expected){
+                    catalog::sessionMark("width19-mismatch",expected,size_t(actual));
+                    p->metrics19.reset();
+                }else if(!expected && actual>0 && actual<=INT32_MAX){
+                    try{p->metrics19->remember(key,int(actual),epoch);}catch(...){p->metrics19.reset();}
+                }
+            }
+            return actual;
+        }
     }
 #endif
     if(p->initial && (m==WM_PAINT || m==WM_SETFOCUS || (m==WM_SHOWWINDOW && wp) ||
@@ -760,6 +800,11 @@ static bool attach(HWND h,bool initial=false){
     auto* p=new(std::nothrow) Grid;
     if(!p)return false;
     p->initial=initial;
+#ifdef SC2_V19
+    if(p->geometry && Grid::enabled(L"SC2_V19_OPENING")){
+        try{p->metrics19=std::make_unique<opening019::TextMetrics19>();}catch(...){}
+    }
+#endif
 #ifdef SC2_V18
 #ifdef SC2_GRID_BENCH18
     if(Grid::enabled(L"SC2_V18_LITERALS"))p->hints.reset(new(std::nothrow) Grid::LiteralHints);
