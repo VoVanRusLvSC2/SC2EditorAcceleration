@@ -51,10 +51,22 @@ inline Path executable(){
     return Path(name.substr(0,n));
 }
 inline Path binary(){return executable().parent_path();}
+#ifdef SC2_V19
+inline Path home(){return fs::absolute(env(L"SC2_V19_HOME",binary().wstring()));}
+inline constexpr wchar_t release[]=L"0.19";
+inline constexpr char releaseAscii[]="0.19";
+#else
+inline constexpr wchar_t release[]=L"0.18";
+inline constexpr char releaseAscii[]="0.18";
 inline Path home(){return fs::absolute(env(L"SC2_V18_HOME",binary().wstring()));}
+#endif
 inline Path game(){return fs::absolute(env(L"SC2_INSTALL",LR"(C:\Program Files (x86)\StarCraft II)"));}
 inline Path editor(){return game()/L"Support64"/L"SC2Editor_x64.exe";}
+#ifdef SC2_V19
+inline Path library(){return home()/L"bin"/L"SC2EditorCatalog019.dll";}
+#else
 inline Path library(){return home()/L"bin"/L"SC2EditorCatalog018.dll";}
+#endif
 inline W lower(W s){for(auto& c:s)if(c>=L'A' && c<=L'Z')c+=32;return s;}
 inline W quote(const W& s){
     // Match the known direct-open command. The editor may parse the raw line
@@ -87,6 +99,9 @@ inline constexpr Module modules[]={
 };
 struct Feature {const wchar_t *name,*title,*variable;};
 inline constexpr Feature features[]={
+#ifdef SC2_V19
+    {L"routes19",L"P1005 · RVA",L"SC2_V19_ROUTES"},
+#endif
     {L"assets",L"Пути ресурсов",L"SC2_V17_ASSETS"},
     {L"grid",L"Таблица Data",nullptr},
     {L"links",L"Связи UI и Triggers",L"SC2_V16_LINKS"},

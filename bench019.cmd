@@ -1,0 +1,5 @@
+@echo off
+setlocal
+if not defined SC2_V19_HOME set "SC2_V19_HOME=L:\SC2_Acceleration\P279\0.19\preview"
+"%SC2_V19_HOME%\bench019.exe" %*
+exit /b %errorlevel%

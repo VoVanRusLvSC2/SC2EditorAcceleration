@@ -10,6 +10,13 @@ for /f "usebackq tokens=*" %%I in (`"%ProgramFiles(x86)%\Microsoft Visual Studio
 if not defined VSROOT exit /b 2
 call "%VSROOT%\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
 set "CC=cl /nologo /utf-8 /std:c++17 /EHsc /O2 /MT /W4 /WX /DUNICODE /D_UNICODE /DSC2_V18 /DSC2_V17"
+set "VER=018"
+set "RCFLAGS="
+if defined SC2_BUILD19 (
+    set "VER=019"
+    set "CC=%CC% /DSC2_V19"
+    set "RCFLAGS=/d SC2_V19"
+)
 set "NATIVE_LINK=/link /Brepro /MANIFEST:EMBED user32.lib shell32.lib comctl32.lib bcrypt.lib comdlg32.lib gdi32.lib"
 if not defined SC2_STORMLIB set "SC2_STORMLIB=%~dp0bin\StormLib.dll"
 if exist "%SC2_STORMLIB%" if /i not "%SC2_STORMLIB%"=="%OUT%\bin\StormLib.dll" (
@@ -68,7 +75,7 @@ if "%~1"=="gridtest" (
     exit /b 0
 )
 if "%~1"=="live" (
-    %CC% src\live.cpp /Fo"%TEMP%\live.obj" /Fe"%OUT%\live018.exe" %NATIVE_LINK% ole32.lib oleaut32.lib oleacc.lib uuid.lib dwmapi.lib || exit /b 1
+    %CC% src\live.cpp /Fo"%TEMP%\live.obj" /Fe"%OUT%\live%VER%.exe" %NATIVE_LINK% ole32.lib oleaut32.lib oleacc.lib uuid.lib dwmapi.lib || exit /b 1
     exit /b 0
 )
 if "%~1"=="trace" (
@@ -79,17 +86,21 @@ if "%~1"=="research" goto research
 if "%~1"=="test" goto test
 if "%~1"=="gui" goto gui
 if "%~1"=="dll" goto dll
-%CC% src\cli.cpp /Fo"%TEMP%\cli.obj" /Fe"%OUT%\acceleration018.exe" %NATIVE_LINK% || exit /b 1
+%CC% src\cli.cpp /Fo"%TEMP%\cli.obj" /Fe"%OUT%\acceleration%VER%.exe" %NATIVE_LINK% || exit /b 1
 if "%~1"=="cli" exit /b 0
 :dll
-rc /nologo /d SC2_V18 /d SC2_V17 /d CATALOG_DLL /fo "%TEMP%\catalog.res" src\versions.rc || exit /b 1
-%CC% /DSC2_GRID16 /DSC2_INDEX14 /DSC2_SCENE15 /DSC2_ASSET_PREVIEW /LD src\catalog\catalog_controls.cpp "%TEMP%\catalog.res" /Fo"%TEMP%\catalog.obj" /Fe"%OUT%\bin\SC2EditorCatalog018.dll" %NATIVE_LINK% /IMPLIB:"%TEMP%\catalog.lib" || exit /b 1
+rc /nologo %RCFLAGS% /d SC2_V18 /d SC2_V17 /d CATALOG_DLL /fo "%TEMP%\catalog.res" src\versions.rc || exit /b 1
+%CC% /DSC2_GRID16 /DSC2_INDEX14 /DSC2_SCENE15 /DSC2_ASSET_PREVIEW /LD src\catalog\catalog_controls.cpp "%TEMP%\catalog.res" /Fo"%TEMP%\catalog.obj" /Fe"%OUT%\bin\SC2EditorCatalog%VER%.dll" %NATIVE_LINK% /IMPLIB:"%TEMP%\catalog.lib" || exit /b 1
 if "%~1"=="dll" exit /b 0
 :gui
-rc /nologo /d SC2_V18 /d LAUNCHER_EXE /d FAST_EDITOR /fo "%TEMP%\gui.res" src\versions.rc || exit /b 1
+rc /nologo %RCFLAGS% /d SC2_V18 /d LAUNCHER_EXE /d FAST_EDITOR /fo "%TEMP%\gui.res" src\versions.rc || exit /b 1
 %CC% src\panel.cpp "%TEMP%\gui.res" /Fo"%TEMP%\panel.obj" /Fe"%OUT%\SC2 Editor Acceleration.exe" %NATIVE_LINK% /SUBSYSTEM:WINDOWS || exit /b 1
 if "%~1"=="gui" exit /b 0
 :test
+if defined SC2_BUILD19 (
+    %CC% src\bench019.cpp /Fo"%TEMP%\bench019.obj" /Fe"%OUT%\bench019.exe" %NATIVE_LINK% || exit /b 1
+    exit /b 0
+)
 %CC% src\bench.cpp /Fo"%TEMP%\bench.obj" /Fe"%OUT%\bench018.exe" %NATIVE_LINK% || exit /b 1
 exit /b 0
 :research

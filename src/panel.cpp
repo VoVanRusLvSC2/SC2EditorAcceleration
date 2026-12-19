@@ -55,7 +55,7 @@ void initialize(HWND h){
     normal=CreateFontW(-px(15),0,0,0,FW_NORMAL,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");
     headline=CreateFontW(-px(25),0,0,0,FW_SEMIBOLD,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");
     add(h,1,L"STATIC",L"SC2 Editor Acceleration",0,20,12,410,36);
-    add(h,0,L"STATIC",L"0.18 Preview    /    C++ x64",SS_RIGHT,425,20,270,24);
+    add(h,0,L"STATIC",(W(release)+L" Preview    /    C++ x64").c_str(),SS_RIGHT,425,20,270,24);
     add(h,0,L"STATIC",L"Карта или мод  ·  можно оставить пустым",0,20,57,680,23);
     add(h,Map,L"EDIT",L"",WS_TABSTOP|ES_AUTOHSCROLL,20,82,550,28);
     add(h,Browse,L"BUTTON",L"Выбрать…",WS_TABSTOP,580,80,115,32);
@@ -122,7 +122,7 @@ void submit(HWND h){
     p.validate();
     if(!p.selected.empty() && env(L"SC2_V18_STABLE_HOST")!=L"1"){
         MessageBoxW(h,L"Эксперименты приостановлены до подтверждения стабильности компьютера. Доступны Auto и Original.",
-                    L"0.18 Preview",MB_ICONINFORMATION);return;
+                    (W(release)+L" Preview").c_str(),MB_ICONINFORMATION);return;
     }
     if(!p.extension())preparation.cancel();
     selected=p;launch=true;DestroyWindow(h);
@@ -170,7 +170,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
         if(!RegisterClassW(&cls))return 2;
         DWORD style=WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX;
         RECT rect{0,0,px(715),px(576)};AdjustWindowRect(&rect,style,FALSE);
-        HWND h=CreateWindowExW(WS_EX_CONTROLPARENT,cls.lpszClassName,L"SC2 Editor Acceleration · 0.18 Preview",
+        HWND h=CreateWindowExW(WS_EX_CONTROLPARENT,cls.lpszClassName,(W(L"SC2 Editor Acceleration · ")+release+L" Preview").c_str(),
           style,CW_USEDEFAULT,CW_USEDEFAULT,rect.right-rect.left,rect.bottom-rect.top,nullptr,nullptr,instance,nullptr);
         if(!h)return 2;
         if(checking){

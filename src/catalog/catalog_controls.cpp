@@ -1,4 +1,8 @@
 #include "catalog_controls.h"
+#ifdef SC2_V19
+#define SC2_ROUTE_OBSERVER
+#include "routes019.h"
+#endif
 
 // The launcher starts one supported editor. Do not observe any other application.
 static bool editorHost() {
@@ -21,6 +25,13 @@ static bool ready() {
             return false;
         }
         catalog::diagnostic::session.connect();
+#ifdef SC2_V19
+        if(!opening019::compatible()){
+            catalog::sessionMark("route19-mismatch",0);
+            return false;
+        }
+        catalog::sessionMark("route19-verified",int(std::size(opening019::routes)));
+#endif
         catalog::trace(nullptr,"extension-ready");
 #ifdef SC2_V18
         catalog::sessionMark("extension18-ready",0);
@@ -41,7 +52,16 @@ extern "C" __declspec(dllexport) LRESULT CALLBACK EditorCatalogCreated(int code,
 
 extern "C" __declspec(dllexport) LRESULT CALLBACK EditorCatalogMessage(int code,WPARAM wp,LPARAM lp) {
     if (code==HC_ACTION && lp) {
-        if (ready()) catalog::measuredWindow(*reinterpret_cast<const CWPSTRUCT*>(lp));
+        if(ready()){
+            const auto& message=*reinterpret_cast<const CWPSTRUCT*>(lp);
+#ifdef SC2_V19
+            static const bool traceRoutes=accel17::option(L"SC2_V19_ROUTES");
+            if(traceRoutes)opening019::sample(message,[](const char* name,unsigned a,unsigned b){
+                catalog::sessionMark(name,int(a),b);
+            });
+#endif
+            catalog::measuredWindow(message);
+        }
     }
     return CallNextHookEx(nullptr,code,wp,lp);
 }

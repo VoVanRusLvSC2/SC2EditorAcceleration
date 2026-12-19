@@ -30,7 +30,7 @@ struct Report {
         out.open(base.wstring()+L".jsonl");
         if(!out)throw std::runtime_error("Cannot write observations");
         summary.open(base.wstring()+L"-RU.txt");
-        summary<<"\xef\xbb\xbfSC2 Editor Acceleration 0.18\n"
+        summary<<"\xef\xbb\xbfSC2 Editor Acceleration "<<releaseAscii<<"\n"
                <<"Время в миллисекундах от запуска до ответа активного окна.\n"
                <<"Отклик не подтверждает заполнение данных и возможность редактирования.\n\n"<<std::flush;
     }
