@@ -14,20 +14,20 @@ struct Shadow {
     std::unique_ptr<opening019::TreeCheck19> check;
     std::unordered_map<HTREEITEM,uint32_t> ordinals;
     uint32_t ordinal(HTREEITEM h)const{return h && h!=TVI_ROOT?ordinals.at(h):0;}
-    void shadowInsert(HTREEITEM item,const TVINSERTSTRUCTW& args,std::wstring caption){
+    void shadowInsert(HTREEITEM item,const TVINSERTSTRUCTW& args){
         if(!check)return;
         if(!valid || check->sealed || (args.hInsertAfter && args.hInsertAfter!=TVI_LAST)){
             check.reset();return;
         }
-        auto& snapshot=check->rows;
+        auto& snapshot=check->parents;
         auto parent=ordinal(args.hParent);
         if(!ordinals.emplace(item,uint32_t(snapshot.size()+1)).second){check.reset();return;}
-        snapshot.push_back({parent,std::move(caption),{},0});
+        snapshot.push_back(parent);
     }
     void shadowRead(HTREEITEM item,WPARAM mode,HTREEITEM result){
         if(!valid || !check || (mode!=TVGN_CHILD && mode!=TVGN_NEXT &&
             mode!=TVGN_PARENT && mode!=TVGN_PREVIOUS))return;
-        if(!check->sealed && check->rows.size()>=256)check->seal(accel17::available());
+        if(!check->sealed && check->parents.size()>=256)check->seal(accel17::available());
         if(check->sealed)check->verify(ordinal(item),ordinal(result),
             mode==TVGN_CHILD?0:mode==TVGN_NEXT?1:mode==TVGN_PARENT?2:3);
     }
@@ -108,17 +108,6 @@ static LRESULT CALLBACK observe(HWND h,UINT m,WPARAM wp,LPARAM lp,UINT_PTR tag,D
         const auto src=reinterpret_cast<const TVINSERTSTRUCTW*>(lp);
         args.hParent=src->hParent;args.hInsertAfter=src->hInsertAfter;args.item.mask=src->item.mask;
     }
-#ifdef SC2_V19
-    std::wstring caption;
-    if(s->check && m==TVM_INSERTITEMW){
-        auto src=reinterpret_cast<const TVINSERTSTRUCTW*>(lp);
-        if(!src || src->item.mask!=TVIF_TEXT || !catalog::validText(src->item.pszText))s->check.reset();
-        else try{
-            auto length=wcsnlen_s(src->item.pszText,1025);
-            if(length>1024)s->check.reset();else caption.assign(src->item.pszText,length);
-        }catch(...){s->check.reset();}
-    }
-#endif
     s->busy=true;
     auto r=DefSubclassProc(h,m,wp,lp);
     if(s->dead){delete s;return r;}
@@ -128,7 +117,7 @@ static LRESULT CALLBACK observe(HWND h,UINT m,WPARAM wp,LPARAM lp,UINT_PTR tag,D
         if(m==TVM_GETNEXTITEM && lp)s->verify(HTREEITEM(lp),wp,HTREEITEM(r));
 #ifdef SC2_V19
         try{
-            if(m==TVM_INSERTITEMW && r)s->shadowInsert(HTREEITEM(r),args,std::move(caption));
+            if(m==TVM_INSERTITEMW && r)s->shadowInsert(HTREEITEM(r),args);
             if(m==TVM_GETNEXTITEM && lp)s->shadowRead(HTREEITEM(lp),wp,HTREEITEM(r));
         }catch(...){s->check.reset();}
 #endif

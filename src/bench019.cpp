@@ -33,13 +33,38 @@ void checkTrees(Pool& pool){
     try{TriggerLibraryIndex19::build(pool,t,broken).get();}catch(const std::invalid_argument&){caught=true;}
     require(caught,"Cycle not rejected");
     TreeCheck19 shadow(false);
-    shadow.rows=*rows;
+    for(const auto& row:*rows)shadow.parents.push_back(row.parent);
     shadow.seal(&pool);
     shadow.pending.wait(); // Standalone test only.
     shadow.verify(256,257,1);shadow.verify(257,256,3);shadow.verify(257,1,2);
     shadow.verify(1,2,0);shadow.verify(1,3,0);
     require(shadow.hits==4 && shadow.errors==1,"Shadow navigation proof");
-    std::cout<<"trees: 513 nodes, duplicate labels, ordered links, invalid parent and mismatch OK\n";
+    auto parents=std::make_shared<TreeIndex19::Parents>();
+    std::vector<TreeLink19> expected(514);
+    for(uint32_t pos=1;pos<=513;++pos){
+        uint32_t parent=pos<7?0:(pos%5==1?pos-1:pos%7);
+        parents->push_back(parent);
+        auto& dst=expected[pos];
+        auto& p=expected[parent];
+        dst.parent=parent;
+        dst.previous=p.last;
+        if(p.last)expected[p.last].next=pos;
+        else p.first=pos;
+        p.last=pos;
+    }
+    auto nav=TriggerLibraryIndex19::linksOnly(pool,t,parents).get();
+    require(nav && !nav->rows && nav->byCaption.empty() && nav->dependents.empty(),"Unused tree data");
+    for(size_t i=0;i<expected.size();++i){
+        auto& x=expected[i];auto& y=nav->links.at(i);
+        require(x.parent==y.parent && x.first==y.first && x.last==y.last &&
+            x.previous==y.previous && x.next==y.next,"Cross-block navigation order");
+    }
+    auto invalid=std::make_shared<TreeIndex19::Parents>(*parents);
+    invalid->at(256)=257;
+    caught=false;
+    try{LayoutIndex19::linksOnly(pool,t,invalid).get();}catch(const std::invalid_argument&){caught=true;}
+    require(caught,"Navigation cycle not rejected");
+    std::cout<<"trees: 513 nodes, duplicate labels, 2570 ordered link checks, invalid parent and mismatch OK\n";
 }
 void checkMap(Pool& pool){
     using D=DocumentDependencyIndex19;
