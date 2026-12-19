@@ -91,7 +91,7 @@ inline int pairReport(const std::string& map,const std::vector<Pair>& pairs,std:
         auto phase=[&](const char* key){
             double orig=number(a,key),cand=number(b,key);
             require(orig>0 && cand>0,"Empty phase");
-            if(!phases)rows<<windows[i]<<','<<(x<y?"Original":"0.18")<<','<<key<<','<<orig<<','<<cand<<','
+            if(!phases)rows<<windows[i]<<','<<(x<y?"Original":releaseAscii)<<','<<key<<','<<orig<<','<<cand<<','
                 <<cand-orig<<','<<(cand/orig-1)*100<<','<<orig/cand<<'\n';
             slower|=cand>orig;
         };
@@ -100,7 +100,7 @@ inline int pairReport(const std::string& map,const std::vector<Pair>& pairs,std:
         phase("action_ms");
         phase("workflow_ms");
     }
-    out<<"# 0.18 pilot only, one pair per window, gate_eligible=0\n"
+    out<<"# "<<releaseAscii<<" pilot only, one pair per window, gate_eligible=0\n"
        <<"# map_sha256="<<map<<" workers="<<pairs.front()[1].at("workers")
        <<" dll_sha256="<<pairs.front()[1].at("dll_sha256")<<"\n"
        <<(phases?"scenario,phase,original_ms,candidate_ms,delta_ms\n":

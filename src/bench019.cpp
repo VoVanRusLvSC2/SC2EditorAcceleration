@@ -9,6 +9,9 @@
 using namespace app;
 using namespace opening019;
 namespace {
+int checked=0;
+void check(bool ok,const char* why){require(ok,why);++checked;}
+#include "matrix_checks.hpp"
 void checkTrees(Pool& pool){
     Ticket t{std::make_shared<std::atomic<uint64_t>>(1),1};
     auto rows=std::make_shared<TreeRows19>();
@@ -106,7 +109,12 @@ int wmain(int argc,wchar_t** argv){
             return reports019::evaluate(a[0]==L"gate",env(L"SC2_V19_FIXTURES",(root/L"fixtures").wstring()),
                 env(L"SC2_V19_SERIES",(root/L"series").wstring()),std::cout);
         }
-        if(a==Words{L"verify"}){verifyCore();reports019::verifyReports();}
+        if(a.size()==3 && (a[0]==L"pair-report" || a[0]==L"pair-phases"))
+            return pilot::pairFolders(a[1],a[2],a[0]==L"pair-phases");
+        if(a==Words{L"verify"}){
+            verifyCore();reports019::verifyReports();verifyMatrix();
+            std::cout<<"matrix: "<<checked<<" synthetic pilot and release-boundary checks OK\n";
+        }
         else if(a.size()!=3 || a[0]!=L"replay" || a[1]!=L"--workers" ||
             std::find(widths.begin(),widths.end(),a[2])==widths.end())
             throw std::invalid_argument("Expected verify or replay --workers N");
