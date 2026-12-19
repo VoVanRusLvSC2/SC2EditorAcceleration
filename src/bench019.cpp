@@ -1,10 +1,59 @@
 #include "config.hpp"
 #include "data_checks019.hpp"
+#include "catalog/trees019.h"
+#include "catalog/dependencies019.h"
 #include "catalog/routes019.h"
 #include "catalog/scheduler17.h"
 using namespace app;
 using namespace opening019;
 namespace {
+void checkTrees(Pool& pool){
+    Ticket t{std::make_shared<std::atomic<uint64_t>>(1),1};
+    auto rows=std::make_shared<TreeRows19>();
+    for(unsigned i=1;i<=513;++i)
+        rows->push_back({i==1?0u:1u,L"item"+std::to_wstring(i%17),{1,1},i%3});
+    auto index=LayoutIndex19::build(pool,t,rows).get();
+    require(index->dependents.at(1).size()==1026 && index->byCaption.at(L"item1").front()==1 &&
+        index->byCaption.at(L"item1").back()==511 && index->byType.at(0).back()==513,"Tree index");
+    require(index->links[1].first==2 && index->links[1].last==513,"Root range");
+    for(unsigned i=2;i<=513;++i){
+        auto r=index->links[i];
+        require(r.previous==(i==2?0:i-1) && r.next==(i==513?0:i+1) && r.parent==1 && !r.first,"Tree links");
+    }
+    auto broken=std::make_shared<TreeRows19>(*rows);
+    broken->back().parent=513;
+    bool caught=false;
+    try{TriggerLibraryIndex19::build(pool,t,broken).get();}catch(const std::invalid_argument&){caught=true;}
+    require(caught,"Cycle not rejected");
+    TreeCheck19 shadow(false);
+    shadow.rows=*rows;
+    shadow.seal(&pool);
+    shadow.pending.wait(); // Standalone test only.
+    shadow.verify(256,257,1);shadow.verify(257,256,3);shadow.verify(257,1,2);
+    shadow.verify(1,2,0);shadow.verify(1,3,0);
+    require(shadow.hits==4 && shadow.errors==1,"Shadow navigation proof");
+    std::cout<<"trees: 513 nodes, duplicate labels, ordered links, invalid parent and mismatch OK\n";
+}
+void checkMap(Pool& pool){
+    using D=DocumentDependencyIndex19;
+    D::Source source{"base","hash-a","ruRU","settings",1},other=source;
+    other.layer=2;
+    std::vector<D::Request> requests={{source,{}},{other,{0}},{source,{0,1}}};
+    auto plan=D::build(requests);
+    require(plan && plan->unique.size()==2 && plan->order==std::vector<uint32_t>{0,1,0} &&
+            plan->dependents.at(0)==std::vector<uint32_t>{1,2},"Layer order");
+    std::atomic<unsigned> reads{0};
+    Ticket t{std::make_shared<std::atomic<uint64_t>>(1),1};
+    auto result=plan->prepare(pool,t,[&](const D::Source& s){++reads;return s.layer;}).get();
+    require(reads==2 && result.size()==3 && result[0]==result[2] && *result[1]==2,"Duplicate reads");
+    requests[2].source.locale="enUS";
+    require(D::build(requests)->unique.size()==3,"Locale mismatch");
+    requests[0].requiresEarlier={2};
+    require(!D::build(requests),"Cycle accepted");
+    requests[0].requiresEarlier={99};
+    require(!D::build(requests),"Unknown dependency accepted");
+    std::cout<<"map model: 3 requests -> 2 reads, original layer order and cycle fallback OK\n";
+}
 void verifyCore(){
     require(std::size(routes)==95 && lookup(0)==nullptr,"Incomplete P1005 routes");
     uint32_t previous=0;
@@ -42,6 +91,8 @@ int wmain(int argc,wchar_t** argv){
         if(workers>8)require(env(L"SC2_V18_STABLE_HOST")==L"1","Wide experiments paused");
         accel17::Pool pool(workers,32,workers==8);
         checkData(pool);
+        checkTrees(pool);
+        checkMap(pool);
         checkSchema(pool,env(L"SC2_SCHEMA19",LR"(E:\SK2\Decompilator Blizzards\IDA\SC2Editor-RecoveredCpp\Reports\P994-P1005\SCHEMA_FIELDS.csv)"));
         return 0;
 
