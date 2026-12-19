@@ -61,7 +61,23 @@ struct Live {
         HTREEITEM first=nullptr,next=nullptr,last=nullptr;
         LPARAM param=0;
         bool known=false;
+#ifdef SC2_V18
+        unsigned char level=0;
+#endif
     };
+#ifdef SC2_V18
+    static_assert(sizeof(Links)==40,"level must fit in the existing x64 padding");
+    // Only the compact module model uses ordinal handles. Other clients
+    // retain physical handles in their original vector.
+    size_t logicalBase=0;
+#endif
+    HTREEITEM handleAt(unsigned i)const{
+        if(i>=rows.size())return nullptr;
+#ifdef SC2_V18
+        if(logicalBase)return HTREEITEM(logicalBase+2*size_t(i));
+#endif
+        return i<handles.size()?handles[i]:nullptr;
+    }
     std::vector<Links> links;
     Links root;
     Links* link(HTREEITEM h){
@@ -135,6 +151,9 @@ struct Live {
     void reset(){
         submit();
         rows.clear();ids.clear();handles.clear();depth.clear();links.clear();root={};
+#ifdef SC2_V18
+        logicalBase=0;
+#endif
         valid=true;matched=dirty=false;
     }
     Label label(unsigned i,unsigned p,std::wstring_view s){
@@ -217,7 +236,7 @@ struct Live {
             if(++it!=order.end() && rows[*it]==rows[i])return nullptr;
             p=i+1;
         }
-        return p?handles[p-1]:nullptr;
+        return p?handleAt(p-1):nullptr;
     }
 };
 }

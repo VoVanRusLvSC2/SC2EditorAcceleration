@@ -123,7 +123,15 @@ void verify(bool layout,bool enabled){
     require(TreeView_GetPrevSibling(t.h,last)==middle &&
             TreeView_GetPrevSibling(t.h,middle)==first &&
             !TreeView_GetPrevSibling(t.h,first),"sibling order");
-    if(enabled)require(view->created==1 && view->previousHits==3,"unnecessary siblings");
+    if(enabled){
+        require(view->created==1 && view->previousHits==3,"unnecessary siblings");
+        auto& m=*view->model;
+        require(m.handleAt(0)==root && m.handleAt(2)==last && m.handleAt(3)==middle && !m.handleAt(4),
+                "ordinal handle lookup after insertion");
+        require(!view->depthAt(0) && view->depthAt(3)==1,"incorrect level");
+        if(view->compact)require(!m.handles.capacity() && !m.depth.capacity() && !view->skeleton.capacity(),
+                                 "duplicate module storage");
+    }
     if(!layout){
         t.set(last,L"temp",2);
         t.set(last,L"final",3);
@@ -144,7 +152,15 @@ void verify(bool layout,bool enabled){
         t.expect(last,L"real",2);
     }
     require(TreeView_DeleteAllItems(t.h)!=FALSE,"reset");
-    if(enabled)require(view->slots.empty() && !view->hiddenHeights && !view->previousHits,"generation");
+    if(enabled){
+        require(view->slots.empty() && !view->hiddenHeights && !view->previousHits &&
+                !view->model->handleAt(0) && !view->model->logicalBase,"generation");
+        auto replacement=t.add(TVI_ROOT,L"new root");
+        auto child=t.add(replacement,L"child");
+        auto grandchild=t.add(child,L"grandchild");
+        require(replacement!=root && !view->owns(last) && view->model->handleAt(2)==grandchild &&
+                view->depthAt(2)==2,"recycled handle or parent");
+    }
 }
 }
 int main(){
@@ -157,7 +173,11 @@ int main(){
         for(auto name:{L"SC2_V18_CAPTIONS",L"SC2_V18_METRICS",L"SC2_V18_TREE_INSERTS",L"SC2_V18_TREE_PARAMS"})
             SetEnvironmentVariableW(name,L"0");
         SetEnvironmentVariableW(L"SC2_V13_MARKS",nullptr);
+        SetEnvironmentVariableW(L"SC2_V18_TREE_COMPACT",L"0");
         verify(false,false);
+        verify(false,true);
+        SetEnvironmentVariableW(L"SC2_V18_TREE_COMPACT",L"1");
+        SetEnvironmentVariableW(L"SC2_V18_RESERVE",L"0");
         verify(false,true);
         verify(true,true);
         grid();

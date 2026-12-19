@@ -58,7 +58,8 @@ struct Scene15 {
             auto n=module==1?22000u:4300u;
             slots.reserve(n);model->rows.reserve(n);
             if(!compact)skeleton.reserve(n);
-            model->links.reserve(n);model->depth.reserve(n);model->handles.reserve(n);
+            model->links.reserve(n);
+            if(!compact){model->depth.reserve(n);model->handles.reserve(n);}
         }
     }
 #endif
@@ -122,16 +123,25 @@ struct Scene15 {
     std::vector<Edge> skeleton;
     unsigned shared=0,created=0;
     bool reported=false;
+    unsigned depthAt(size_t i)const noexcept{
+#ifdef SC2_V18
+        if(compact)return model->links[i].level;
+#endif
+        return model->depth[i];
+    }
     unsigned appendRow(unsigned p,std::wstring_view text){
         auto& m=*model;
         auto i=unsigned(m.rows.size());
         if(!i){
+#ifdef SC2_V18
+            if(compact)m.logicalBase=base;
+#endif
             try{m.poll();}catch(...){m.previous.reset();}
         }
         auto id=key(i);
         auto last=p?m.links[p-1].last:m.root.last;
         auto prior=last?unsigned(index(last))+1:0;
-        const unsigned depth=p?m.depth[p-1]+1:0;
+        const unsigned depth=p?depthAt(p-1)+1:0;
 #ifdef SC2_V18
         if(compact){
             auto label=opening018::rowCaption(recycled,i,p,text,shared,[&]{return caption(i,p,text);});
@@ -159,9 +169,15 @@ struct Scene15 {
 #endif
             m.rows.push_back({edge.parent,edge.initial});
         }
-        m.handles.push_back(id);
-        m.depth.push_back(depth);
         m.links.emplace_back();
+#ifdef SC2_V18
+        if(compact)m.links.back().level=static_cast<unsigned char>(depth);
+        else
+#endif
+        {
+            m.handles.push_back(id);
+            m.depth.push_back(depth);
+        }
         auto& group=p?m.links[p-1]:m.root;
         if(prior)m.links[prior-1].next=id;
         else group.first=id;
@@ -377,7 +393,7 @@ struct Scene15 {
 #endif
         auto i=unsigned(slots.size());
         unsigned p=owns(parent)?unsigned(index(parent))+1:0;
-        if(p && model->depth[p-1]>=32)return 0;
+        if(p && depthAt(p-1)>=32)return 0;
         auto id=key(i);
         auto reserve=[i](auto& v){
             if(v.capacity()<=i)v.reserve((std::max)(size_t(256),2*size_t(i)));
@@ -387,7 +403,10 @@ struct Scene15 {
         if(!compact)
 #endif
             reserve(skeleton);
-        reserve(model->depth);reserve(model->handles);
+#ifdef SC2_V18
+        if(!compact)
+#endif
+        {reserve(model->depth);reserve(model->handles);}
         const auto prior=appendRow(p,text);
         slots.emplace_back();
 #ifdef SC2_V18
@@ -407,7 +426,10 @@ struct Scene15 {
                         group.last=key(prior-1);
                     }else group.first=group.last=nullptr;
                     slots.pop_back();model->links.pop_back();model->rows.pop_back();
-                    model->handles.pop_back();model->depth.pop_back();
+#ifdef SC2_V18
+                    if(!compact)
+#endif
+                    {model->handles.pop_back();model->depth.pop_back();}
                 }
                 return 0;
             }
@@ -535,7 +557,7 @@ struct Scene15 {
                model->rows[index(src.hInsertAfter)].parent!=(owns(src.hParent)?unsigned(index(src.hParent))+1:0)){
 #ifdef SC2_V18
                 if(model->valid && validText(src.item.pszText) && (length=wcsnlen_s(src.item.pszText,511))<=510 &&
-                   slots.size()<100000u && (!owns(src.hParent)||model->depth[index(src.hParent)]<32)){
+                   slots.size()<100000u && (!owns(src.hParent)||depthAt(index(src.hParent))<32)){
                     return appendText(src.hParent,TVI_LAST,{src.item.pszText,length});
                 }
 #endif
@@ -560,7 +582,7 @@ struct Scene15 {
 #else
                100000u &&
 #endif
-               (!owns(src.hParent)||model->depth[index(src.hParent)]<32))
+               (!owns(src.hParent)||depthAt(index(src.hParent))<32))
                 return appendText(src.hParent,src.hInsertAfter,{src.item.pszText,length});
 #ifdef SC2_V17
             if(module && !flat)sessionMark("tree17-insert-fallback",int(src.item.mask),unsigned(slots.size()));

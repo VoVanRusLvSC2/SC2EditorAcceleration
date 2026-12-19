@@ -58,7 +58,7 @@ static LRESULT CALLBACK route(HWND h,UINT m,WPARAM wp,LPARAM lp){
                 auto after=src.hInsertAfter;
                 size_t length=0;
                 if(!slot.open && (!slot.actual || s->model->links[p].first) &&
-                    s->model->depth[p]<32 && catalog::validText(src.item.pszText) &&
+                    s->depthAt(p)<32 && catalog::validText(src.item.pszText) &&
                     (length=wcsnlen_s(src.item.pszText,511))<=510){
                     if(s->owns(after) && s->model->rows[s->index(after)].parent!=p+1){
                         if(s->module==1)after=TVI_LAST;
