@@ -24,6 +24,7 @@
 #include "phase018.h"
 #ifdef SC2_V19
 #include "data019.h"
+#include "trees019.h"
 #endif
 #endif
 #endif
@@ -248,7 +249,7 @@ struct Table {
     }
 };
 
-static bool validText(LPWSTR text) {
+static bool validText(LPCWSTR text) {
     return text && text!=LPSTR_TEXTCALLBACKW;
 }
 

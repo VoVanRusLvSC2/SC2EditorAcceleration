@@ -174,7 +174,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
         if(!RegisterClassW(&cls))return 2;
         DWORD style=WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX;
         RECT rect{0,0,px(715),px(576)};AdjustWindowRect(&rect,style,FALSE);
-        HWND h=CreateWindowExW(WS_EX_CONTROLPARENT,cls.lpszClassName,(W(L"SC2 Editor Acceleration · ")+release+L" Preview").c_str(),
+        HWND h=CreateWindowExW(WS_EX_CONTROLPARENT,cls.lpszClassName,(W(L"SC2 Editor Acceleration · ")+app::release+L" Preview").c_str(),
           style,CW_USEDEFAULT,CW_USEDEFAULT,rect.right-rect.left,rect.bottom-rect.top,nullptr,nullptr,instance,nullptr);
         if(!h)return 2;
         if(checking){
