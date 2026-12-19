@@ -735,6 +735,7 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
                 throw;
             }
             bool activated=false,localTree=false,localGrid=false,hostReady=false;
+            uint64_t displayReused=0,displayIndexed=0,displayPartial=0;
             uint64_t directInserts=0,captionHits=0,displayQueued=0,displayReady=0;
             uint64_t avoided=0,categoryFonts=0,poolHits=0,peakWorkers=0;
             uint64_t compactRows=0,compactReuse=0;
@@ -801,13 +802,20 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
                     }
                     if((scenario==L"UI" && event=="layout18-index") ||
                        (scenario==L"Triggers" && event=="trigger18-index") ||
-                       event=="display18-queued" || event=="display18-ready"){
+                       event=="display18-queued" || event=="display18-ready" ||
+                       event=="display18-partial" || event=="display18-reused"){
                         auto split=row.find(',',end+1);
                         require(split!=row.npos,"Bad parallel count");
                         auto count=std::stoull(row.substr(end+1,split-end-1));
                         if(event=="display18-queued")displayQueued+=count;
                         else if(event=="display18-ready")displayReady+=count;
-                        else captionHits+=count;
+                        else if(event=="display18-partial")displayPartial+=count;
+                        else if(event=="display18-reused"){
+                            auto indexed=std::stoull(row.substr(split+1));
+                            require(indexed<=1 && count>=1024 && count<=16384,"Bad reused display");
+                            displayReused+=count;
+                            if(indexed)displayIndexed+=count;
+                        }else captionHits+=count;
                     }
                     if((scenario==L"UI" && event=="layout18-insert") ||
                        (scenario==L"Triggers" && event=="trigger18-insert")){
@@ -840,6 +848,8 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
             out<<"remaining_virtual,"<<avoided<<"\ncategory_font_hits,"<<categoryFonts<<'\n';
             out<<"parallel_caption_hits,"<<captionHits<<"\ndisplay_queued_rows,"<<displayQueued
                <<"\ndisplay_ready_rows,"<<displayReady<<'\n';
+            out<<"display_reused_rows,"<<displayReused<<"\ndisplay_indexed_reused_rows,"<<displayIndexed
+               <<"\ndisplay_partial_rows,"<<displayPartial<<'\n';
             out<<"extension_ready,"<<hostReady<<'\n';
             out<<"local_tree,"<<localTree<<'\n';
             out<<"virtual_inserts,"<<directInserts<<'\n';

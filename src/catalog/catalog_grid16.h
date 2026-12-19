@@ -78,6 +78,7 @@ struct Grid {
     std::shared_ptr<GridMeter> meter;
     opening018::Display display;
     bool capture=enabled(L"SC2_V18_SNAPSHOT");
+    bool reuseDisplay=capture && enabled(L"SC2_V18_DATA_REUSE");
     #ifdef SC2_GRID_BENCH18
     // Seen bits are hints only. Never reuse a value without checking the current
     // literal in the control. No row pointers or text survive the operation.
@@ -328,9 +329,11 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
        p->display.ready()){
         if(auto rows=p->display.prepared())catalog::sessionMark("display18-ready",int(rows));
     }
-    if(p->labels && (m==WM_PAINT || m==WM_SETFOCUS || m==WM_SHOWWINDOW || m==WM_DESTROY ||
-       (m>=WM_KEYFIRST && m<=WM_KEYLAST) || (m>=WM_MOUSEFIRST && m<=WM_MOUSELAST)))
-        p->labels->bank.discardPrevious();
+    if((p->labels || p->reuseDisplay) && (m==WM_PAINT || m==WM_SETFOCUS || m==WM_SHOWWINDOW || m==WM_DESTROY ||
+       (m>=WM_KEYFIRST && m<=WM_KEYLAST) || (m>=WM_MOUSEFIRST && m<=WM_MOUSELAST))){
+        if(p->labels)p->labels->bank.discardPrevious();
+        if(p->reuseDisplay)p->display.boundary();
+    }
     // A paint can end the initial query burst before any items arrive.
     // Only resume on a new native write while redraw remains suppressed.
     if(p->labels && p->fillEnabled && !p->opening && p->blocked && m==LVM_SETITEMW && lp)
@@ -378,7 +381,7 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
             if(!wp)p->meter->begin();
         }
         if(p->capture){
-            if(!wp)p->display.begin();
+            if(!wp)p->display.begin(p->reuseDisplay);
             else if(p->blocked){
                 auto pool=p->display.eligible()?accel17::available():nullptr;
                 if(p->display.eligible() && !pool)catalog::sessionMark("display18-cold",0);
@@ -386,6 +389,10 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
                 auto queued=p->display.finish(pool);
                 if(p->display.usedRows || p->display.usedTables)
                     catalog::sessionMark("display18-capacity",int(p->display.usedRows),p->display.usedTables);
+                if(p->display.reused)
+                    catalog::sessionMark("display18-reused",int(p->display.retained),p->display.indexed);
+                else if(queued && p->display.retained)
+                    catalog::sessionMark("display18-partial",int(p->display.retained));
                 if(queued)catalog::sessionMark("display18-queued",int(queued),p->display.repeats);
             }
         }

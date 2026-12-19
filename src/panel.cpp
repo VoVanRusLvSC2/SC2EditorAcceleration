@@ -68,6 +68,7 @@ void initialize(HWND h){
     dropdown(h,Mode,265,225,modes,0);
     dropdown(h,Workers,515,180,widths,1);
     add(h,Note,L"STATIC",L"",0,20,190,678,39);
+    static_assert(std::size(features)<=33,"Adjust the feature grid before adding controls");
     for(int i=0;i<int(std::size(features));++i){
         auto child=add(h,Feature0+i,L"BUTTON",features[i].title,BS_AUTOCHECKBOX|WS_TABSTOP,
                        20+228*(i%3),230+(i/3)*26,225,25);

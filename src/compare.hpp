@@ -123,7 +123,17 @@ inline void validate(const Log& r){
         }
         if(tree && r.at("features").find("captions")!=std::string::npos)
             require(number(r,"parallel_caption_hits")>0,"No parallel caption reuse");
-        if(!tree && r.at("features").find("data-snapshot")!=std::string::npos)
+        if(!tree && r.at("features").find("data-reuse")!=std::string::npos){
+            // Exact text alone can avoid a second job for a mostly unique
+            // catalog. Never count partial reuse as a completed pass.
+            require(r.at("features").find("data-snapshot")!=std::string::npos &&
+                    r.count("display_reused_rows") && r.count("display_indexed_reused_rows") &&
+                    number(r,"display_queued_rows")>=1024 &&
+                    number(r,"display_ready_rows")<=number(r,"display_queued_rows") &&
+                    number(r,"display_reused_rows")>=1024 &&
+                    number(r,"display_indexed_reused_rows")<=number(r,"display_reused_rows"),
+                    "No complete display reuse in this action");
+        }else if(!tree && r.at("features").find("data-snapshot")!=std::string::npos)
             require(number(r,"display_queued_rows")>=number(r,"display_ready_rows") &&
                     number(r,"display_ready_rows")>0,"No prepared display index");
         if((scenario=="UI" || scenario=="Triggers") && r.at("features").find("tree-local")!=std::string::npos)

@@ -90,6 +90,22 @@ void binding(){
         check(refused,"unconfirmed Data binding");
         log["local_grid"]="1";
         pilot::validate(log);
+        log["features"]="data-snapshot data-visible data-parallel data-reuse ";
+        log["display_queued_rows"]="1024";log["display_ready_rows"]="0";
+        log["display_partial_rows"]="1023";log["display_reused_rows"]="0";
+        log["display_indexed_reused_rows"]="0";
+        refused=false;
+        try{pilot::validate(log);}catch(const std::invalid_argument&){refused=true;}
+        check(refused,"partial match accepted as complete reuse");
+        log["display_reused_rows"]="1024";
+        pilot::validate(log);
+        log["display_indexed_reused_rows"]="1024";
+        pilot::validate(log);
+        log["display_queued_rows"]="0";
+        refused=false;
+        try{pilot::validate(log);}catch(const std::invalid_argument&){refused=true;}
+        check(refused,"reuse outside scenario");
+        log["features"]="data-local ";
     }
 }
 void scope(){
@@ -99,6 +115,14 @@ void scope(){
     try{parse({L"--mode",L"Experimental",L"--enable",L"tree-compact"});}
     catch(const std::invalid_argument&){refused=true;}
     check(refused,"compact tree without tree");
+    refused=false;
+    try{parse({L"--mode",L"Experimental",L"--enable",L"data-reuse"});}
+    catch(const std::invalid_argument&){refused=true;}
+    check(refused,"reuse without snapshot");
+    auto reuse=parse({L"--mode",L"Experimental",L"--enable",L"data-snapshot",L"data-visible",
+                      L"data-parallel",L"data-reuse"});
+    check(reuse.flags().at(L"SC2_V18_DATA_REUSE")==L"1" &&
+          Plan{}.flags().at(L"SC2_V18_DATA_REUSE")==L"0","reuse opt in");
     auto plan=parse({L"--mode",L"Experimental",L"--enable",L"data-local",L"data-labels"});
     auto flags=plan.flags();
     check(plan.extension() && flags.at(L"SC2_V18_DATA_LOCAL")==L"1" &&
