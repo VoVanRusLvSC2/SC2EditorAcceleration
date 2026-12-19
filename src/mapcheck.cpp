@@ -168,6 +168,11 @@ void binding(){
         check(rejected(),"more hits than reads");
         log["logical_hits"]="0";
         check(rejected(),"no virtual neighbors");
+        log["features"]="layout-tree trigger-tree tree-pages tree-stage ";
+        log["staged_pages"]="2";log["taken_pages"]="0";
+        check(rejected(),"no worker caption pages consumed");
+        log["taken_pages"]="1";
+        pilot::validate(log);
     }
     log["features"]="data-local ";
     for(auto window:{"Data","Actors","Models"}){
@@ -188,6 +193,13 @@ void binding(){
         try{pilot::validate(log);}catch(const std::invalid_argument&){refused=true;}
         check(refused,"shadow reported as reuse");
         log["range_hits"]="2";log["range_checks"]="0";
+        pilot::validate(log);
+        log["features"]="data-labels data-stage ";
+        log["staged_pages"]="2";log["taken_pages"]="3";
+        refused=false;
+        try{pilot::validate(log);}catch(const std::invalid_argument&){refused=true;}
+        check(refused,"excess pages consumed");
+        log["taken_pages"]="2";
         pilot::validate(log);
         log["features"]="data-labels data-bands ";
         log["retired_bands"]="9";log["reused_bands"]="0";
@@ -218,7 +230,11 @@ void scope(){
     auto recycle=parse({L"--mode",L"Experimental",L"--enable",L"data-labels",L"data-bands"});
     check(recycle.flags().at(L"SC2_V18_DATA_BANDS")==L"1" &&
           Plan{}.flags().at(L"SC2_V18_DATA_BANDS")==L"0","bands opt in");
-    for(auto option:{L"tree-prev",L"trigger-height",L"data-bands",L"data-runs"}){
+    auto stage=parse({L"--mode",L"Experimental",L"--enable",L"data-labels",L"data-stage",L"tree-pages",
+                     L"tree-stage",L"trigger-tree",L"layout-tree"});
+    for(auto key:{L"SC2_V18_TREE_STAGE",L"SC2_V18_DATA_STAGE"})
+        check(stage.flags().at(key)==L"1" && Plan{}.flags().at(key)==L"0","page staging opt in");
+    for(auto option:{L"tree-prev",L"trigger-height",L"data-bands",L"data-runs",L"data-stage",L"tree-stage"}){
         bool failed=false;
         try{parse({L"--mode",L"Experimental",L"--enable",option});}
         catch(const std::invalid_argument&){failed=true;}

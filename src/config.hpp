@@ -124,7 +124,9 @@ inline constexpr Feature features[]={
     {L"trigger-height",L"Triggers · высота узла",L"SC2_V18_TRIGGER_HEIGHT"},
     {L"data-bands",L"Data · очистка в фоне",L"SC2_V18_DATA_BANDS"},
     {L"map-io",L"Карта · очередь чтения",nullptr},
-    {L"data-runs",L"Data · границы строк",L"SC2_V18_DATA_RUNS"}
+    {L"data-runs",L"Data · границы строк",L"SC2_V18_DATA_RUNS"},
+    {L"data-stage",L"Data · память таблицы",L"SC2_V18_DATA_STAGE"},
+    {L"tree-stage",L"UI и Triggers · память строк",L"SC2_V18_TREE_STAGE"}
 };
 inline bool known(const W& text){
     for(auto& f:features)if(text==f.name)return true;
@@ -179,6 +181,10 @@ struct Plan {
         require(!has(L"opening-pool") || has(L"captions") || has(L"data-labels"),
                 "opening-pool requires captions or data-labels");
         require(!has(L"data-runs") || has(L"data-visible"),"data-runs requires data-visible");
+        require(!has(L"data-stage") || has(L"data-labels"),"data-stage requires data-labels");
+        require(!has(L"tree-stage") || has(L"tree-pages"),"tree-stage requires tree-pages");
+        require(!(has(L"tree-stage") && has(L"tree-compact") && has(L"captions") && has(L"opening-pool")),
+                "Packed captions own a different page format");
         require(!has(L"data-bands") || has(L"data-labels"),"data-bands requires data-labels");
         require(!has(L"data-fill") || has(L"data-visible"),"data-fill requires data-visible");
         require(!has(L"data-reuse") || has(L"data-snapshot"),"data-reuse requires data-snapshot");

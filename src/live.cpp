@@ -658,7 +658,21 @@ void toolkit(const Plan& plan,const TrialObserver& observer){
     worker.join();
     if(error)std::rethrow_exception(error);
 }
+// Only a supply consumed by the target control belongs in this opening.
+unsigned stageCap(const W& scenario,const std::string& event){
+    if(scenario==L"UI")return event=="layout18-stage"?172u:0u;
+    if(scenario==L"Triggers")return event=="trigger18-stage"?34u:0u;
+    if(scenario==L"Data" || scenario==L"Actors" || scenario==L"Models")
+        return event=="data18-stage"?127u:0u;
+    return 0;
+}
 void verify(){
+    require(stageCap(L"UI","layout18-stage")==172 && !stageCap(L"UI","trigger18-stage") &&
+            stageCap(L"Triggers","trigger18-stage")==34 && !stageCap(L"Triggers","data18-stage") &&
+            !stageCap(L"Actors","layout18-stage") && !stageCap(L"Browse","data18-stage"),
+            "Wrong window for staged pages");
+    for(auto window:{L"Data",L"Actors",L"Models"})
+        require(stageCap(window,"data18-stage")==127,"Missing grid supply event");
     require(!competingEditor(23,23,L"SC2Editor_x64.exe") &&
             !competingEditor(23,42,L"SC2EditorTool.exe") &&
             competingEditor(23,42,L"sc2editor_X64.EXE") &&
@@ -771,7 +785,7 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
             uint64_t directInserts=0,captionHits=0,displayQueued=0,displayReady=0;
             uint64_t avoided=0,categoryFonts=0,poolHits=0,peakWorkers=0;
             uint64_t rangeHits=0,rangeChecks=0;
-            uint64_t retiredBands=0,reusedBands=0;
+            uint64_t retiredBands=0,reusedBands=0,stagedPages=0,takenPages=0;
             uint64_t deferredHeights=0,heightWrites=0,logicalHits=0,logicalReads=0;
             uint64_t compactRows=0,compactReuse=0,packedLabels=0,packedQueued=0;
             uint64_t queuedLabels=0,stagedLabels=0,carriedLabels=0,prevHits=0,prevReads=0;
@@ -817,11 +831,18 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
                     const bool heights=scenario==L"Triggers" && event=="trigger18-height";
                     const bool bands=!tree && event=="data18-bands";
                     const bool ranges=!tree && event=="data18-ranges";
-                    if(ranges || bands || heights || adjacent || compact || packed || queued || sibling || (!tree && event=="data18-carried")){
+                    const auto staged=stageCap(scenario,event);
+                    if(staged || ranges || bands || heights || adjacent || compact || packed || queued || sibling || (!tree && event=="data18-carried")){
                         const auto split=row.find(',',end+1);
                         require(split!=row.npos,"Missing opening counter");
                         const auto count=std::stoull(row.substr(end+1,split-end-1));
                         const auto total=std::stoull(row.substr(split+1));
+                        if(staged){
+                            require(total>0 && count<=total && total<=staged,"Invalid page supply");
+                            stagedPages+=total;takenPages+=count;
+                            if(!tree && count && plan.has(L"data-stage"))activated=true;
+                            continue;
+                        }
                         if(ranges){
                             rangeHits+=count;rangeChecks+=total;
                             continue;
@@ -898,6 +919,7 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
             if(plan.has(L"tree-compact") && (scenario==L"UI" || scenario==L"Triggers"))
                 activated=activated && compactRows!=0;
             out<<"range_hits,"<<rangeHits<<"\nrange_checks,"<<rangeChecks<<'\n';
+            out<<"staged_pages,"<<stagedPages<<"\ntaken_pages,"<<takenPages<<'\n';
             out<<"retired_bands,"<<retiredBands<<"\nreused_bands,"<<reusedBands<<'\n';
             out<<"deferred_heights,"<<deferredHeights<<"\nheight_writes,"<<heightWrites
                <<"\nlogical_hits,"<<logicalHits<<"\nlogical_reads,"<<logicalReads<<'\n';

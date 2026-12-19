@@ -180,6 +180,11 @@ inline void validate(const Log& r){
             require(r.count("range_hits") && r.count("range_checks") &&
                     number(r,"range_hits")>0 && number(r,"range_checks")==0,
                     "No additional offscreen rectangle reuse");
+        if(r.at("features").find(tree?"tree-stage":"data-stage")!=std::string::npos){
+            const auto used=number(r,"taken_pages"),offered=number(r,"staged_pages");
+            require(used>0 && used<=offered && std::floor(used)==used && std::floor(offered)==offered,
+                    "No worker page consumed during opening");
+        }
         if(!tree && r.at("features").find("data-bands")!=std::string::npos)
             require(r.count("retired_bands") && r.count("reused_bands") &&
                     number(r,"retired_bands")>=8 && number(r,"reused_bands")>0 &&
