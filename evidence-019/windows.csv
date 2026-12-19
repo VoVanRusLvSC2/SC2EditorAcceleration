@@ -1,0 +1,35 @@
+series,preview,action,method,pairs,original_s,preview_s,change_s,change_pct,factor,comparable,gate_eligible,source,check
+first,0.17,Data,Dustline · D3D9,1,3.6430200,3.6326800,-0.0103400,-0.28,1.003,1,0,priority-runs.csv,priority-action
+first,0.17,Actors,Dustline · D3D9,1,4.4117500,4.0959400,-0.3158100,-7.16,1.077,1,0,priority-runs.csv,priority-action
+first,0.17,Models,Dustline · D3D9,1,4.8485900,5.1716100,0.3230200,6.66,0.938,1,0,priority-runs.csv,priority-action
+first,0.17,UI,Dustline · D3D9,3,11.3259700,8.5486900,-2.7772800,-24.52,1.325,1,0,priority-runs.csv,priority-action
+first,0.17,Triggers,Dustline · D3D9,3,3.4559400,3.2321900,-0.2237500,-6.47,1.069,1,0,priority-runs.csv,priority-action
+first,0.17,Cutscenes,Dustline · D3D9,3,26.0458900,16.5300400,-9.5158500,-36.53,1.576,1,0,cutmap-runs.csv,select-tree
+pilot,0.18,Data,Dustline · Toolkit,1,3.6170257,3.5461768,-0.0708489,-1.96,1.020,1,0,opening10-pilots.csv,action_ms
+pilot,0.18,Запуск с картой до Text,Dustline · Toolkit,1,27.0497077,25.8314506,-1.2182571,-4.50,1.047,1,0,opening10-pilots.csv,text_ms
+pilot,0.18,Запуск → выбор объекта,Dustline · Toolkit,1,30.6672735,29.3865158,-1.2807577,-4.18,1.044,1,0,opening10-pilots.csv,workflow_ms
+sequence,0.17,Text,Dustline · Vulkan,2,28.5870300,28.2745700,-0.3124600,-1.09,1.011,1,0,editor.csv,stable-controls
+sequence,0.17,Triggers,Dustline · Vulkan,2,3.0075400,3.2201000,0.2125600,7.07,0.934,1,0,editor.csv,select-tree
+sequence,0.17,UI,Dustline · Vulkan,2,6.4590200,7.2748100,0.8157900,12.63,0.888,1,0,editor.csv,select-tree
+sequence,0.17,Data,Dustline · Vulkan,2,2.6915000,2.6246500,-0.0668500,-2.48,1.025,1,0,editor.csv,read-list
+sequence,0.17,Actors,Dustline · Vulkan,2,3.5831000,3.7492500,0.1661500,4.64,0.956,1,0,editor.csv,data-action
+sequence,0.17,Effects,Dustline · Vulkan,2,1.3662000,1.3803500,0.0141500,1.04,0.990,1,0,editor.csv,data-action
+sequence,0.17,Abilities,Dustline · Vulkan,2,0.6808500,0.6697500,-0.0111000,-1.63,1.017,1,0,editor.csv,data-action
+sequence,0.17,Behaviors,Dustline · Vulkan,2,0.5956500,0.6607500,0.0651000,10.93,0.901,1,0,editor.csv,data-action
+sequence,0.17,Models,Dustline · Vulkan,2,3.7565500,4.0214500,0.2649000,7.05,0.934,1,0,editor.csv,data-action
+sequence,0.17,Weapons,Dustline · Vulkan,2,0.9543500,0.9479000,-0.0064500,-0.68,1.007,1,0,editor.csv,data-action
+sequence,0.17,Validators,Dustline · Vulkan,2,1.1225500,1.1549000,0.0323500,2.88,0.972,1,0,editor.csv,data-action
+sequence,0.17,Units,Dustline · Vulkan,2,0.6569500,0.6462500,-0.0107000,-1.63,1.017,1,0,editor.csv,data-action
+sequence,0.17,search,Dustline · Vulkan,2,0.6962000,0.7108000,0.0146000,2.10,0.979,1,0,editor.csv,data-action
+sequence,0.17,clear,Dustline · Vulkan,2,0.7692500,0.7982500,0.0290000,3.77,0.964,1,0,editor.csv,data-action
+sequence,0.17,fields,Dustline · Vulkan,2,0.9261000,0.8861500,-0.0399500,-4.31,1.045,1,0,editor.csv,data-action
+sequence,0.17,XML View,Dustline · Vulkan,2,0.5784500,0.6893500,0.1109000,19.17,0.839,1,0,editor.csv,data-action
+sequence,0.17,Table View,Dustline · Vulkan,2,0.4622500,0.4656000,0.0033500,0.72,0.993,1,0,editor.csv,data-action
+sequence,0.17,Import,Dustline · Vulkan,2,0.2667200,0.2252900,-0.0414300,-15.53,1.184,1,0,editor.csv,stable-controls
+sequence,0.17,AI,Dustline · Vulkan,2,0.5916500,0.6567100,0.0650600,11.00,0.901,1,0,editor.csv,stable-controls
+sequence,0.17,Overview Manager,Dustline · Vulkan,2,0.8351200,0.8927700,0.0576500,6.90,0.935,1,0,editor.csv,stable-controls
+sequence,0.17,Cutscenes,Dustline · Vulkan,2,21.3999100,14.5887400,-6.8111700,-31.83,1.467,1,0,editor.csv,select-tree
+sequence,0.17,Terrain,Dustline · Vulkan,2,40.7868100,23.6630900,,,,0,0,editor.csv,stable-controls
+other,0.17,Console,Nightfall · Vulkan,3,0.4701600,0.4660800,-0.0040800,-0.87,1.009,1,0,editor.csv,survey
+other,0.17,Browse,Nightfall · Vulkan,3,38.3572000,25.5404100,-12.8167900,-33.41,1.502,1,0,editor.csv,select-tree
+other,0.17,File/Open,Dustline-Nightfall · D3D9,1,33.9377800,40.8873200,6.9495400,20.48,0.830,1,0,cutmap-runs.csv,active-map
