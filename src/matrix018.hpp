@@ -1,6 +1,7 @@
 #pragma once
 #include "compare.hpp"
 #include <sstream>
+#include <iomanip>
 
 namespace app::pilot {
 using Pair=std::array<Log,2>;
@@ -14,6 +15,73 @@ inline uint64_t stamp(const Log& r){
 inline bool sha(const std::string& s){
     return s.size()==64 && s.find_first_not_of("0123456789abcdef")==s.npos;
 }
+inline void windowPair(const Pair& p){
+    auto& a=p[0];auto& b=p[1];
+    for(auto& log:p){
+        require(log.count("action_proof"),"Missing first-action proof in matrix");
+        validate(log);
+        require(sha(log.at("sample_sha256")) && sha(log.at("map_sha256")),"Unknown fixture or digest");
+        auto category=log.at("scenario")=="Models" || log.at("scenario")=="Actors";
+        if(category)require(sha(log.at("initial_sha256")),"Bad initial digest");
+        double expected=number(log,"text_ms")+number(log,"action_ms")+(category?number(log,"data_before_ms"):0);
+        require(number(log,"workflow_ms")+0.01>=expected,"Workflow excludes a phase");
+    }
+    require(a.at("mode")=="Original" && b.at("mode")!="Original" && b.at("extension")=="1" &&
+            b.count("dll_sha256") && sha(b.at("dll_sha256")),"Window matrix requires a DLL candidate");
+    require(b.at("workers")=="1" || b.at("workers")=="2" || b.at("workers")=="4" ||
+            b.at("workers")=="8" || b.at("workers")=="12" || b.at("workers")=="16","Unverified worker count");
+    same(a,b);
+}
+// A single pass is descriptive. Validate raw logs before emitting any timings.
+inline int pairReport(const std::string& map,const std::vector<Pair>& pairs,std::ostream& out){
+    require(sha(map) && pairs.size()==std::size(windows),"Expected exactly five window pairs");
+    std::ostringstream rows;
+    rows<<std::fixed<<std::setprecision(4);
+    uint64_t last=0;
+    bool slower=false;
+    for(size_t i=0;i<pairs.size();++i){
+        auto& p=pairs[i];
+        auto& a=p[0];auto& b=p[1];
+        windowPair(p);
+        require(a.at("scenario")==windows[i] && a.at("map_sha256")==map,"Wrong window or map");
+        sameCandidate(pairs.front()[1],b);
+        auto x=stamp(a),y=stamp(b);
+        require((std::min)(x,y)>last && (i%2?y<x:x<y),"Unexpected launch order or repeated run");
+        last=(std::max)(x,y);
+        const auto category=i==1 || i==2;
+        auto phase=[&](const char* key){
+            double orig=number(a,key),cand=number(b,key);
+            require(orig>0 && cand>0,"Empty phase");
+            rows<<windows[i]<<','<<(x<y?"Original":"0.18")<<','<<key<<','<<orig<<','<<cand<<','
+                <<cand-orig<<','<<(cand/orig-1)*100<<','<<orig/cand<<'\n';
+            slower|=cand>orig;
+        };
+        phase("text_ms");
+        if(category)phase("data_before_ms");
+        phase("action_ms");
+        phase("workflow_ms");
+    }
+    out<<"# 0.18 pilot only, one pair per window, gate_eligible=0\n"
+       <<"# map_sha256="<<map<<" workers="<<pairs.front()[1].at("workers")
+       <<" dll_sha256="<<pairs.front()[1].at("dll_sha256")<<"\n"
+       <<"scenario,first,phase,original_ms,candidate_ms,delta_ms,change_pct,speedup\n"
+       <<rows.str();
+    return slower?4:0;
+}
+inline int pairFolders(const Path& map,const Path& root){
+    Handle lock(readLock(map));
+    require(bool(lock),"Unreadable fixture");
+    std::vector<Pair> pairs;
+    for(const auto& item:fs::directory_iterator(root))
+        require(!item.is_directory() || std::any_of(std::begin(windows),std::end(windows),[&](const char* w){
+            return item.path().filename()==Path(std::string(w)+"-1");
+        }),"Unexpected folder in single-pair suite");
+    for(auto window:windows){
+        auto path=root/(std::string(window)+"-1");
+        pairs.push_back({read(path/L"original"),read(path/L"candidate")});
+    }
+    return pairReport(digest(lock.value),pairs,std::cout);
+}
 inline int matrix(const Maps& maps,std::vector<Pair> pairs,std::ostream& out){
     require(maps.size()==3 && !pairs.empty(),"Three distinct fixtures and paired trials required");
     using Cell=std::vector<const Pair*>;
@@ -23,20 +91,8 @@ inline int matrix(const Maps& maps,std::vector<Pair> pairs,std::ostream& out){
     uint64_t last=0;
     for(const auto& p:pairs){
         auto& a=p[0];auto& b=p[1];
-        for(auto& log:p){
-            require(log.count("action_proof"),"Missing first-action proof in matrix");
-            validate(log);
-            require(sha(log.at("sample_sha256")) && maps.count(log.at("map_sha256")),"Unknown fixture or digest");
-            auto category=log.at("scenario")=="Models" || log.at("scenario")=="Actors";
-            if(category)require(sha(log.at("initial_sha256")),"Bad initial digest");
-            double expected=number(log,"text_ms")+number(log,"action_ms")+(category?number(log,"data_before_ms"):0);
-            require(number(log,"workflow_ms")+0.01>=expected,"Workflow excludes a phase");
-        }
-        require(a.at("mode")=="Original" && b.at("mode")!="Original" && b.at("extension")=="1" &&
-                b.count("dll_sha256") && sha(b.at("dll_sha256")),"Window matrix requires a DLL candidate");
-        require(b.at("workers")=="1" || b.at("workers")=="2" || b.at("workers")=="4" ||
-                b.at("workers")=="8" || b.at("workers")=="12" || b.at("workers")=="16","Unverified worker count");
-        same(a,b);
+        windowPair(p);
+        require(maps.count(a.at("map_sha256"))!=0,"Unknown fixture");
         sameCandidate(pairs.front()[1],b);
         auto x=stamp(a),y=stamp(b);
         require(x!=y && first(p)>last,"Interleaved or reused trials");

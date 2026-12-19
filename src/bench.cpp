@@ -95,6 +95,32 @@ void verifyMatrix(){
         stampId+=2;
         pairs.push_back({a,b});
     }
+    // The single-pair report uses exactly the order of live018 --suite ... 1.
+    std::vector<Pair> one;
+    for(size_t i=0;i<std::size(windows);++i)one.push_back(pairs.at(i*60+20+i%2));
+    auto map=one.front()[0].at("map_sha256");
+    std::ostringstream report;
+    check(pairReport(map,one,report)==0 && report.str().find("gate_eligible=0")!=std::string::npos &&
+          report.str().find("Actors,0.18,data_before_ms")!=std::string::npos &&
+          report.str().find("UI,0.18,action_ms,20.0000,10.0000,-10.0000,-50.0000,2.0000")!=std::string::npos &&
+          report.str().find("p95")==std::string::npos,"Incorrect one-pair report");
+    auto slowPair=one;
+    slowPair.back()[1]["workflow_ms"]="35";
+    check(pairReport(map,slowPair,report)==4,"Lost workflow slowdown");
+    auto rejectPair=[&](std::vector<Pair> copy){
+        std::ostringstream partial;
+        try{pairReport(map,copy,partial);}
+        catch(const std::exception&){check(partial.str().empty(),"Published partial result");return;}
+        throw std::runtime_error("Invalid single-pair report");
+    };
+    auto altered=one;altered.pop_back();rejectPair(altered);
+    altered=one;altered.back()[1]["load_peak_pct"]="25.1";rejectPair(altered);
+    altered=one;altered[3][1]["workers"]="4";rejectPair(altered);
+    altered=one;altered[4][1]["action_proof"]="0";rejectPair(altered);
+    altered=one;altered[1][1]["initial_sha256"]=std::string(64,'a');rejectPair(altered);
+    altered=one;std::swap(altered[1][0]["start_utc"],altered[1][1]["start_utc"]);rejectPair(altered);
+    altered=one;altered[0][0]["start_utc"]=altered[1][1]["start_utc"];rejectPair(altered);
+    altered=one;altered[2][1]["workflow_ms"]="21";rejectPair(altered);
     std::ostringstream result;
     std::reverse(pairs.begin(),pairs.end());
     check(matrix(maps,pairs,result)==0 && result.str().find("gate_eligible=0")!=std::string::npos,"Pilot matrix");
@@ -444,9 +470,15 @@ void startup(const Path& root,int pairs,bool cold){
 }
 int wmain(int argc,wchar_t** argv){
     try{
+        if(argc==2 && W(argv[1])==L"verify-reports"){
+            verifyMatrix();
+            std::cout<<"Report checks passed: "<<checked<<"\n";
+            return 0;
+        }
+        if(argc==4 && W(argv[1])==L"pair-report")return pilot::pairFolders(argv[2],argv[3]);
         if(argc==4 && W(argv[1])==L"matrix")return pilot::matrixFolders(argv[2],argv[3]);
         if(argc>=4 && W(argv[1])==L"compare")return pilot::compare(Words(argv+2,argv+argc));
-        require(argc==3 || argc==4,"bench018 matrix FIXTURES SERIES | verify FIXTURES | startup FIXTURES [PAIRS] | cold-map FIXTURES");
+        require(argc==3 || argc==4,"bench018 pair-report MAP SERIES | verify-reports | matrix FIXTURES SERIES | verify FIXTURES | startup FIXTURES [PAIRS] | cold-map FIXTURES");
         W cmd=argv[1];
         if(cmd==L"labels" && argc==3){
             int pairs=std::stoi(argv[2]);
