@@ -53,6 +53,7 @@ class Pool {
     std::deque<Work> foreground,background;
     std::vector<std::thread> threads;
     const size_t limit;
+    const bool fixed;
     bool stop=false, busy=false;
     void run(unsigned id){
 #ifdef _WIN32
@@ -112,7 +113,7 @@ class Pool {
         for(auto& t:threads)t.join();
     }
 public:
-    explicit Pool(unsigned n=2,size_t capacity=32):allowed(n),limit(capacity){
+    explicit Pool(unsigned n=2,size_t capacity=32,bool fixedWidth=false):allowed(n),limit(capacity),fixed(fixedWidth){
         if(!n || n>16 || !limit || limit>32)throw std::invalid_argument("worker bounds");
         try{
             threads.reserve(n);
@@ -132,7 +133,8 @@ public:
             std::lock_guard<std::mutex> guard(lock);
             busy=external>25;
             unsigned n=allowed;
-            if(limited || slower || lagMs>50 || external>50)n=(std::max)(1u,n/2);
+            if(fixed)n=unsigned(threads.size());
+            else if(limited || slower || lagMs>50 || external>50)n=(std::max)(1u,n/2);
             else if(!busy && lagMs<20 && n<threads.size())++n;
             allowed=n;
         }

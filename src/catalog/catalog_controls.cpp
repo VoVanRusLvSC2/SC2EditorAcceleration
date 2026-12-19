@@ -31,6 +31,7 @@ static bool ready() {
             return false;
         }
         catalog::sessionMark("route19-verified",int(std::size(opening019::routes)));
+        if(accel17::option(L"SC2_V19_POOL"))accel17::requestRuntime();
 #endif
         catalog::trace(nullptr,"extension-ready");
 #ifdef SC2_V18

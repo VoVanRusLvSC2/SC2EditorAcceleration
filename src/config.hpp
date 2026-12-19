@@ -177,9 +177,17 @@ struct Plan {
         }
         if(mode==L"Experimental"){
             require(!selected.empty(),"Select at least one experiment");
+            #ifdef SC2_V19
+            if(!workers)workers=8;
+#else
             if(!workers)workers=2;
+#endif
         }else{
             require(selected.empty() && !workers,"Overrides require Experimental");
+            #ifdef SC2_V19
+            // No Auto work is started until at least one feature graduates.
+            if(mode==L"Auto")workers=8;
+#endif
             if(mode==L"Maximum" || mode==L"Performance"){
                 selected={L"layout-tree",L"trigger-tree",L"data-visible",L"priority",L"tree-pages",
                           L"reserve",L"data-index",L"data-parallel"};
@@ -236,6 +244,10 @@ struct Plan {
             if(!jump && !first)put(L"SC2_V11_DATA",false);
             if(!has(L"assets") && !scene)put(L"SC2_V11_ASSETS",false);
         }
+        #ifdef SC2_V19
+        put(L"SC2_V19_POOL",extension() && (has(L"data-parallel") || has(L"opening-pool") ||
+            has(L"tree-stage") || has(L"data-stage") || has(L"assets") || has(L"opening19")));
+#endif
         put(L"SC2_V18_METRICS",metrics);
         result[L"SC2_V17_WORKERS"]=std::to_wstring(workers);
         return result;

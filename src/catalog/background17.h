@@ -24,7 +24,13 @@ inline Pool* runtime() noexcept {
 #else
         constexpr size_t capacity=6;
 #endif
-        try{return new Pool(workers(),capacity);}catch(...){return nullptr;}
+        #ifdef SC2_V19
+        const auto count=workers();
+        try{return new Pool(count,capacity,count==8);}
+#else
+        try{return new Pool(workers(),capacity);}
+#endif
+        catch(...){return nullptr;}
     }();
     return instance;
 }

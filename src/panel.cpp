@@ -40,9 +40,13 @@ void refresh(HWND h){
     prepareForSelection(h);
     for(unsigned i=0;i<std::size(features);++i)EnableWindow(GetDlgItem(h,Feature0+i),mode==2);
     auto workers=GetDlgItem(h,Workers);
+    #ifdef SC2_V19
+    static int manual=3;
+#else
     static int manual=1;
+#endif
     if(IsWindowEnabled(workers))manual=choice(h,Workers);
-    SendMessageW(workers,CB_SETCURSEL,mode==2?manual:mode==3?3:mode==4?int(widths.size())-1:-1,0);
+    SendMessageW(workers,CB_SETCURSEL,mode==2?manual:(mode==3 || (mode==0 && W(release)==L"0.19"))?3:mode==4?int(widths.size())-1:-1,0);
     EnableWindow(workers,mode==2);
     const wchar_t* notes[]={L"Сейчас Auto запускает штатный редактор. Испытания ускорений продолжаются.",
         L"Запуск без расширения. Подходит для сравнения.",
@@ -66,7 +70,7 @@ void initialize(HWND h){
     add(h,0,L"STATIC",L"Работники",0,515,127,170,22);
     dropdown(h,First,20,220,labels,3);
     dropdown(h,Mode,265,225,modes,0);
-    dropdown(h,Workers,515,180,widths,1);
+    dropdown(h,Workers,515,180,widths,W(release)==L"0.19"?3:1);
     add(h,Note,L"STATIC",L"",0,20,190,678,39);
     static_assert(std::size(features)<=42,"Adjust the feature grid before adding controls");
     for(int i=0;i<int(std::size(features));++i){
