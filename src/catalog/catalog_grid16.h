@@ -5,6 +5,7 @@
 #ifdef SC2_V18
 #include "grid_meter018.h"
 #include "band_recycle018.h"
+#include "row_bounds018.h"
 #endif
 namespace grid16 {
 #ifdef SC2_GRID_AUDIT17
@@ -69,6 +70,8 @@ struct Grid {
 #ifdef SC2_V18
     opening018::BandRecycle::Pages pages{};
     std::unique_ptr<opening018::BandRecycle> recycler;
+    std::unique_ptr<opening018::RowBounds> bounds;
+    unsigned boundsHits=0,boundsChecks=0;
 #else
     std::unique_ptr<Page> pages[128];
 #endif
@@ -199,6 +202,12 @@ struct Grid {
         empty=rectValid=false;
     }
     void report(){
+#ifdef SC2_V18
+        if(boundsHits || boundsChecks){
+            catalog::sessionMark("data18-ranges",int(boundsHits),boundsChecks);
+            boundsHits=boundsChecks=0;
+        }
+#endif
 #ifdef SC2_GRID_BENCH18
         if(hints && hints->probes){
             catalog::sessionMark("grid18-literals",int(hints->hits),hints->probes);
@@ -493,16 +502,37 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
             if(p->rectValid && p->row==wp){
                 *r=p->rect;++p->rects;return TRUE;
             }
+#ifdef SC2_V18
+            // Only count incremental hits after the two existing fast paths.
+            // Metrics trials still execute the original control call.
+            RECT saved{};
+            const bool hit=p->bounds && p->geometry && !known &&
+                p->bounds->find(p->generation,wp,saved);
+            if(hit && !p->audit && !p->meter){
+                *r=saved;++p->boundsHits;
+                return TRUE;
+            }
+#endif
             auto version=p->version;
             auto result=pass();
+#ifdef SC2_V18
+            if(hit && recent==h && value==p && p->version==version){
+                ++p->boundsChecks;
+                if(!result || !EqualRect(&saved,r)){++p->mismatches;p->geometry=false;}
+            }
+#endif
             if(result && recent==h && value==p && p->version==version){
 #ifdef SC2_V17
                 if(known){
                     ++p->repeated;
                     if(!EqualRect(&past.area,r)){++p->mismatches;p->geometry=false;}
                 }
-                if(p->geometry && (r->bottom<=p->viewport.top || r->top>=p->viewport.bottom))
+                if(p->geometry && (r->bottom<=p->viewport.top || r->top>=p->viewport.bottom)){
                     past={p->generation,wp,*r};
+#ifdef SC2_V18
+                    if(p->bounds && !known && !hit)p->bounds->record(p->generation,wp,*r);
+#endif
+                }
 #endif
                 p->rectValid=true;p->rect=*r;p->row=wp;
             }
@@ -720,6 +750,8 @@ static bool attach(HWND h,bool initial=false){
     if(Grid::enabled(L"SC2_V18_METRICS")){
         try{p->meter=std::make_shared<GridMeter>();}catch(...){delete p;return false;}
     }
+    if(p->geometry && Grid::enabled(L"SC2_V18_DATA_RUNS"))
+        p->bounds.reset(new(std::nothrow) opening018::RowBounds);
     if(p->cells && Grid::enabled(L"SC2_V18_DATA_BANDS"))
         p->recycler.reset(new(std::nothrow) opening018::BandRecycle);
     if(p->cells && Grid::enabled(L"SC2_V18_OPENING_POOL"))

@@ -123,7 +123,8 @@ inline constexpr Feature features[]={
     {L"tree-prev",L"UI, Triggers · соседи",L"SC2_V18_TREE_PREV"},
     {L"trigger-height",L"Triggers · высота узла",L"SC2_V18_TRIGGER_HEIGHT"},
     {L"data-bands",L"Data · очистка в фоне",L"SC2_V18_DATA_BANDS"},
-    {L"map-io",L"Карта · очередь чтения",nullptr}
+    {L"map-io",L"Карта · очередь чтения",nullptr},
+    {L"data-runs",L"Data · границы строк",L"SC2_V18_DATA_RUNS"}
 };
 inline bool known(const W& text){
     for(auto& f:features)if(text==f.name)return true;
@@ -177,6 +178,7 @@ struct Plan {
         require(!has(L"asset-groups") || has(L"assets"),"asset-groups requires assets");
         require(!has(L"opening-pool") || has(L"captions") || has(L"data-labels"),
                 "opening-pool requires captions or data-labels");
+        require(!has(L"data-runs") || has(L"data-visible"),"data-runs requires data-visible");
         require(!has(L"data-bands") || has(L"data-labels"),"data-bands requires data-labels");
         require(!has(L"data-fill") || has(L"data-visible"),"data-fill requires data-visible");
         require(!has(L"data-reuse") || has(L"data-snapshot"),"data-reuse requires data-snapshot");

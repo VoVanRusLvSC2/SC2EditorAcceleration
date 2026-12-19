@@ -753,6 +753,7 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
             uint64_t displayReused=0,displayIndexed=0,displayPartial=0;
             uint64_t directInserts=0,captionHits=0,displayQueued=0,displayReady=0;
             uint64_t avoided=0,categoryFonts=0,poolHits=0,peakWorkers=0;
+            uint64_t rangeHits=0,rangeChecks=0;
             uint64_t retiredBands=0,reusedBands=0;
             uint64_t deferredHeights=0,heightWrites=0,logicalHits=0,logicalReads=0;
             uint64_t compactRows=0,compactReuse=0,packedLabels=0,packedQueued=0;
@@ -798,11 +799,16 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
                         (scenario==L"Triggers" && event=="trigger18-adjacent");
                     const bool heights=scenario==L"Triggers" && event=="trigger18-height";
                     const bool bands=!tree && event=="data18-bands";
-                    if(bands || heights || adjacent || compact || packed || queued || sibling || (!tree && event=="data18-carried")){
+                    const bool ranges=!tree && event=="data18-ranges";
+                    if(ranges || bands || heights || adjacent || compact || packed || queued || sibling || (!tree && event=="data18-carried")){
                         const auto split=row.find(',',end+1);
                         require(split!=row.npos,"Missing opening counter");
                         const auto count=std::stoull(row.substr(end+1,split-end-1));
                         const auto total=std::stoull(row.substr(split+1));
+                        if(ranges){
+                            rangeHits+=count;rangeChecks+=total;
+                            continue;
+                        }
                         if(bands){
                             require((count==0 || count>=8) && count<=128 && total<=32,"Invalid band count");
                             retiredBands+=count;reusedBands+=total;
@@ -874,6 +880,7 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
             if(loaded && !hostReady)activated=false;
             if(plan.has(L"tree-compact") && (scenario==L"UI" || scenario==L"Triggers"))
                 activated=activated && compactRows!=0;
+            out<<"range_hits,"<<rangeHits<<"\nrange_checks,"<<rangeChecks<<'\n';
             out<<"retired_bands,"<<retiredBands<<"\nreused_bands,"<<reusedBands<<'\n';
             out<<"deferred_heights,"<<deferredHeights<<"\nheight_writes,"<<heightWrites
                <<"\nlogical_hits,"<<logicalHits<<"\nlogical_reads,"<<logicalReads<<'\n';

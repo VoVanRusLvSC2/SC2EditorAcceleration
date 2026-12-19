@@ -5,6 +5,7 @@
 #include "catalog/captions018.h"
 #include "catalog/row_cells018.h"
 #include "catalog/band_recycle018.h"
+#include "catalog/row_bounds018.h"
 #include "catalog/tree_cpu018.h"
 #include "catalog/display018.h"
 #include <iostream>
@@ -201,6 +202,27 @@ void cells(){
     check(full<oldBytes && one*5<oldBytes,"band size");
     std::cout<<"grid band: old="<<oldBytes<<" one="<<one<<" full="<<full<<'\n';
 }
+void bounds(){
+    RowBounds runs;
+    RECT value{};
+    auto rect=[](int n){return RECT{-30,n*19-120,210,n*19-101};};
+    for(int i=0;i<130;++i)runs.record(1,i,rect(i));
+    for(auto i:{0,64,128,129}){
+        auto expected=rect(i);
+        check(runs.find(1,i,value) && value.top==expected.top && value.bottom==expected.bottom &&
+              value.left==-30 && value.right==210,"observed rectangle");
+    }
+    check(!runs.find(1,130,value) && !runs.find(1,WPARAM(-1),value) && !runs.find(2,1,value),"no extrapolation");
+    runs.record(2,8,rect(8));runs.record(2,7,rect(7));runs.record(2,5,rect(5));
+    check(runs.find(2,7,value) && value.top==13 && !runs.find(2,6,value) && !runs.find(1,1,value),
+          "descending or missing row");
+    runs.record(2,4,RECT{0,1,80,40});
+    check(runs.find(2,4,value) && value.bottom==40 && value.left==0,"changed geometry");
+    runs.record(3,2,RECT{0,LONG_MIN,8,LONG_MAX});
+    check(runs.find(3,2,value) && value.top==LONG_MIN && value.bottom==LONG_MAX,"coordinate overflow");
+    for(unsigned i=0;i<5;++i)runs.record(4,i*3,rect(3*i));
+    check(!runs.find(4,0,value) && runs.find(4,12,value) && !runs.find(4,11,value),"range eviction");
+}
 void bands(){
     accel17::Pool pool(1);
     BandRecycle cache;
@@ -366,6 +388,6 @@ void functional(){
 }
 }
 int main(){
-    try{capacity();reuse();moduleRows();siblings();cells();bands();directory();packedTree();functional();std::cout<<"OK offline functional checks\n";return 0;}
+    try{capacity();reuse();moduleRows();siblings();cells();bounds();bands();directory();packedTree();functional();std::cout<<"OK offline functional checks\n";return 0;}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }

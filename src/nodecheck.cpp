@@ -53,6 +53,9 @@ void grid(){
     accel17::published.store(&pool);
     SetEnvironmentVariableW(L"SC2_V16_CELLS",L"1");
     SetEnvironmentVariableW(L"SC2_V18_DATA_BANDS",L"1");
+    SetEnvironmentVariableW(L"SC2_V17_DATA_VISIBLE",L"1");
+    SetEnvironmentVariableW(L"SC2_V17_DATA_AUDIT",L"0");
+    SetEnvironmentVariableW(L"SC2_V18_DATA_RUNS",L"1");
     SetEnvironmentVariableW(L"SC2_V18_OPENING_POOL",L"0");
     auto parent=CreateWindowW(L"STATIC",L"",0,0,0,0,0,HWND_MESSAGE,nullptr,nullptr,nullptr);
     auto h=CreateWindowW(WC_LISTVIEWW,L"",WS_CHILD|LVS_REPORT,0,0,100,100,parent,HMENU(1025),nullptr,nullptr);
@@ -89,6 +92,23 @@ void grid(){
     item.iSubItem=0;item.pszText=const_cast<wchar_t*>(L"primary");
     require(ListView_SetItem(h,&item)!=0,"primary write");
     read(0,L"primary");
+    require(state->bounds && state->geometry,"bounds disabled");
+    // Make the single real row eligible and evict both short-lived hints,
+    // without allocating hundreds of dummy rows to force a slot collision.
+    state->viewport={0,-5000,100,-4000};
+    RECT native{},repeat{};
+    require(ListView_GetItemRect(h,0,&native,LVIR_BOUNDS),"original rectangle");
+    state->outside[0]={};state->rectValid=false;
+    state->audit=true;
+    require(ListView_GetItemRect(h,0,&repeat,LVIR_BOUNDS) && EqualRect(&native,&repeat) &&
+            state->boundsChecks==1 && !state->mismatches,"shadow rectangle");
+    state->audit=false;
+    state->outside[0]={};state->rectValid=false;
+    require(ListView_GetItemRect(h,0,&repeat,LVIR_BOUNDS) && EqualRect(&native,&repeat) &&
+            state->boundsHits==1,"reused rectangle");
+    auto epoch=state->generation;
+    require(ListView_SetColumnWidth(h,1,65) && state->generation!=epoch &&
+            !state->bounds->find(state->generation,0,repeat),"resize invalidation");
     SendMessageW(h,WM_SETREDRAW,TRUE,0);
     DestroyWindow(parent);
     accel17::published.store(nullptr);

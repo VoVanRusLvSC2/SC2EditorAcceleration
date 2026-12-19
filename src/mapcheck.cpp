@@ -182,6 +182,13 @@ void binding(){
         check(refused,"unconfirmed Data binding");
         log["local_grid"]="1";
         pilot::validate(log);
+        log["features"]="data-visible data-runs ";
+        log["range_hits"]="0";log["range_checks"]="3";
+        refused=false;
+        try{pilot::validate(log);}catch(const std::invalid_argument&){refused=true;}
+        check(refused,"shadow reported as reuse");
+        log["range_hits"]="2";log["range_checks"]="0";
+        pilot::validate(log);
         log["features"]="data-labels data-bands ";
         log["retired_bands"]="9";log["reused_bands"]="0";
         refused=false;
@@ -211,7 +218,7 @@ void scope(){
     auto recycle=parse({L"--mode",L"Experimental",L"--enable",L"data-labels",L"data-bands"});
     check(recycle.flags().at(L"SC2_V18_DATA_BANDS")==L"1" &&
           Plan{}.flags().at(L"SC2_V18_DATA_BANDS")==L"0","bands opt in");
-    for(auto option:{L"tree-prev",L"trigger-height",L"data-bands"}){
+    for(auto option:{L"tree-prev",L"trigger-height",L"data-bands",L"data-runs"}){
         bool failed=false;
         try{parse({L"--mode",L"Experimental",L"--enable",option});}
         catch(const std::invalid_argument&){failed=true;}

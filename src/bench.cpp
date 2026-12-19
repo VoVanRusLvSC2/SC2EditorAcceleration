@@ -264,7 +264,7 @@ void verify(const Path& root){
         if(k==L"trigger-height"){reject(args);args.push_back(L"trigger-tree");}
         if(k==L"tree-prev"){reject(args);args.push_back(L"layout-tree");}
         if(k==L"data-bands"){reject(args);args.push_back(L"data-labels");}
-        if(k==L"data-fill"){reject(args);args.push_back(L"data-visible");}
+        if(k==L"data-fill" || k==L"data-runs"){reject(args);args.push_back(L"data-visible");}
         if(k==L"data-reuse"){reject(args);args.push_back(L"data-snapshot");}
         if(k==L"data-snapshot" || k==L"data-reuse"){args.push_back(L"data-parallel");args.push_back(L"data-visible");}
         if(k==L"tree-inserts" || k==L"tree-level" || k==L"tree-local" || k==L"tree-compact")reject(args);

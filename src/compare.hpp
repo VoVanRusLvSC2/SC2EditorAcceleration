@@ -176,6 +176,10 @@ inline void validate(const Log& r){
         }
         if(tree && r.at("features").find("captions")!=std::string::npos)
             require(number(r,"parallel_caption_hits")>0,"No parallel caption reuse");
+        if(!tree && r.at("features").find("data-runs")!=std::string::npos)
+            require(r.count("range_hits") && r.count("range_checks") &&
+                    number(r,"range_hits")>0 && number(r,"range_checks")==0,
+                    "No additional offscreen rectangle reuse");
         if(!tree && r.at("features").find("data-bands")!=std::string::npos)
             require(r.count("retired_bands") && r.count("reused_bands") &&
                     number(r,"retired_bands")>=8 && number(r,"reused_bands")>0 &&
