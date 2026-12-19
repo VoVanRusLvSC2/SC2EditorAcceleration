@@ -244,7 +244,7 @@ struct Foreground {
         }
         return LRESULT(reply);
     }
-    ULONGLONG actionBegin=0,actionEnd=0;
+    ULONGLONG moduleBegin=0,actionBegin=0,actionEnd=0;
     HWND source=nullptr;
     bool confirmed(const W& t,const W& m)const{
         if(label(t)!=m)return false;
@@ -502,7 +502,7 @@ struct Foreground {
         for(auto h=GetTopWindow(nullptr);h;h=GetWindow(h,GW_HWNDNEXT))
             require(!belongs(h,pid) || label(title(h))!=module,"Already open");
         auto open=Clock::now();
-        actionBegin=GetTickCount64();
+        moduleBegin=actionBegin=GetTickCount64();
         issue(module,true);
         until([&]{
             // The editor can present its modeless layout log before the first
@@ -731,7 +731,7 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
                 }
                 throw;
             }
-            bool activated=false,localTree=false,hostReady=false;
+            bool activated=false,localTree=false,localGrid=false,hostReady=false;
             uint64_t directInserts=0,captionHits=0,displayQueued=0,displayReady=0;
             uint64_t avoided=0,categoryFonts=0,poolHits=0,peakWorkers=0;
             uint64_t queuedLabels=0,stagedLabels=0,carriedLabels=0,prevHits=0,prevReads=0;
@@ -747,6 +747,13 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
                     auto event=row.substr(start+1,end-start-1);
                     require(event!="scene-failure" && event!="visible17-mismatch","Module failure");
                     if(event=="extension18-ready")hostReady=true;
+                    // Category trials open Units first. Count the initial binding
+                    // only for that module, never as a category operation.
+                    if(event=="grid18-local" && test.moduleBegin && tick>=test.moduleBegin &&
+                       (scenario==L"Data"?tick<=test.actionEnd:
+                         ((scenario==L"Actors" || scenario==L"Models") && tick<=test.actionBegin)) &&
+                       row.compare(end+1,5,"1025,")==0)
+                        localGrid=true;
                     if(tick<test.actionBegin || tick>test.actionEnd)continue;
                     const bool tree=scenario==L"UI" || scenario==L"Triggers";
                     if((!tree && (event=="data18-pool" || event=="data18-lanes")) ||
@@ -808,7 +815,10 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
                 activated=activated && directInserts!=0;
             if(plan.has(L"tree-local") && (scenario==L"UI" || scenario==L"Triggers"))
                 activated=activated && localTree;
+            if(plan.has(L"data-local") && scenario!=L"UI" && scenario!=L"Triggers")
+                activated=activated && localGrid;
             if(loaded && !hostReady)activated=false;
+            out<<"local_grid,"<<localGrid<<"\nmodule_begin_tick,"<<test.moduleBegin<<'\n';
             out<<"labels_queued,"<<queuedLabels<<"\nlabels_staged,"<<stagedLabels
                <<"\nlabels_carried,"<<carriedLabels<<"\nprevious_hits,"<<prevHits
                <<"\nprevious_reads,"<<prevReads<<'\n';

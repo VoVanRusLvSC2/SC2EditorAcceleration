@@ -1,8 +1,43 @@
 // Short in-memory checks. No editor, archives, installation or disk preloads.
-#include "files.hpp"
+#include "compare.hpp"
 using namespace app;
 namespace {
 void check(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
+void binding(){
+    pilot::Log log={{"complete","1"},{"unchanged","1"},{"editor_sha256",supported},
+        {"scenario","Data"},{"map_sha256",std::string(64,'a')},{"sample_sha256",std::string(64,'b')},
+        {"load_ok","1"},{"load_peak_pct","25"},{"reply_ms","1"},{"text_ms","10"},{"action_ms","2"},
+        {"workflow_ms","14"},{"mode","Experimental"},{"extension","1"},{"features","data-local "},
+        {"workers","2"},{"dll_sha256",std::string(64,'c')},{"activated","1"}};
+    for(auto window:{"Data","Actors","Models"}){
+        log["scenario"]=window;
+        if(log["scenario"]!="Data"){
+            log["initial_sha256"]=std::string(64,'d');
+            log["data_before_ms"]="1";
+        }
+        log["local_grid"]="0";
+        bool refused=false;
+        try{pilot::validate(log);}catch(const std::invalid_argument&){refused=true;}
+        check(refused,"unconfirmed Data binding");
+        log["local_grid"]="1";
+        pilot::validate(log);
+    }
+}
+void scope(){
+    auto plan=parse({L"--mode",L"Experimental",L"--enable",L"data-local",L"data-labels"});
+    auto flags=plan.flags();
+    check(plan.extension() && flags.at(L"SC2_V18_DATA_LOCAL")==L"1" &&
+          flags.at(L"SC2_V16_FIRST_GRID")==L"1" && flags.at(L"SC2_V11_UI")==L"0" &&
+          flags.at(L"SC2_V11_TRIGGERS")==L"0" && flags.at(L"SC2_V11_ASSETS")==L"0" &&
+          !flags.count(L"SC2_V11_DATA"),"isolated Data");
+    plan.selected.insert(L"layout-index");
+    plan.validate();
+    check(!plan.flags().count(L"SC2_V11_UI"),"preserve explicit layout observer");
+    plan.selected.insert(L"trigger-tree");
+    plan.validate();
+    check(!plan.flags().count(L"SC2_V11_TRIGGERS"),"preserve Trigger tree");
+    check(Plan{}.flags().at(L"SC2_V18_DATA_LOCAL")==L"0","local opt-in only");
+}
 void startupPoll(){
     Plan p;
     Startup tasks(p);
@@ -66,6 +101,6 @@ void ranges(){
 }
 }
 int main(){
-    try{startupPoll();manifest();ranges();std::cout<<"OK offline map checks\n";return 0;}
+    try{binding();scope();startupPoll();manifest();ranges();std::cout<<"OK offline map checks\n";return 0;}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }

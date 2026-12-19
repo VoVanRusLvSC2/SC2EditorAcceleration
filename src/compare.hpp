@@ -53,6 +53,8 @@ inline void validate(const Log& r){
             !r.at("features").empty() && r.at("extension")=="1" &&
             r.at("dll_sha256").size()==64 && r.at("activated")=="1","No module activation evidence");
         const bool tree=scenario=="UI" || scenario=="Triggers";
+        if(!tree && r.at("features").find("data-local")!=std::string::npos)
+            require(r.count("local_grid") && r.at("local_grid")=="1","Missing early local Data binding");
         if(tree && r.at("features").find("tree-level")!=std::string::npos)
             require(number(r,"remaining_virtual")>0,"No selective tree sort");
         if((scenario=="Actors" || scenario=="Models") && r.at("features").find("data-fill")!=std::string::npos)

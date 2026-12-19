@@ -48,6 +48,17 @@ static bool readyGrid(HWND root,bool early=false){
     // the complete sibling signature, GUI thread, hidden state and zero rows.
     auto table=GetDlgItem(parent,1025);
     if(!table || GetPropW(table,grid16::prop))return;
+#ifdef SC2_V18
+    // A verified, empty, hidden report is enough. Do not scan the menu or
+    // enumerate every sibling twice. A later sibling may complete the shape.
+    if(optedIn(L"SC2_V18_DATA_LOCAL")){
+        if(readyGrid(parent,true)){
+            catalog::sessionMark("grid18-local",1025,id);
+            command16::attach(parent);
+        }
+        return;
+    }
+#endif
     unsigned shape=(command16::modules(parent)?1u:0u) | (is(parent,18,L"Edit")?2u:0u) |
         (is(parent,2020,L"Edit")?4u:0u) | (GetDlgItem(parent,13)?8u:0u) |
         (is(parent,2025,WC_LISTVIEWW)?16u:0u) | (is(parent,2026,WC_LISTVIEWW)?32u:0u) |
@@ -147,6 +158,11 @@ static LRESULT CALLBACK firstInsert(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR
 static bool control(HWND h,const CREATESTRUCTW& create){
     auto id=reinterpret_cast<UINT_PTR>(create.hMenu);
     sibling(create.hwndParent,id);
+#ifdef SC2_V18
+    // 2022..2026 remain native. Looking them up for identification does
+    // not require running the legacy message tracker on their contents.
+    if(id>=2022 && id<=2026 && optedIn(L"SC2_V18_DATA_LOCAL"))return true;
+#endif
 #if defined(SC2_V18) && defined(SC2_SCENE15)
     // An initially unnumbered tree can receive GWLP_ID after CreateWindow.
     // Its very first insertion must still pass every ownership and shape check.
@@ -165,6 +181,11 @@ static bool control(HWND h,const CREATESTRUCTW& create){
     if(id==1025){
         if(!catalog::feature(L"SC2_V16_GRID") || !catalog::feature(L"SC2_ACCEL_DATA") ||
            !catalog::feature(L"SC2_V11_DATA"))return false;
+#ifdef SC2_V18
+        // Use the sibling signal only. Never arm a thread-wide message
+        // observer when the selected report can be found during creation.
+        if(optedIn(L"SC2_V18_DATA_LOCAL"))return true;
+#endif
         if(catalog::feature(L"SC2_V16_CELLS"))created(h,id);
     }else{
         if(!catalog::feature(L"SC2_V16_TREE") && !optedIn(L"SC2_V16_LINKS")

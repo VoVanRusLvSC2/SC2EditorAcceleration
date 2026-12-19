@@ -115,7 +115,8 @@ inline constexpr Feature features[]={
     {L"tree-level",L"Сортировка одной ветви",L"SC2_V18_TREE_LEVEL"},
     {L"data-fill",L"Data · шрифт категории",L"SC2_V18_DATA_FILL"},
     {L"opening-pool",L"Потоки при заполнении окон",L"SC2_V18_OPENING_POOL"},
-    {L"tree-local",L"UI и Triggers · локально",L"SC2_V18_TREE_LOCAL"}
+    {L"tree-local",L"UI и Triggers · локально",L"SC2_V18_TREE_LOCAL"},
+    {L"data-local",L"Data · локально",L"SC2_V18_DATA_LOCAL"}
 };
 inline bool known(const W& text){
     for(auto& f:features)if(text==f.name)return true;
@@ -185,7 +186,7 @@ struct Plan {
         auto put=[&](const W& key,bool on){result[key]=on?L"1":L"0";};
         for(auto& f:features)if(f.variable)put(f.variable,has(f.name));
         bool jump=has(L"jump")||has(L"data-index")||has(L"data-parallel");
-        bool first=has(L"grid")||has(L"data-labels")||has(L"data-visible");
+        bool first=has(L"grid")||has(L"data-labels")||has(L"data-visible")||has(L"data-local");
         bool scene=has(L"scene")||has(L"scene-reuse");
         put(L"SC2_V17_JUMP",jump);put(L"SC2_V16_JUMP",jump);
         put(L"SC2_V16_FIRST_GRID",first);put(L"SC2_V16_GRID",first||jump);
@@ -193,12 +194,11 @@ struct Plan {
         put(L"SC2_V17_BROWSE",has(L"archive"));
         for(auto key:{L"SC2_ACCEL_CATALOG",L"SC2_V11_DISPATCH",L"SC2_V18_READS",L"SC2_V18_FONT"})put(key,true);
         for(auto key:{L"SC2_V16_TREE",L"SC2_V14_DISK",L"SC2_V17_DATA_AUDIT"})put(key,false);
-        // Legacy switches default to on when absent. In the local tree
-        // experiment, do not attach the legacy paths of unrelated modules.
-        // Never override a host's explicit opt-out for a selected module.
-        if(has(L"tree-local")){
-            if(!has(L"layout-tree"))put(L"SC2_V11_UI",false);
-            if(!has(L"trigger-tree"))put(L"SC2_V11_TRIGGERS",false);
+        // Local experiments avoid legacy paths in unrelated modules. Keep
+        // explicit host opt-outs and any requested tree observer intact.
+        if(has(L"tree-local") || has(L"data-local")){
+            if(!has(L"layout-tree") && !has(L"layout-index") && !has(L"links"))put(L"SC2_V11_UI",false);
+            if(!has(L"trigger-tree") && !has(L"trigger-index") && !has(L"links"))put(L"SC2_V11_TRIGGERS",false);
             if(!jump && !first)put(L"SC2_V11_DATA",false);
             if(!has(L"assets") && !scene)put(L"SC2_V11_ASSETS",false);
         }
