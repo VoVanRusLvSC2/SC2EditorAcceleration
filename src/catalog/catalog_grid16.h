@@ -56,6 +56,7 @@ static LRESULT CALLBACK observePrimary(HWND h,UINT m,WPARAM wp,LPARAM lp,UINT_PT
 #endif
 struct Grid {
 #ifdef SC2_V19
+    opening019::ReportCount19 count19;
     std::unique_ptr<opening019::TextMetrics19> metrics19;
     std::unique_ptr<opening019::LiteralCheck19> literals19;
 #endif
@@ -231,11 +232,20 @@ struct Grid {
     WPARAM row=0;
     RECT rect{};
     void invalidate(){
+#ifdef SC2_V19
+        count19.invalidate();
+#endif
         ++generation;
         ++version;
         empty=rectValid=false;
     }
     void report(){
+#ifdef SC2_V19
+        if(count19.checks || count19.served){
+            catalog::sessionMark("data19-count",int(count19.served),count19.checks);
+            count19.served=count19.checks=0;
+        }
+#endif
 #ifdef SC2_V18
         if(boundsHits || boundsChecks){
             catalog::sessionMark("data18-ranges",int(boundsHits),boundsChecks);
@@ -395,6 +405,25 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
         return pass();
     }
 #ifdef SC2_V19
+    // Reentrant messages still take the original route. In particular an
+    // insertion can ask for the old count before the control commits it.
+    static thread_local unsigned nesting=0;
+    struct Depth {
+        unsigned& level;
+        explicit Depth(unsigned& v):level(v){++level;}
+        ~Depth(){--level;}
+    } depth(nesting);
+    if(p->blocked && m==LVM_GETITEMCOUNT && !wp && !lp && nesting==1 &&
+       p->labels && p->labels->fast && !p->audit && !p->meter && !InSendMessage()){
+        auto& counts=p->count19;
+        auto hit=counts.lookup();
+        if(hit>=0)return hit;
+        const auto before=counts.epoch;
+        const auto actual=pass();
+        if(recent==h && value==p && !p->count19.observe(before,actual))
+            catalog::sessionMark("data19-count-mismatch",0);
+        return actual;
+    }
     // Run before the early font handler, which forwards WM_SETFONT directly.
     if(p->metrics19){
         auto& measurements=*p->metrics19;

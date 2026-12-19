@@ -25,6 +25,7 @@
 #ifdef SC2_V19
 #include "data_shadow019.h"
 #include "fill_labels019.h"
+#include "read019.h"
 #include "trees019.h"
 #endif
 #endif
@@ -1206,6 +1207,22 @@ static LRESULT CALLBACK treeProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id
     auto& owner=*reinterpret_cast<Tree*>(data);
 #ifdef SC2_SCENE15
     if(owner.scene && msg!=WM_NCDESTROY){
+#ifdef SC2_V19
+        // Only the pure ordinal reads may borrow the scene. The full route
+        // below must pin it before any reentrant native or owner callback.
+        if(msg==TVM_GETNEXTITEM && lp){
+            auto& current=*owner.scene;
+            if(current.fastLabels && !current.internal && !current.flat && !current.clearing &&
+               current.model->valid && current.owns(HTREEITEM(lp))){
+                HTREEITEM answer=nullptr;
+                if(opening019::readLink19(*current.model,current.index(HTREEITEM(lp)),wp,answer,
+                    [&](unsigned pos){return current.key(pos);})){
+                    ++current.linkReads;
+                    return LRESULT(answer);
+                }
+            }
+        }
+#endif
         auto scene=owner.scene;
         try{return scene->route(owner,msg,wp,lp);}
         catch(...){sessionMark("scene-failure",msg);return 0;}

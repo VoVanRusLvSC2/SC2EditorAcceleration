@@ -1,5 +1,6 @@
 #pragma once
 #include "catalog/fill_labels019.h"
+#include "catalog/read019.h"
 #include "catalog/data019.h"
 namespace opening018 {
 struct CaptionProof19 {
@@ -41,8 +42,31 @@ inline void checkVirtualText19(){
                 "empty text, UTF-16 and failure fallback OK\n";
 }
 inline void checkFillLabels(Pool& pool){
-    checkVirtualText19();
     using app::require;
+    checkVirtualText19();
+    {
+        ReportCount19 count;
+        auto stamp=count.epoch;
+        require(count.lookup()<0 && count.observe(stamp,10142) && count.lookup()<0 &&
+                count.observe(stamp,10142),"Missing row count confirmations");
+        for(unsigned i=1;i<=64;++i)require(count.lookup()==(i==64?-1:10142),"Row count sentinel");
+        count.invalidate();
+        require(count.observe(stamp,10142) && count.lookup()<0 && !count.confirmations,"Reentrant count");
+        require(count.observe(count.epoch,6720) && !count.observe(count.epoch,6719) &&
+                count.disabled && count.lookup()<0,"Count mismatch retained");
+        struct Row {unsigned parent;};
+        struct Link {unsigned first,next;};
+        struct TestTree {std::vector<Row> rows;std::vector<Link> links;};
+        TestTree mock{{{0},{1},{1},{7}},{{2,0},{0,3},{0,0},{0,0}}};
+        unsigned result=0;
+        auto read=[&](size_t i,WPARAM mode){
+            return readLink19(mock,i,mode,result,[](unsigned pos){return pos+1;});
+        };
+        require(read(0,TVGN_CHILD) && result==2 && read(1,TVGN_NEXT) && result==3 &&
+                read(2,TVGN_PARENT) && result==1 && read(0,TVGN_PARENT) && !result &&
+                !read(0,TVGN_CARET) && !read(3,TVGN_PARENT) && !read(4,TVGN_NEXT),"Virtual navigation");
+        std::cout<<"hot reads: report size, sentinel, mutation and sibling fallback OK\n";
+    }
     opening018::Captions bank;
     bank.streaming();
     bank.earlyPages();

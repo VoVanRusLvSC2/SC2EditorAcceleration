@@ -32,6 +32,7 @@ struct Scene15 {
     opening018::Captions captions;
 #ifdef SC2_V19
     std::unique_ptr<opening019::FillLabels19> fastLabels;
+    unsigned linkReads=0;
 #endif
     opening018::CaptionPages pages;
     bool usePages=false;
@@ -375,6 +376,7 @@ struct Scene15 {
                 if(fastLabels){
                     sessionMark(module==1?"layout19-labels":"trigger19-labels",
                                 int(fastLabels->reused),fastLabels->stored);
+                    sessionMark(module==1?"layout19-links":"trigger19-links",int(linkReads),slots.size());
                     sessionMark(module==1?"layout19-text":"trigger19-text",
                                 int(fastLabels->virtualReads),fastLabels->virtualSame);
                     if(fastLabels->virtualWrites)sessionMark(module==1?"layout19-renamed":"trigger19-renamed",
@@ -537,6 +539,7 @@ struct Scene15 {
             }
 #ifdef SC2_V19
             if(fastLabels)fastLabels->reset();
+            linkReads=0;
 #endif
             captions.clear();pageLabels=packedLabels=0;
 #endif
