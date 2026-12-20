@@ -147,6 +147,20 @@ inline void validate(const Log& r){
             r.at("dll_sha256").size()==64 && r.at("activated")=="1","No module activation evidence");
         const bool tree=scenario=="UI" || scenario=="Triggers";
         bool priorIndexUsed=false;
+#ifdef SC2_V21
+        if(r.at("features").find("cpu21")!=std::string::npos){
+            auto used=number(r,"cpu21_pages_used"),built=number(r,"cpu21_pages_built");
+            auto offered=number(r,"cpu21_pages_offered"),capacity=number(r,"cpu21_capacity_used");
+            auto peak=number(r,"cpu21_peak"),requested=number(r,"cpu21_requested"),cycles=number(r,"cpu21_cycles");
+            for(auto n:{used,built,offered,capacity,peak,requested,cycles})
+                require(n>=0 && std::isfinite(n) && n==std::floor(n),"Invalid CPU page metric");
+            require(r.at("acceleration_version")==releaseAscii &&
+                r.at("features").find(tree?"tree-flow19":"data-flow19")!=std::string::npos &&
+                used>0 && used<=built && built<=offered && capacity<=used*256 &&
+                peak>0 && peak<=number(r,"workers") && requested>0 && requested<=number(r,"workers") &&
+                cycles>0,"No consumed CPU pages during the opening");
+        }
+#endif
 #ifdef SC2_V20
         const auto& enabled20=r.at("features");
         const auto target20=scenario=="Triggers"?"trigger20":scenario=="UI"?"layout20":"column20";

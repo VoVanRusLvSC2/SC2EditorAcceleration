@@ -1,8 +1,14 @@
 // Small correctness checks on our own hidden controls. No editor or test map.
 #include "config.hpp"
+#ifdef SC2_V21
+#include "sample021.hpp"
+#endif
 #include "catalog/catalog_controls.h"
 #include "catalog/column020.h"
 #include "catalog/tree020.h"
+#ifdef SC2_V21
+#include "catalog/catalog_grid16.h"
+#endif
 #pragma comment(linker,"/manifestdependency:\"type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
 namespace {
 using namespace app;
@@ -43,6 +49,14 @@ void cpuCheck(accel17::Pool& pool){
     try{(void)app::parse({L"--mode",L"Experimental",L"--enable",L"cpu21",L"column20"});}
     catch(const std::invalid_argument&){refused=true;}
     require(refused,"Two handlers on one control");
+    trial::Sample21 proof(L"Actors");
+    proof.observe("layout21-pages","2,2");
+    proof.observe("data21-storage","512,2");
+    proof.observe("data21-peak","2,2");
+    proof.observe("data21-cycles","0,100");
+    require(!proof.consumed(2),"Cross-window evidence");
+    proof.observe("data21-pages","2,2");
+    require(proof.consumed(2) && !proof.consumed(1),"Worker limits");
     // Deterministic two-part dispatch. This timeout exists only in the test.
     opening021::CaptionSupply<MemoryPage,TwoLanes> supply;
     for(unsigned i=1;i<=128;++i)supply.observe(&pool,i,32,8);
@@ -92,6 +106,56 @@ void cpuCheck(accel17::Pool& pool){
     require(!bank.find(*retained.front()) && *retained.back()==L"Модель / Unit / immutable caption 2047",
         "Retired directory or invalid immutable alias");
     std::cout<<"cpu21: 512 reserved writes, 2048 labels, cancellation and ownership OK\n";
+}
+// Route the actual preset through the DLL's grid and caption entry points.
+// Only control messages on this process's own hidden window are used.
+void integration21(){
+    const auto plan=app::parse({L"--mode",L"Experimental",L"--workers",L"2",L"--enable",L"cpu21"});
+    for(const auto& [key,value]:plan.flags())SetEnvironmentVariableW(key.c_str(),value.c_str());
+    Fixture fx;
+    auto h=fx.child(WC_LISTVIEWW,1025,LVS_REPORT);
+    LVCOLUMNW column{};column.mask=LVCF_WIDTH;column.cx=90;
+    for(int col=0;col<2;++col)require(ListView_InsertColumn(h,col,&column)==col,"Native column");
+    require(grid16::attach(h,true),"0.21 Data attachment");
+    auto* state=reinterpret_cast<grid16::Grid*>(GetPropW(h,grid16::prop));
+    require(state && state->labels && state->labels->fast && state->fresh && state->recycler,
+        "0.21 Data policy");
+    SendMessageW(h,WM_SETREDRAW,FALSE,0);
+    ListView_SetItemCount(h,1024);
+    for(int i=0;i<1024;++i){
+        LVITEMW row{};row.iItem=i;row.mask=LVIF_PARAM;row.lParam=i;
+        require(ListView_InsertItem(h,&row)==i,"Native row");
+    }
+    const auto title=[](int i){return L"Model / Actor / Данные "+std::to_wstring(i);};
+    for(int i=0;i<1024;++i){
+        auto value=title(i);
+        LVITEMW q{};q.iItem=i;q.iSubItem=1;q.mask=LVIF_TEXT;q.pszText=value.data();
+        require(ListView_SetItem(h,&q)!=0,"Native field");
+    }
+    require(state->labels->bank.queued()>=256 && state->labels->fast->stored==1024,
+        "Data fill did not reach the CPU path");
+    SendMessageW(h,WM_SETREDRAW,TRUE,0);
+    for(int i=0;i<1024;++i){
+        wchar_t value[80]{};
+        ListView_GetItemText(h,i,1,value,80);
+        require(value==title(i),"Wrong table output");
+    }
+    for(unsigned module:{1u,2u}){
+        auto tree=fx.child(WC_TREEVIEWW,module==1?18:28);
+        catalog::Scene15 scene(tree,std::make_shared<catalog::assets14::Live>(false));
+        scene.module=module;
+        scene.beginModule();
+        for(unsigned i=0;i<768;++i){
+            auto text=title(int(i));
+            auto label=scene.caption(i,i%3,text);
+            require(label && *label==text,"Tree caption");
+        }
+        require(scene.fastLabels && scene.captions.queued()>=256,"Tree CPU dispatch");
+        scene.captions.report21(module,[](const char* name,int a,size_t b){
+            std::cout<<name<<" "<<a<<" "<<b<<"\n";
+        });
+    }
+    std::cout<<"cpu21 preset: 1024 native Data fields and 768 captions per module OK\n";
 }
 #endif
 void grid(){
@@ -174,6 +238,9 @@ int wmain(){
         cpuCheck(pool);
 #endif
         grid();tree();
+#ifdef SC2_V21
+        integration21();
+#endif
         accel17::published.store(nullptr);
     }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
     return 0;

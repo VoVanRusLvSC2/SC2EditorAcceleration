@@ -2,6 +2,9 @@
 // A live trial owns the process and map copy it created. Intervention ends commands.
 #include "session.hpp"
 #include "compare.hpp"
+#ifdef SC2_V21
+#include "sample021.hpp"
+#endif
 #include <tlhelp32.h>
 #include <oleacc.h>
 #include <dwmapi.h>
@@ -821,6 +824,10 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
             }
             bool activated=false,localTree=false,localGrid=false,hostReady=false;
 #ifdef SC2_V20
+#ifdef SC2_V21
+            const bool cpu21=plan.has(L"cpu21");
+            Sample21 cpuSample(scenario);
+#endif
             bool image20=false;
             uint64_t checked20=0,served20=0,packed20=0,ready20=0,requests20=0;
 #endif
@@ -870,6 +877,9 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
                        row.compare(end+1,5,"1025,")==0)
                         localGrid=true;
                     if(tick<test.actionBegin || tick>test.actionEnd)continue;
+#ifdef SC2_V21
+                    if(cpu21)cpuSample.observe(event,row.substr(end+1));
+#endif
 #ifdef SC2_V19
 #ifdef SC2_V20
                     if(target20 && ((data20 && (event=="column20-checked" || event=="column20-served" ||
@@ -1019,6 +1029,12 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
             if(loaded && !hostReady)activated=false;
             if(plan.has(L"tree-compact") && (scenario==L"UI" || scenario==L"Triggers"))
                 activated=activated && compactRows!=0;
+#ifdef SC2_V21
+            if(cpu21){
+                activated=activated && image20 && cpuSample.consumed(unsigned(plan.workers));
+                cpuSample.emit(out);
+            }
+#endif
             out<<"range_hits,"<<rangeHits<<"\nrange_checks,"<<rangeChecks<<'\n';
 #ifdef SC2_V19
             out<<"flow_hits,"<<flowHits<<"\nflow_stored,"<<flowStored

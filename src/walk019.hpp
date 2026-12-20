@@ -75,6 +75,10 @@ class Walk {
     Time origin;
     Snapshot previous{};
     bool privateRun;
+#ifdef SC2_V21
+    struct Span { W name;ULONGLONG begin,end; };
+    std::vector<Span> spans;
+#endif
     static std::string ascii(const W& name){
         std::string result;
         for(auto c:name){require(c>=32 && c<127 && c!=L',',"Invalid label");result+=char(c);}
@@ -102,6 +106,10 @@ class Walk {
             <<','<<int(peak<=25.)<<",0\n"<<std::flush;
         require(bool(rows),"Cannot store opening");
 #ifdef SC2_V20
+#ifdef SC2_V21
+        if(labelName==L"UI" || labelName==L"Triggers" || labelName==L"Data" ||
+           labelName==L"Actors" || labelName==L"Models")spans.push_back({labelName,tick,end});
+#endif
         if(dt && labelName!=L"Text"){
             f.log<<"mean_system_pct_"<<ascii(labelName)<<','
                  <<100.*double(endCpu.busy-previous.busy)/double(dt)<<'\n'
@@ -398,6 +406,28 @@ class Walk {
         },[&](bool select){return assetTree(select,true);});
     }
 public:
+#ifdef SC2_V21
+    // Raw wall times remain available on a miss. Report CPU attribution only
+    // from counters for this module inside its actual measured interval.
+    void cpuReport(const Path& marks,unsigned workers){
+        std::ifstream in(marks);
+        require(bool(in),"Missing CPU marks");
+        for(const auto& span:spans){
+            Sample21 sample(span.name);
+            in.clear();in.seekg(0);
+            std::string row;
+            while(std::getline(in,row)){
+                auto first=row.find(','),second=row.find(',',first+1);
+                require(first!=row.npos && second!=row.npos,"Broken CPU mark");
+                const auto tick=std::stoull(row.substr(0,first));
+                if(tick<span.begin || tick>span.end)continue;
+                sample.observe(row.substr(first+1,second-first-1),row.substr(second+1));
+            }
+            sample.emit(f.log,"_"+ascii(span.name));
+            f.log<<"cpu21_consumed_"<<ascii(span.name)<<','<<sample.consumed(workers)<<'\n';
+        }
+    }
+#endif
     Walk(Foreground& state,const Path& dest,Time start,bool lab)
         :f(state),rows(dest/L"walk.csv"),origin(start),privateRun(lab){
         require(bool(rows),"Missing walk log");
@@ -494,6 +524,9 @@ inline int walkRun(int argc,wchar_t** argv){
                 require(line.find("-mismatch,")==line.npos && line.find("scene-failure,")==line.npos,"DLL mismatch");
             }
             require(verified && activated,"No matching 98745 activation");
+#ifdef SC2_V21
+            if(plan.has(L"cpu21"))walk.cpuReport(dest/L"events.csv",unsigned(plan.workers));
+#endif
         }
     };
     try{
