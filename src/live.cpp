@@ -1166,6 +1166,10 @@ int suite(int argc,wchar_t** argv){
 int wmain(int argc,wchar_t** argv){
     try{
 #ifdef SC2_V19
+#ifdef SC2_V20
+        if(argc>1 && app::W(argv[1])==L"--walk-four-lab")
+            return trial::walkRun(argc,argv);
+#endif
         if(argc>1 && (app::W(argv[1])==L"--walk" || app::W(argv[1])==L"--walk-lab" || app::W(argv[1])==L"--walk-tail-lab"))
             return trial::walkRun(argc,argv);
         if(argc==2 && app::W(argv[1])==L"--verify")trial::verifyWalk();

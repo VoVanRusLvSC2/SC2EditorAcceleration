@@ -239,6 +239,7 @@ class Walk {
         auto tick=GetTickCount64();
         auto begin=Clock::now();
         start();
+        const auto controlsAt=Clock::now();
         // Creation may replace a child between enumeration and WM_GETCOUNT.
         // On the private desktop only, retry the read-only sample and paint
         // checkpoint. The command above is sent exactly once. Never catch
@@ -298,7 +299,16 @@ class Walk {
                     f.log<<"archive_list_visible,"<<listingVisible<<'\n'<<std::flush;
                     proof=listingVisible?"asset_tree_and_list":"asset_tree_hidden_list";
                 }
-                record(name,begin,tick,ready,end,value,proof,cpu);return;
+                record(name,begin,tick,ready,end,value,proof,cpu);
+#ifdef SC2_V20
+                // Logged after timing. This is the first verified control,
+                // before selection and the final composition checkpoint.
+                f.log<<"controls_ms_"<<ascii(name)<<','
+                     <<std::chrono::duration<double,std::milli>(controlsAt-begin).count()<<'\n'<<std::flush;
+#else
+                (void)controlsAt;
+#endif
+                return;
             }
             value=std::move(next);
         }
@@ -318,14 +328,16 @@ class Walk {
                 return state;
             });
     }
-    void categories(){
-        for(auto& category:walkCategories){
+    void categories(bool four){
+        const Words requested={L"Actors",L"Models"};
+        for(auto& category:(four?requested:walkCategories)){
             measure(category,"object_fields",[&]{
                 f.issue(category,false);
                 f.until([&]{return f.frameReady(L"Data") && f.category(category) &&
                     f.control(1025,WC_LISTVIEWW);},60);
             },[&](bool select){return f.data(select);});
         }
+        if(four)return;
         auto table=f.control(1025,WC_LISTVIEWW);
         auto count=f.msg(table,LVM_GETITEMCOUNT);
         require(count>0 && f.category(L"Units"),"Missing Units");
@@ -383,7 +395,7 @@ public:
         rows<<std::setprecision(10)
             <<"action,seconds,elapsed_s,begin_tick,end_tick,sample_sha256,proof,rows,panel,expanded,external_pct,cpu_s,load_ok,gate_eligible\n";
     }
-    void run(HANDLE process,DWORD pid,FrameBinding* binding,bool tail){
+    void run(HANDLE process,DWORD pid,FrameBinding* binding,bool tail,bool four){
         auto tick=GetTickCount64();
         previous=Snapshot::now(process);
         f.prepare(process,pid,origin,binding);
@@ -394,7 +406,9 @@ public:
         auto end=GetTickCount64();
         auto cost=Snapshot::now(process);
         if(!tail)record(L"Text",origin,tick,ready,end,sample,"startup_with_map",cost);
-        for(auto& name:(tail?walkTail:walkMain)){
+        // One new process per arm, no pre-opening, searches or unrelated windows.
+        const Words requested={L"Data",L"UI"};
+        for(auto& name:(four?requested:tail?walkTail:walkMain)){
             try{module(name);}
             catch(const Foreground::Timeout&){
                 // If a required panel is absent, never record its opening
@@ -404,16 +418,17 @@ public:
                 f.walkMissing=true;
                 f.log<<"missing,"<<ascii(name)<<'\n'<<std::flush;
             }
-            if(name==L"Data")categories();
+            if(name==L"Data")categories(four);
         }
-        archive();
+        if(!four)archive();
         if(!privateRun)f.closeOwned(true);
     }
 };
 inline int walkRun(int argc,wchar_t** argv){
     require(argc>=6 && env(L"SC2_V18_STABLE_HOST")==L"1","Walk needs stability confirmation and MAP DEST --mode");
     const bool tail=W(argv[1])==L"--walk-tail-lab";
-    const bool lab=tail || W(argv[1])==L"--walk-lab";
+    const bool four=W(argv[1])==L"--walk-four-lab";
+    const bool lab=tail || four || W(argv[1])==L"--walk-lab";
     auto inputStamp=input();
     require(lab?defaultInput():clearDesktop(),"Unavailable desktop");
     if(!lab)ensureAvailable(inputStamp);
@@ -439,6 +454,7 @@ inline int walkRun(int argc,wchar_t** argv){
         out<<' ';
     }
     out<<"\ntail_only,"<<tail<<"\ngate_eligible,0\n";
+    if(four)out<<"route,Data Actors Models UI\n";
     if(plan.extension())out<<"dll_sha256,"<<fileHash(library())<<'\n';
     out<<std::flush;
     require(SUCCEEDED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED)),"No accessibility");
@@ -450,7 +466,7 @@ inline int walkRun(int argc,wchar_t** argv){
         test.launchThread=tid;
         Walk walk(test,dest,start,lab);
         try{
-            walk.run(process,pid,binding,tail);
+            walk.run(process,pid,binding,tail,four);
         }catch(...){
             if(!lab && test.source && !test.closing && noIntervention(inputStamp) && belongs(test.activeFrame(),pid)){
                 try{test.closeOwned(true);}catch(...){}
