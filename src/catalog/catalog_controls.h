@@ -1210,6 +1210,10 @@ static LRESULT CALLBACK treeProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id
 #ifdef SC2_V19
         // Only the pure ordinal reads may borrow the scene. The full route
         // below must pin it before any reentrant native or owner callback.
+#ifdef SC2_V22
+        if(msg==TVM_GETITEMW && !wp && lp &&
+           owner.scene->parameter22(*reinterpret_cast<TVITEMW*>(lp)))return TRUE;
+#endif
         if(msg==TVM_GETNEXTITEM && lp){
             auto& current=*owner.scene;
             if(current.fastLabels && !current.internal && !current.flat && !current.clearing &&

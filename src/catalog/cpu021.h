@@ -9,7 +9,11 @@ namespace opening021 {
 // admission limit for a new batch, never a request to spin or start a pool.
 struct Budget {
     static bool enabled()noexcept{
+#ifdef SC2_V22
+        static const bool on=accel17::option(L"SC2_V21_CPU") || accel17::option(L"SC2_V22_LAYOUT_POOL");
+#else
         static const bool on=accel17::option(L"SC2_V21_CPU");
+#endif
         return on;
     }
     static unsigned spare(unsigned busy,unsigned logical,unsigned lanes,unsigned running)noexcept{

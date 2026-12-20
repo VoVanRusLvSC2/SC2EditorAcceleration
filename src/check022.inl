@@ -122,3 +122,54 @@ void reports22(bool parallel){
     require(get(1,1)==alternate && report.disabled && !report.active,"Divergence must disable the cache");
     SendMessageW(h,WM_SETREDRAW,TRUE,0);
 }
+
+void trees22(){
+    for(auto layout:{true,false}){
+        auto plan=parse({L"--mode",L"Experimental",L"--enable",L"tree22",layout?L"layout-tree":L"trigger-tree"});
+        auto flags=plan.flags();
+        require(!plan.has(L"cpu21") && !plan.has(L"data-local") &&
+                flags.at(L"SC2_V19_POOL")== (layout?L"1":L"0") &&
+                flags.at(L"SC2_V11_DATA")==L"0","Independent 0.22 tree mode");
+        for(const auto& [key,v]:flags)SetEnvironmentVariableW(key.c_str(),v.c_str());
+        Fixture f;
+        auto h=f.child(WC_TREEVIEWW,layout?18:28);
+        tree17::attach(h,layout);
+        DWORD_PTR ref=0;
+        require(GetWindowSubclass(h,catalog::treeProc,1,&ref)!=FALSE && ref,"Missing tree policy");
+        auto tree=reinterpret_cast<catalog::Tree*>(ref)->scene;
+        require(tree->tree22 && tree->fastLabels && bool(tree->lanes)==layout,"Wrong caption mode");
+        auto insert=[&](HTREEITEM parent,W text){
+            TVINSERTSTRUCTW item{};
+            item.hParent=parent;item.hInsertAfter=TVI_LAST;item.item.mask=TVIF_TEXT;
+            item.item.pszText=text.data();
+            HTREEITEM id=TreeView_InsertItem(h,&item);
+            require(id && tree->owns(id),"Missing logical tree node");
+            return id;
+        };
+        auto root=insert(TVI_ROOT,L"Root");
+        // Exercise the post-observer path used after the first native paint.
+        opening18::finish(false);
+        HTREEITEM previous=nullptr;
+        for(int i=0;i<512;++i){
+            auto title=layout?L"Layout / "+std::to_wstring(i):W(i%2?L"Trigger":L"Variable");
+            auto child=insert(root,title);
+            require(TreeView_GetParent(h,child)==root &&
+                    (previous?TreeView_GetNextSibling(h,previous):TreeView_GetChild(h,root))==child,"Wrong sibling");
+            previous=child;
+            TVITEMW q{};q.hItem=child;q.mask=TVIF_PARAM;q.lParam=i;
+            require(TreeView_SetItem(h,&q)!=0,"Set tree param");
+            q.lParam=-1;
+            require(TreeView_GetItem(h,&q) && q.lParam==i,"Read tree parameter including index zero");
+            wchar_t out[80]{};q.mask=TVIF_TEXT;q.pszText=out;q.cchTextMax=80;
+            require(TreeView_GetItem(h,&q) && title==out,"Wrong tree label");
+        }
+        require(tree->param22==512 && tree->linkReads==1024,"Missing known parameter or link reads");
+        require(layout ? (tree->captions.queued()>=256 && !tree->local22):
+                         (tree->local22==513 && tree->fastLabels->reused==510 && !tree->captions.queued()),
+                "Wrong tree caption strategy");
+        std::cout<<(layout?"layout22":"trigger22")<<" links="<<tree->linkReads<<" params="<<tree->param22
+                 <<" local="<<tree->local22<<" queued="<<tree->captions.queued()<<" hits="<<tree->fastLabels->reused<<'\n';
+        require(TreeView_DeleteAllItems(h) && !tree->owns(previous) && !tree->param22 && !tree->local22,
+                "Tree generation reset");
+    }
+}

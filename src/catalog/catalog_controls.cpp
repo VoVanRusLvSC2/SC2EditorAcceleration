@@ -68,6 +68,11 @@ static bool ready() {
 #ifdef SC2_V21
         if(opening021::Budget::enabled()){
             opening020::Burst::sample();
+#ifdef SC2_V22
+            if(accel17::option(L"SC2_V22_LAYOUT_POOL"))
+                catalog::sessionMark("layout22-requested",int(accel17::workers()),opening020::Burst::target);
+            else
+#endif
             catalog::sessionMark("cpu21-requested",int(accel17::workers()),opening020::Burst::target);
         }
 #endif

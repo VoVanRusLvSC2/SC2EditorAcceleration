@@ -33,6 +33,22 @@ struct Scene15 {
 #ifdef SC2_V19
     std::unique_ptr<opening019::FillLabels19> fastLabels;
     unsigned linkReads=0;
+#ifdef SC2_V22
+    bool tree22=false;
+    unsigned param22=0,local22=0;
+    // 0x1F39970 asks for TVIF_PARAM only. This read has no owner callback
+    // and may borrow the current scene, even after the early observer detaches.
+    bool parameter22(TVITEMW& item)noexcept{
+        if(!tree22 || reported || internal || flat || clearing || !model->valid ||
+           item.mask!=TVIF_PARAM || !owns(item.hItem))return false;
+        const auto i=index(item.hItem);
+        const auto& link=model->links[i];
+        if(!link.known)return false;
+        item.lParam=link.param;
+        ++param22;
+        return true;
+    }
+#endif
 #endif
     opening018::CaptionPages pages;
     bool usePages=false;
@@ -57,12 +73,23 @@ struct Scene15 {
         compact=accel17::option(L"SC2_V18_TREE_COMPACT");
         usePages=accel17::option(L"SC2_V18_TREE_PAGES");
 #ifdef SC2_V19
+#ifdef SC2_V22
+        tree22=accel17::option(L"SC2_V22_TREE");
+        const bool pooledLayout=tree22 && module==1;
+        if(tree22 || accel17::option(L"SC2_V19_TREE_FLOW"))
+#else
         if(accel17::option(L"SC2_V19_TREE_FLOW"))
+#endif
             fastLabels.reset(new(std::nothrow) opening019::FillLabels19);
         if(fastLabels)captions.earlyPages();
 #endif
+#ifdef SC2_V22
+        if(pooledLayout || accel17::option(L"SC2_V18_CAPTIONS")){
+            captions.streaming(pooledLayout || accel17::option(L"SC2_V18_OPENING_POOL"));
+#else
         if(accel17::option(L"SC2_V18_CAPTIONS")){
             captions.streaming(accel17::option(L"SC2_V18_OPENING_POOL"));
+#endif
             lanes=accel17::requestRuntime();
             awaiting=!lanes;
             if(lanes)accel17::samplePressure(*lanes);
@@ -84,6 +111,15 @@ struct Scene15 {
 #endif
     assets14::Label caption(unsigned i,unsigned p,std::wstring_view text){
 #ifdef SC2_V18
+#ifdef SC2_V22
+        if(tree22 && module==2 && !reported && fastLabels && usePages){
+            try{
+                auto label=fastLabels->local(p,text,[&](std::wstring_view value){return pages.make(value);});
+                ++local22;++pageLabels;
+                return label;
+            }catch(...){usePages=false;sessionMark("tree22-fallback",int(module));}
+        }
+#endif
         if(stagePages && !(i%64))stageCaptions(accel17::available());
         if(awaiting && !(i%64)){
             if(auto pool=accel17::available()){
@@ -366,6 +402,9 @@ struct Scene15 {
         if(module){
             if(!reported && !slots.empty()){
 #ifdef SC2_V18
+#ifdef SC2_V22
+                if(tree22)sessionMark(module==1?"layout22-reads":"trigger22-reads",int(param22),local22);
+#endif
                 if(heightWrites)sessionMark("trigger18-height",int(hiddenHeights),heightWrites);
                 if(previousLookups)sessionMark(module==1?"layout18-adjacent":"trigger18-adjacent",
                                                int(previousHits),previousLookups);
@@ -543,6 +582,9 @@ struct Scene15 {
 #ifdef SC2_V19
             if(fastLabels)fastLabels->reset();
             linkReads=0;
+#ifdef SC2_V22
+            param22=local22=0;
+#endif
 #endif
             captions.clear();pageLabels=packedLabels=0;
 #endif

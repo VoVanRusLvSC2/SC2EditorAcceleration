@@ -124,6 +124,7 @@ inline constexpr Feature features[]={
 #ifdef SC2_V22
     {L"open22",L"Data · точные повторы",L"SC2_V22_OPEN"},
     {L"pack22",L"Data · индекс в пуле",L"SC2_V22_PACK"},
+    {L"tree22",L"UI и Triggers · 0.22",L"SC2_V22_TREE"},
 #endif
 #ifdef SC2_V21
     {L"cpu21",L"0.21 · CPU при открытии",L"SC2_V21_CPU"},
@@ -222,6 +223,15 @@ struct Plan {
 #ifdef SC2_V20
 #ifdef SC2_V21
 #ifdef SC2_V22
+            if(has(L"tree22")){
+                for(auto other:{L"cpu21",L"layout20",L"trigger20",L"tree-flow19",L"tree-stage",L"tree-compact",
+                                L"tree-local",L"captions",L"opening19",L"tree-params",L"data-flow19"})
+                    require(!has(other),"Select just one tree policy for 0.22");
+                if(!has(L"layout-tree") && !has(L"trigger-tree"))
+                    selected.insert({L"layout-tree",L"trigger-tree"});
+                selected.insert({L"reserve",L"tree-pages"});
+                monitor=true;
+            }
             if(has(L"pack22"))selected.insert(L"open22");
             if(has(L"open22")){
                 for(auto other:{L"cpu21",L"column20",L"data-pages20",L"burst20",L"opening19",
@@ -339,7 +349,7 @@ struct Plan {
         for(auto key:{L"SC2_V16_TREE",L"SC2_V14_DISK",L"SC2_V17_DATA_AUDIT"})put(key,false);
         // Local experiments avoid legacy paths in unrelated modules. Keep
         // explicit host opt-outs and any requested tree observer intact.
-        if(has(L"tree-local") || has(L"data-local")){
+        if(has(L"tree-local") || has(L"data-local") || has(L"tree22")){
             if(!has(L"layout20") && !has(L"layout-tree") && !has(L"layout-index") && !has(L"links"))put(L"SC2_V11_UI",false);
             if(!has(L"trigger20") && !has(L"trigger-tree") && !has(L"trigger-index") && !has(L"links"))put(L"SC2_V11_TRIGGERS",false);
             if(!jump && !first)put(L"SC2_V11_DATA",false);
@@ -347,7 +357,11 @@ struct Plan {
         }
         #ifdef SC2_V19
         put(L"SC2_V19_POOL",extension() && (has(L"data-parallel") || has(L"opening-pool") ||
-            has(L"tree-stage") || has(L"data-stage") || has(L"assets") || has(L"opening19") || has(L"data-pages20") || has(L"pack22")));
+            has(L"tree-stage") || has(L"data-stage") || has(L"assets") || has(L"opening19") || has(L"data-pages20") || has(L"pack22") ||
+            (has(L"tree22") && has(L"layout-tree"))));
+#endif
+#ifdef SC2_V22
+        put(L"SC2_V22_LAYOUT_POOL",has(L"tree22") && has(L"layout-tree"));
 #endif
         put(L"SC2_V18_METRICS",metrics);
         result[L"SC2_V17_WORKERS"]=std::to_wstring(workers);
