@@ -17,6 +17,11 @@ if defined SC2_BUILD19 (
     set "CC=%CC% /DSC2_V19"
     set "RCFLAGS=/d SC2_V19"
 )
+if defined SC2_BUILD20 (
+    set "VER=020"
+    set "CC=%CC% /DSC2_V20"
+    set "RCFLAGS=%RCFLAGS% /d SC2_V20"
+)
 set "NATIVE_LINK=/link /Brepro /MANIFEST:EMBED user32.lib shell32.lib comctl32.lib bcrypt.lib comdlg32.lib gdi32.lib"
 if not defined SC2_STORMLIB set "SC2_STORMLIB=%~dp0bin\StormLib.dll"
 if exist "%SC2_STORMLIB%" if /i not "%SC2_STORMLIB%"=="%OUT%\bin\StormLib.dll" (
@@ -98,7 +103,7 @@ rc /nologo %RCFLAGS% /d SC2_V18 /d LAUNCHER_EXE /d FAST_EDITOR /fo "%TEMP%\gui.r
 if "%~1"=="gui" exit /b 0
 :test
 if defined SC2_BUILD19 (
-    %CC% src\bench019.cpp /Fo"%TEMP%\bench019.obj" /Fe"%OUT%\bench019.exe" %NATIVE_LINK% || exit /b 1
+    %CC% src\bench019.cpp /Fo"%TEMP%\bench%VER%.obj" /Fe"%OUT%\bench%VER%.exe" %NATIVE_LINK% || exit /b 1
     exit /b 0
 )
 %CC% src\bench.cpp /Fo"%TEMP%\bench.obj" /Fe"%OUT%\bench018.exe" %NATIVE_LINK% || exit /b 1

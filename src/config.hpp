@@ -51,7 +51,13 @@ inline Path executable(){
     return Path(name.substr(0,n));
 }
 inline Path binary(){return executable().parent_path();}
-#ifdef SC2_V19
+#ifdef SC2_V20
+inline Path home(){return fs::absolute(env(L"SC2_V20_HOME",binary().wstring()));}
+inline constexpr wchar_t release[]=L"0.20";
+inline constexpr char releaseAscii[]="0.20";
+inline constexpr wchar_t liveRunner[]=L"live020.exe";
+#elif defined(SC2_V19)
+inline constexpr wchar_t liveRunner[]=L"live019.exe";
 inline Path home(){return fs::absolute(env(L"SC2_V19_HOME",binary().wstring()));}
 inline constexpr wchar_t release[]=L"0.19";
 inline constexpr char releaseAscii[]="0.19";
@@ -62,7 +68,9 @@ inline Path home(){return fs::absolute(env(L"SC2_V18_HOME",binary().wstring()));
 #endif
 inline Path game(){return fs::absolute(env(L"SC2_INSTALL",LR"(C:\Program Files (x86)\StarCraft II)"));}
 inline Path editor(){return game()/L"Support64"/L"SC2Editor_x64.exe";}
-#ifdef SC2_V19
+#ifdef SC2_V20
+inline Path library(){return home()/L"bin"/L"SC2EditorCatalog020.dll";}
+#elif defined(SC2_V19)
 inline Path library(){return home()/L"bin"/L"SC2EditorCatalog019.dll";}
 #else
 inline Path library(){return home()/L"bin"/L"SC2EditorCatalog018.dll";}

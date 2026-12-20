@@ -127,7 +127,7 @@ inline int evaluate(bool gate,const Path& fixtures,const Path& root,std::ostream
         }
         if(candidate)sameCandidate(*candidate,b);else candidate=&b;
         complete&=b.count("verified_routes") && b.at("verified_routes")=="95" &&
-            b.count("acceleration_version") && b.at("acceleration_version")=="0.19" && proof(a) && proof(b) && b.at("workers")=="8" && b.at("activated")=="1";
+            b.count("acceleration_version") && b.at("acceleration_version")==releaseAscii && proof(a) && proof(b) && b.at("workers")=="8" && b.at("activated")=="1";
         if(primary(s)){priority.push_back(p);continue;}
         auto& group=groups[{s,a.at("map_sha256")}];
         if(!group.empty()){
@@ -152,12 +152,12 @@ inline int evaluate(bool gate,const Path& fixtures,const Path& root,std::ostream
         }
     }
     if(gate && complete && candidate){
-        Handle dll(readLock(library())),runner(readLock(home()/L"live019.exe"));
+        Handle dll(readLock(library())),runner(readLock(home()/liveRunner));
         require(dll && runner && digest(dll.value)==candidate->at("dll_sha256") &&
             digest(runner.value)==candidate->at("runner_sha256"),"Measured binaries differ");
     }
     const bool pass=gate && complete && !regression && result==0;
-    out<<"# 0.19 gate_eligible="<<pass<<" supplementary_regression="<<regression
+    out<<"# "<<releaseAscii<<" gate_eligible="<<pass<<" supplementary_regression="<<regression
        <<" missing_coverage_or_proof="<<!complete<<"\n";
     return regression?4:result?result:gate && !complete?5:0;
 }

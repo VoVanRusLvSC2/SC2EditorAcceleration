@@ -134,8 +134,13 @@ int wmain(int argc,wchar_t** argv){
             return reports019::profile(a[2],a.size()==5?Path(a[4]):Path(),std::cout);
         if(a==Words{L"gate"} || a==Words{L"compare",L"--suite",L"all"}){
             auto root=home().parent_path();
+#ifdef SC2_V20
+            return reports019::evaluate(a[0]==L"gate",env(L"SC2_V20_FIXTURES",(root/L"fixtures").wstring()),
+                env(L"SC2_V20_SERIES",(root/L"series").wstring()),std::cout);
+#else
             return reports019::evaluate(a[0]==L"gate",env(L"SC2_V19_FIXTURES",(root/L"fixtures").wstring()),
                 env(L"SC2_V19_SERIES",(root/L"series").wstring()),std::cout);
+#endif
         }
         if(a.size()==3 && (a[0]==L"pair-report" || a[0]==L"pair-phases"))
             return pilot::pairFolders(a[1],a[2],a[0]==L"pair-phases");

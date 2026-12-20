@@ -55,7 +55,7 @@ inline Run readWalk(const Path& dir,bool candidate){
         if(key=="missing"){require(result.missing.empty(),"Multiple missing actions");result.missing=value;continue;}
         require(r.emplace(key,value).second,"Duplicate walk field");
     }
-    require(in.eof() && r.at("version")=="0.19" && r.at("editor_sha256")==supported &&
+    require(in.eof() && r.at("version")==releaseAscii && r.at("editor_sha256")==supported &&
         sha(r.at("runner_sha256")) && sha(r.at("map_sha256")) && r.at("gate_eligible")=="0" &&
         (r.at("complete")=="0" || r.at("complete")=="1") &&
         (r.at("isolated")=="0" || r.at("isolated")=="1"),"Unverified walk");

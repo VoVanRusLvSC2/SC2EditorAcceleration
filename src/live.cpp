@@ -779,7 +779,7 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
         out<<std::setprecision(12);
         out<<"key,value\neditor_sha256,"<<supported<<"\nmap_sha256,"<<sha<<"\nscenario,"<<ascii(scenario)<<"\n";
         #ifdef SC2_V19
-        out<<"acceleration_version,0.19\n";
+        out<<"acceleration_version,"<<releaseAscii<<"\n";
 #endif
         out<<"runner_sha256,"<<fileHash(executable())<<'\n';
         plan.map=dest/L"Seed.SC2Map";
@@ -836,7 +836,7 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
                     require(event!="scene-failure" && event!="visible17-mismatch","Module failure");
 #ifdef SC2_V19
                     require(event!="route19-mismatch" && event!="width19-mismatch" &&
-                            event!="data19-count-mismatch","0.19 verification mismatch");
+                            event!="data19-count-mismatch","Opening verification mismatch");
                     if(event=="route19-verified"){
                         require(row.substr(end+1)=="95,0","Unexpected route manifest");
                         out<<"verified_routes,95\n";

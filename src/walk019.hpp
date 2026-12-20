@@ -431,7 +431,7 @@ inline int walkRun(int argc,wchar_t** argv){
     require(bool(out),"No walk log");
     plan.monitor=true;plan.map=dest/L"Seed.SC2Map";
     require(fs::copy_file(map,plan.map) && fileHash(plan.map)==sha,"Map copy mismatch");
-    out<<std::setprecision(12)<<"key,value\nversion,0.19\nisolated,"<<lab<<"\nmap_sha256,"<<sha
+    out<<std::setprecision(12)<<"key,value\nversion,"<<releaseAscii<<"\nisolated,"<<lab<<"\nmap_sha256,"<<sha
        <<"\neditor_sha256,"<<supported<<"\nrunner_sha256,"<<fileHash(executable())
        <<"\nworkers,"<<plan.workers<<"\nfeatures,";
     for(auto& feature:plan.selected){
