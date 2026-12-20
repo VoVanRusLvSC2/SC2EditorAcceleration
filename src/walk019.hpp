@@ -344,9 +344,56 @@ class Walk {
             value=std::move(next);
         }
     }
+#ifdef SC2_V23
+    // A Messages window may stay above Terrain on a private desktop.
+    // Probe only our process. Never dismiss a warning or fake palette readiness.
+    bool viewport23(double& seconds,Time begin){
+        HWND viewport=nullptr;
+        for(auto top=GetTopWindow(nullptr);top;top=GetWindow(top,GW_HWNDNEXT)){
+            if(!belongs(top,f.pid) || !IsWindowVisible(top) || IsIconic(top) ||
+               !IsWindowEnabled(top) || !f.confirmed(title(top),L"Terrain"))continue;
+            struct Probe {HWND found;DWORD pid;} search{nullptr,f.pid};
+            EnumChildWindows(top,[](HWND h,LPARAM data)->BOOL{
+                auto& probe=*reinterpret_cast<Probe*>(data);
+                wchar_t cls[64]{};
+                if(belongs(h,probe.pid) && IsWindowVisible(h) && IsWindowEnabled(h) &&
+                   GetDlgCtrlID(h)==19 && GetClassNameW(h,cls,64) && !wcscmp(cls,L"GfxViewClass")){
+                    probe.found=h;return FALSE;
+                }
+                return TRUE;
+            },LPARAM(&search));
+            viewport=search.found;
+            if(viewport)break;
+        }
+        RECT r{};
+        DWORD_PTR reply=0;
+        if(!viewport || !GetClientRect(viewport,&r) || r.right<=0 || r.bottom<=0 ||
+           !SendMessageTimeoutW(viewport,WM_NULL,0,0,SMTO_ABORTIFHUNG|SMTO_ERRORONEXIT,100,&reply) ||
+           DwmFlush()!=S_OK || !belongs(viewport,f.pid) || !IsWindowVisible(viewport))return false;
+        seconds=std::chrono::duration<double>(Clock::now()-begin).count();
+        f.log<<"terrain_viewport_s,"<<seconds<<"\nterrain_pixels,"<<r.right<<"x"<<r.bottom<<'\n'<<std::flush;
+        return true;
+    }
+#endif
     void module(const W& name){
         for(auto h=GetTopWindow(nullptr);h;h=GetWindow(h,GW_HWNDNEXT))
             require(!belongs(h,f.pid) || label(title(h))!=name,"Already open");
+#ifdef SC2_V23
+        if(privateRun && name==L"Terrain"){
+            measure(name,"controls",[&]{
+                const auto start=Clock::now();
+                f.issue(name,true);
+                double observed=0;
+                f.until([&]{
+                    if(!observed)viewport23(observed,start);
+                    if(observed && Clock::now()-start>std::chrono::duration<double>(observed+15))
+                        throw Foreground::Timeout();
+                    return openFrame(name);
+                },120);
+            },[&](bool){return controls(true);});
+            return;
+        }
+#endif
         const bool tree=name==L"Triggers" || name==L"UI";
         measure(name,tree?"tree_panel":name==L"Data"?"object_fields":name==L"Cutscenes"?"asset_tree":"controls",
             [&]{f.issue(name,true);f.until([&]{return openFrame(name);},120);},
@@ -510,6 +557,14 @@ public:
             catch(const Foreground::Timeout&){
                 // If a required panel is absent, never record its opening
                 // time. Continue the lab only from a responsive, owned frame.
+#ifdef SC2_V23
+                if(privateRun && archived && name==L"Terrain"){
+                    f.guard();
+                    f.walkMissing=true;
+                    f.log<<"missing,Terrain\n"<<std::flush;
+                    continue;
+                }
+#endif
                 if(!privateRun || (name!=L"Terrain" && name!=L"Overview Manager") || !f.frameReady(name))throw;
                 f.target(f.frame);
                 f.walkMissing=true;
