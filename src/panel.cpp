@@ -72,8 +72,8 @@ void initialize(HWND h){
     dropdown(h,Mode,265,225,modes,0);
     dropdown(h,Workers,515,180,widths,W(release)!=L"0.18"?3:1);
     add(h,Note,L"STATIC",L"",0,20,190,678,39);
-    constexpr int featureHeight=std::size(features)>45?17:19;
-    static_assert(std::size(features)<=51,"Adjust the feature grid before adding controls");
+    constexpr int featureHeight=std::size(features)>51?16:std::size(features)>45?17:19;
+    static_assert(std::size(features)<=54,"Adjust the feature grid before adding controls");
     for(int i=0;i<int(std::size(features));++i){
         auto child=add(h,Feature0+i,L"BUTTON",features[i].title,BS_AUTOCHECKBOX|WS_TABSTOP,
                        20+228*(i%3),230+(i/3)*featureHeight,225,featureHeight);

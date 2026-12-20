@@ -51,7 +51,12 @@ inline Path executable(){
     return Path(name.substr(0,n));
 }
 inline Path binary(){return executable().parent_path();}
-#ifdef SC2_V20
+#ifdef SC2_V21
+inline Path home(){return fs::absolute(env(L"SC2_V21_HOME",binary().wstring()));}
+inline constexpr wchar_t release[]=L"0.21";
+inline constexpr char releaseAscii[]="0.21";
+inline constexpr wchar_t liveRunner[]=L"live021.exe";
+#elif defined(SC2_V20)
 inline Path home(){return fs::absolute(env(L"SC2_V20_HOME",binary().wstring()));}
 inline constexpr wchar_t release[]=L"0.20";
 inline constexpr char releaseAscii[]="0.20";
@@ -68,7 +73,9 @@ inline Path home(){return fs::absolute(env(L"SC2_V18_HOME",binary().wstring()));
 #endif
 inline Path game(){return fs::absolute(env(L"SC2_INSTALL",LR"(C:\Program Files (x86)\StarCraft II)"));}
 inline Path editor(){return game()/L"Support64"/L"SC2Editor_x64.exe";}
-#ifdef SC2_V20
+#ifdef SC2_V21
+inline Path library(){return home()/L"bin"/L"SC2EditorCatalog021.dll";}
+#elif defined(SC2_V20)
 inline Path library(){return home()/L"bin"/L"SC2EditorCatalog020.dll";}
 #elif defined(SC2_V19)
 inline Path library(){return home()/L"bin"/L"SC2EditorCatalog019.dll";}
@@ -107,6 +114,9 @@ inline constexpr Module modules[]={
 };
 struct Feature {const wchar_t *name,*title,*variable;};
 inline constexpr Feature features[]={
+#ifdef SC2_V21
+    {L"cpu21",L"0.21 · CPU при открытии",L"SC2_V21_CPU"},
+#endif
 #ifdef SC2_V20
     {L"column20",L"Data · текст для ширины",L"SC2_V20_COLUMN"},
     {L"data-pages20",L"Data · потоки и пути",L"SC2_V20_DATA_PAGES"},
@@ -199,6 +209,19 @@ struct Plan {
             require(!selected.empty(),"Select at least one experiment");
             #ifdef SC2_V19
 #ifdef SC2_V20
+#ifdef SC2_V21
+            if(has(L"cpu21")){
+                require(!has(L"column20") && !has(L"data-pages20") && !has(L"burst20") &&
+                        !has(L"layout20") && !has(L"trigger20") && !has(L"apply20") &&
+                        !has(L"opening19"),"Choose either cpu21 or the alternative control observers");
+                if(!has(L"data-flow19") && !has(L"tree-flow19"))
+                    selected.insert({L"data-flow19",L"tree-flow19"});
+                if(has(L"data-flow19"))
+                    selected.insert({L"data-local",L"data-stage",L"data-bands"});
+                if(has(L"tree-flow19"))selected.insert(L"reserve");
+                monitor=true;
+            }
+#endif
             if(has(L"burst20"))selected.insert(L"data-pages20");
             if(has(L"data-pages20"))selected.insert(L"column20");
             if(has(L"column20")){

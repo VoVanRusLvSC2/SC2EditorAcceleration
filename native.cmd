@@ -22,6 +22,11 @@ if defined SC2_BUILD20 (
     set "CC=%CC% /DSC2_V20"
     set "RCFLAGS=%RCFLAGS% /d SC2_V20"
 )
+if defined SC2_BUILD21 (
+    set "VER=021"
+    set "CC=%CC% /DSC2_V21"
+    set "RCFLAGS=%RCFLAGS% /d SC2_V21"
+)
 set "NATIVE_LINK=/link /Brepro /MANIFEST:EMBED user32.lib shell32.lib comctl32.lib bcrypt.lib comdlg32.lib gdi32.lib"
 if not defined SC2_STORMLIB set "SC2_STORMLIB=%~dp0bin\StormLib.dll"
 if exist "%SC2_STORMLIB%" if /i not "%SC2_STORMLIB%"=="%OUT%\bin\StormLib.dll" (
@@ -77,7 +82,7 @@ if "%~1"=="treetest" (
 )
 if "%~1"=="controlcheck" (
     if not defined SC2_BUILD20 exit /b 2
-    %CC% /DSC2_GRID16 /DSC2_INDEX14 /DSC2_SCENE15 src\controlcheck020.cpp /Fo"%TEMP%\controlcheck020.obj" /Fe"%OUT%\controlcheck020.exe" %NATIVE_LINK% || exit /b 1
+    %CC% /DSC2_GRID16 /DSC2_INDEX14 /DSC2_SCENE15 src\controlcheck020.cpp /Fo"%TEMP%\controlcheck%VER%.obj" /Fe"%OUT%\controlcheck%VER%.exe" %NATIVE_LINK% || exit /b 1
     exit /b 0
 )
 if "%~1"=="gridtest" (
