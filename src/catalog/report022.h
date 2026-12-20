@@ -1,5 +1,6 @@
 #pragma once
 #include "packed022.h"
+#include "selection022.h"
 #include "column020.h"
 
 namespace opening022 {
@@ -7,6 +8,7 @@ namespace opening022 {
 // selection. A text snapshot is scoped to one redraw-suppressed population.
 struct Report {
     Snapshot cache;
+    Selection selection;
     bool active=false,disabled=false,closed=false;
     int high=-1;
     uint64_t version=0;
@@ -42,10 +44,11 @@ struct Report {
     }
     void disable(bool mismatch)noexcept{
         disabled=true;
+        selection.close();
         catalog::sessionMark(mismatch?"grid22-mismatch":"grid22-fallback",high);
         stop();
     }
-    bool observe(UINT m,WPARAM wp,LPARAM lp,bool blocked,bool nested)noexcept{
+    bool observe(HWND h,UINT m,WPARAM wp,LPARAM lp,bool blocked,bool nested)noexcept{
         if(disabled)return false;
         if(m==WM_SETREDRAW){
             if(!wp || nested)stop();
@@ -55,7 +58,8 @@ struct Report {
         if(m==LVM_SETITEMCOUNT){
             // In a non-owner-data ListView this is a capacity hint, not a row
             // count. Small Units fills do not pay for the column index.
-            if(!active && blocked && !nested && !lp && wp>=4096 && wp<=rows && !InSendMessage()){
+            if(!active && blocked && !nested && !lp && wp>=4096 && wp<=rows && !InSendMessage() &&
+               opening020::Column::supported(h)){
                 active=true;
                 catalog::sessionMark("grid22-start",int(wp),cache.parallel);
             }
@@ -93,6 +97,10 @@ struct Report {
         const auto n=wcsnlen_s(item.pszText,maxChars+1);
         if(n>maxChars){cache.forget(row,col);return next();}
         const auto before=++version;
+        // A restart from the first row is the earliest safe time to seal
+        // the trailing partial group, even when width reads start later.
+        if(!row && high>=int(band) && cache.next<=unsigned(high)/band)
+            cache.advance(unsigned(high)/band+1);
         bool worker=false;
         const auto saved=cache.lookup(row,col,worker);
         const bool same=saved.data() && saved==std::wstring_view(item.pszText,n);
@@ -117,17 +125,17 @@ struct Report {
             }
             return TRUE;
         }
-        // Capture before the native call. The editor uses a shared conversion
-        // buffer and notifications can replace its contents synchronously.
-        const bool remember=!same && row/band>=cache.next && cache.units+2+n<=limit;
-        wchar_t copy[maxChars];
-        if(remember)std::wmemcpy(copy,item.pszText,n);
+        // Copy once before notifications can overwrite the editor buffer.
+        // This strip stays private until a later outer message. Nested reads
+        // always go native. Vetoes tombstone the slot before it can be used.
+        if(!same){
+            if(row/band>=cache.next && cache.units+2+n<=limit)cache.append(row,col,{item.pszText,n});
+            else cache.forget(row,col);
+        }
         const auto result=next();
         if(version!=before)return result;
         if(!result){cache.forget(row,col);return result;}
         high=(std::max)(high,int(row));
-        if(remember)cache.append(row,col,{copy,n});
-        else if(!same)cache.forget(row,col);
         return result;
     }
     template<class Next>

@@ -90,14 +90,34 @@ void reports22(bool parallel){
             "Primary notices or redundant subitem writes");
     require(report.active && !report.disabled && s.skipped+s.confirmed==1024 && s.checked+s.reads==3072 &&
             s.confirmed>=32 && s.checked>=96 && s.skipped && s.reads,"No validated column reuse");
-    require(parallel?(s.submitted==8 && s.consumed==8 && s.packed==s.skipped+s.reads && s.cycles &&
+    require(parallel?(s.submitted==9 && s.consumed==8 && s.packed==s.skipped+s.reads && s.cycles &&
                       cache.activity && cache.activity->peak.load()>=1 && cache.activity->peak.load()<=2):
-                     (s.serial==8 && !s.packed && !s.submitted),"No applied pages");
+                     (s.serial==9 && !s.packed && !s.submitted),"No applied pages");
     std::cout<<(parallel?"pack22":"open22")<<" primary="<<monitor.primary-primary
              <<" notices="<<monitor.notices-notices<<" duplicate="<<s.skipped<<" probes="<<s.confirmed
              <<" reads="<<s.reads<<" checked="<<s.checked<<" worker_uses="<<s.packed
              <<" worker_pages="<<s.consumed<<'\n';
     require(get(0,0,4)==title(0,0).substr(0,3),"Truncated read");
+    auto selectionPass=[&](int first,int second){
+        for(int i=0;i<512;++i){
+            const int row=(i*127)%512;
+            const auto selected=ListView_GetItemState(h,row,LVIS_SELECTED);
+            require(bool(selected)==(row==first || row==second),"Selection in permuted report");
+        }
+    };
+    selectionPass(-1,-1);
+    ListView_SetItemState(h,419,LVIS_SELECTED,LVIS_SELECTED);
+    ListView_SetItemState(h,37,LVIS_SELECTED,LVIS_SELECTED);
+    selectionPass(37,419);
+    ListView_SetItemState(h,37,0,LVIS_SELECTED);
+    selectionPass(-1,419);
+    require(report.selection.served && report.selection.checked>=24,"Missing sparse read evidence");
+    std::cout<<"selection22 served="<<report.selection.served<<" checks="<<report.selection.checked<<" scans=3\n";
+    ListView_SetItemState(h,-1,LVIS_SELECTED,LVIS_SELECTED);
+    const auto priorReads=report.selection.served;
+    for(int i=0;i<128;++i)require(ListView_GetItemState(h,i,LVIS_SELECTED)==LVIS_SELECTED,"Dense selection");
+    require(report.selection.served==priorReads,"Did not decline dense selection");
+    ListView_SetItemState(h,-1,0,LVIS_SELECTED);
     monitor.veto=true;
     require(!write(2,0,L"veto") && get(2,0)==title(2,0),"Lost veto");
     monitor.veto=false;
@@ -189,6 +209,8 @@ void proof22(){
             "Wrong pooled proof");
     Sample22 data("Data");
     data.observe("grid16-repeat","0,1097");
+    require(!data.applied(true,8),"Geometry alone is not proof of new work");
+    data.observe("grid22-selection","60,8");
     require(data.applied(true,8) && !data.used,"Baseline Data must not claim packed pages");
     Sample22 actor("Actors");
     actor.observe("grid16-rect","120,0");
@@ -242,4 +264,64 @@ void proof22(){
     cache.clear();
     require(!cache.lookup(1,1,background).data(),"Epoch invalidation");
     std::cout<<"open22 combined policy, evidence isolation, last write, empty strings and cancellation OK\n";
+}
+
+// One tiny, separate control experiment. No SC2 process, simulated pauses,
+// sleeps, message probes, waits for worker completion or repeated timing loop.
+void controlTiming22(){
+    constexpr int n=1025,columns=6;
+    std::vector<std::array<W,columns>> data(n);
+    for(int row=0;row<n;++row){
+        for(int col=0;col<columns;++col)
+            data[row][col]=L"Ж / Actor / "+std::to_wstring(col)+L" / "+std::to_wstring(col<3?row:row/8);
+    }
+    for(int mode=0;mode<3;++mode){
+        Fixture fixture;
+        auto h=fixture.child(WC_LISTVIEWW,1025,LVS_REPORT);
+        LVCOLUMNW col{};col.mask=LVCF_WIDTH;col.cx=96;
+        for(int i=0;i<columns;++i)require(ListView_InsertColumn(h,i,&col)==i,"Timing column");
+        if(mode){
+            auto flags=parse({L"--mode",L"Experimental",L"--workers",L"2",L"--enable",mode==1?L"open22":L"pack22"}).flags();
+            for(auto& [key,v]:flags)SetEnvironmentVariableW(key.c_str(),v.c_str());
+            require(grid16::attach(h,true),"Timing grid attachment");
+        }
+        auto start=Clock::now();
+        SendMessageW(h,WM_SETREDRAW,FALSE,0);
+        ListView_SetItemCount(h,6720);
+        for(int i=0;i<n;++i){
+            LVITEMW row{};row.iItem=i;row.mask=LVIF_PARAM;row.lParam=i;
+            require(ListView_InsertItem(h,&row)==i,"Timing insert");
+        }
+        auto fill=[&]{
+            for(int i=0;i<n;++i){
+                for(int c=0;c<columns;++c){
+                    LVITEMW q{};q.iItem=i;q.iSubItem=c;q.mask=LVIF_TEXT;q.pszText=data[i][c].data();
+                    require(ListView_SetItem(h,&q)!=0,"Timing fill");
+                }
+            }
+        };
+        fill();
+        auto first=Clock::now();
+        fill();
+        auto second=Clock::now();
+        for(int c=0;c<columns;++c){
+            for(int i=0;i<n;++i){
+                wchar_t out[64]{};
+                LVITEMW q{};q.iItem=i;q.iSubItem=c;q.mask=LVIF_TEXT;q.pszText=out;q.cchTextMax=64;
+                require(ListView_GetItem(h,&q) && q.pszText==out && out==data[i][c],"Timing readback");
+            }
+        }
+        auto read=Clock::now();
+        SendMessageW(h,WM_SETREDRAW,TRUE,0);
+        auto end=Clock::now();
+        // Inspect every value through an uncached control message.
+        for(int i=0;i<n;++i)for(int c=0;c<columns;++c){
+            wchar_t out[64]{};
+            ListView_GetItemText(h,i,c,out,64);
+            require(out==data[i][c],"Timing final grid");
+        }
+        auto us=[](auto a,auto b){return std::chrono::duration_cast<std::chrono::microseconds>(b-a).count();};
+        std::cout<<"grid_us,"<<(mode==0?"native":mode==1?"open22":"pack22")<<','<<us(start,first)
+                 <<','<<us(first,second)<<','<<us(second,read)<<','<<us(start,end)<<'\n';
+    }
 }

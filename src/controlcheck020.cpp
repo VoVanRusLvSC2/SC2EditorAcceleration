@@ -252,6 +252,7 @@ int wmain(){
         reports22(true);
         trees22();
         proof22();
+        controlTiming22();
 #endif
 #endif
         accel17::published.store(nullptr);

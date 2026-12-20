@@ -11,6 +11,15 @@ FUNCTIONS = [
     (0x1F37620, 0x1F2FD70, (', 4110,', 'a1 + 320')),
     (0x1F374D0, 0x1F2FC20, (', 4110,', 'a1 + 320')),
     (0x1F36040, 0x1F2E790, (', 4140, a2, 2',)),
+    (0x929260, 0x925320, ('sub_7FF74167F070(', '++v4')),
+    (0x929330, 0x9253F0, ('sub_7FF74167EAE0(', 'sub_7FF74167F070(')),
+    (0x929510, 0x9255D0, ('sub_7FF74167EAE0(', 'sub_7FF74167F070(')),
+    (0x51F070, 0x51B1D0, ('a1 + 120', 'sub_7FF743096040(')),
+    (0x51EAE0, 0x51AC40, ('j_memmove(', 'a1 + 96')),
+    (0x6A6140, 0x6A2240, ('sub_7FF74143C270(', 'sub_7FF741442E00(')),
+    (0x2DC270, 0x2D8420, ('sub_7FF741441600(', 'sub_7FF741456AE0(')),
+    (0x25A240, 0x256440, ('sub_7FF7413BA030(',)),
+    (0x299E00, 0x295FB0, ('sub_7FF74136A840(',)),
     (0x1F35B30, 0x1F2E280, (', 4171,', 'qword_7FF745484D10')),
     (0x1F45F90, 0x1F3E6E0, (', 49, 0', 'qword_7FF745484D10')),
     (0x1F44EA0, 0x1F3D5F0, (', 4362, 4', ', 4362, 1')),
@@ -37,12 +46,17 @@ def profile(folder, name):
         'width_read': {0x2C2AB2}, 'width_measure': {0x2C2AF3},
         'tree_next': {0x1F3D676, 0x1F3D6BF}, 'tree_param': {0x1F399CE},
         'tree_free': set(range(0x7106B0, 0x7106C4)) | set(range(0x1F39EE0, 0x1F39EF8)),
+        'data_path': set(range(0x6A2240, 0x6A25E9)),
         'data_parts': set(range(0x256440, 0x256603)) | set(range(0x2561B0, 0x256229))
                       | set(range(0x24ECF0, 0x24ED66)) | set(range(0x221FB30, 0x221FB64)),
     }
     groups['report_union'] = set.union(*(groups[k] for k in ('set_item', 'rect', 'selected', 'width_read', 'width_measure')))
     groups['tree_union'] = groups['tree_next'] | groups['tree_param'] | groups['tree_free']
-    return dict(trace=name, samples=len(stacks), **{
+    selection = {f'select_{pc:x}': sum(pc in stack and 0x1F2E7AF in stack for stack in stacks)
+                 for pc in (0x92536F, 0x9254E4, 0x925693, 0x51CABB)}
+    selection['path_and_parts'] = sum(not stack.isdisjoint(groups['data_path'])
+                                      and not stack.isdisjoint(groups['data_parts']) for stack in stacks)
+    return dict(trace=name, samples=len(stacks), **selection, **{
         key: sum(not stack.isdisjoint(group) for stack in stacks) for key, group in groups.items()
     })
 

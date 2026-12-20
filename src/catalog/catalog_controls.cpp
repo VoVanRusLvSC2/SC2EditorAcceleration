@@ -25,7 +25,9 @@ static bool compatible20() noexcept {
     bool layout=accel17::option(L"SC2_V20_LAYOUT"),trigger=accel17::option(L"SC2_V20_TRIGGER");
 #ifdef SC2_V22
     if(accel17::option(L"SC2_V22_OPEN")){
-        if(!matches(0x1F2FC20,0xC2F0E9E5u) || !matches(0x1F2E790,0x737EC45Fu))return false;
+        if(!matches(0x1F2FC20,0xC2F0E9E5u) || !matches(0x1F2E790,0x737EC45Fu) ||
+           !matches(0x925320,0xAE84C536u) || !matches(0x9253F0,0x61FD263Cu) ||
+           !matches(0x9255D0,0xABA4FAE3u))return false;
         column=true;
     }
     if(accel17::option(L"SC2_V22_TREE")){

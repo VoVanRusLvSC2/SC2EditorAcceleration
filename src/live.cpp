@@ -885,7 +885,10 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
 #endif
                     if(tick<test.actionBegin || tick>test.actionEnd)continue;
 #ifdef SC2_V22
-                    if(target22)opening22.observe(event,row.substr(end+1));
+                    if(target22){
+                        opening22.observe(event,row.substr(end+1));
+                        if(opening22.selection || opening22.same || opening22.reads)activated=true;
+                    }
 #endif
 #ifdef SC2_V21
                     if(cpu21)cpuSample.observe(event,row.substr(end+1));

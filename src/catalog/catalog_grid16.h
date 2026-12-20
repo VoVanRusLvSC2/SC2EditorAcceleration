@@ -406,7 +406,7 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
     };
     if(m==WM_NCDESTROY){
 #ifdef SC2_V22
-        if(p->report22){p->report22->closed=true;p->report22->stop();}
+        if(p->report22){p->report22->closed=true;p->report22->selection.close();p->report22->stop();}
 #endif
         p->report();
         if(GetWindowLongPtrW(h,GWLP_WNDPROC)==LONG_PTR(grid))
@@ -426,7 +426,13 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
         ~Depth(){--level;}
     } depth(nesting);
 #ifdef SC2_V22
-    if(p->report22 && p->report22->observe(m,wp,lp,p->blocked,nesting!=1)){
+    if(p->report22 && !p->report22->disabled &&
+       p->report22->selection.observe(m,wp,lp,p->blocked,nesting!=1)){
+        auto session=p->report22;
+        auto native=[&]()->LRESULT{return session->closed?0:pass();};
+        return session->selection.read(h,original,wp,native);
+    }
+    if(p->report22 && p->report22->observe(h,m,wp,lp,p->blocked,nesting!=1)){
         auto session=p->report22;
         bool sent=false;
         LRESULT reply=0;

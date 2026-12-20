@@ -9,6 +9,7 @@ struct Sample22 {
     std::string name;
     uint64_t armed=0,used=0,offered=0,peak=0,cycles=0,serial=0,late=0;
     uint64_t same=0,probes=0,reads=0,checks=0,packed=0,fonts=0,geometry=0;
+    uint64_t selection=0,selectionChecks=0;
     uint64_t tree=0,params=0,local=0,indexed=0,reused=0,stored=0;
     explicit Sample22(const std::string& scenario):name(scenario){}
     static bool failure(const std::string& event){
@@ -30,6 +31,7 @@ struct Sample22 {
         auto sep=values.find(',');
         app::require(sep!=values.npos,"Missing 0.22 metric");
         auto a=value(std::string_view(values).substr(0,sep)),b=value(std::string_view(values).substr(sep+1));
+        if(event=="grid22-selection"){selection+=a;selectionChecks+=b;}
         if(event=="grid22-start")++armed;
         if(event=="grid22-workers"){used+=a;offered+=b;}
         if(event=="grid22-cycles"){peak=(std::max)(peak,a);cycles+=b;}
@@ -46,7 +48,8 @@ struct Sample22 {
     bool applied(bool parallel,unsigned workers)const{
         if(name=="UI")return tree && !local && indexed && stored && indexed<=reused;
         if(name=="Triggers")return tree && local && !indexed && reused && reused+stored==local;
-        if(name=="Data" && !armed)return geometry && !used && !offered && !packed && !serial && !same && !reads;
+        if(selection && selectionChecks<8)return false;
+        if(name=="Data" && !armed)return selection && !used && !offered && !packed && !serial && !same && !reads;
         if(!armed || (!same && !reads) || (same && probes<32) || (reads && checks<32))return false;
         if(!parallel)return serial && !used && !offered && !packed && !peak && !cycles;
         return !serial && used && used<=offered && packed && packed<=same+reads &&
@@ -58,6 +61,7 @@ struct Sample22 {
         visit("peak",peak);visit("cycles",cycles);visit("serial",serial);visit("late",late);
         visit("same",same);visit("probes",probes);visit("reads",reads);visit("checks",checks);
         visit("packed",packed);visit("fonts",fonts);visit("geometry",geometry);
+        visit("selection",selection);visit("selectionChecks",selectionChecks);
         visit("tree",tree);visit("params",params);visit("local",local);visit("indexed",indexed);
         visit("reused",reused);visit("stored",stored);
     }
