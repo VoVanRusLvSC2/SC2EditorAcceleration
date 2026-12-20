@@ -27,6 +27,11 @@ if defined SC2_BUILD21 (
     set "CC=%CC% /DSC2_V21"
     set "RCFLAGS=%RCFLAGS% /d SC2_V21"
 )
+if defined SC2_BUILD22 (
+    set "VER=022"
+    set "CC=%CC% /DSC2_V22"
+    set "RCFLAGS=%RCFLAGS% /d SC2_V22"
+)
 set "NATIVE_LINK=/link /Brepro /MANIFEST:EMBED user32.lib shell32.lib comctl32.lib bcrypt.lib comdlg32.lib gdi32.lib"
 if not defined SC2_STORMLIB set "SC2_STORMLIB=%~dp0bin\StormLib.dll"
 if exist "%SC2_STORMLIB%" if /i not "%SC2_STORMLIB%"=="%OUT%\bin\StormLib.dll" (

@@ -51,7 +51,12 @@ inline Path executable(){
     return Path(name.substr(0,n));
 }
 inline Path binary(){return executable().parent_path();}
-#ifdef SC2_V21
+#ifdef SC2_V22
+inline Path home(){return fs::absolute(env(L"SC2_V22_HOME",binary().wstring()));}
+inline constexpr wchar_t release[]=L"0.22";
+inline constexpr char releaseAscii[]="0.22";
+inline constexpr wchar_t liveRunner[]=L"live022.exe";
+#elif defined(SC2_V21)
 inline Path home(){return fs::absolute(env(L"SC2_V21_HOME",binary().wstring()));}
 inline constexpr wchar_t release[]=L"0.21";
 inline constexpr char releaseAscii[]="0.21";
@@ -73,7 +78,9 @@ inline Path home(){return fs::absolute(env(L"SC2_V18_HOME",binary().wstring()));
 #endif
 inline Path game(){return fs::absolute(env(L"SC2_INSTALL",LR"(C:\Program Files (x86)\StarCraft II)"));}
 inline Path editor(){return game()/L"Support64"/L"SC2Editor_x64.exe";}
-#ifdef SC2_V21
+#ifdef SC2_V22
+inline Path library(){return home()/L"bin"/L"SC2EditorCatalog022.dll";}
+#elif defined(SC2_V21)
 inline Path library(){return home()/L"bin"/L"SC2EditorCatalog021.dll";}
 #elif defined(SC2_V20)
 inline Path library(){return home()/L"bin"/L"SC2EditorCatalog020.dll";}
@@ -114,6 +121,10 @@ inline constexpr Module modules[]={
 };
 struct Feature {const wchar_t *name,*title,*variable;};
 inline constexpr Feature features[]={
+#ifdef SC2_V22
+    {L"open22",L"Data · точные повторы",L"SC2_V22_OPEN"},
+    {L"pack22",L"Data · индекс в пуле",L"SC2_V22_PACK"},
+#endif
 #ifdef SC2_V21
     {L"cpu21",L"0.21 · CPU при открытии",L"SC2_V21_CPU"},
 #endif
@@ -210,6 +221,17 @@ struct Plan {
             #ifdef SC2_V19
 #ifdef SC2_V20
 #ifdef SC2_V21
+#ifdef SC2_V22
+            if(has(L"pack22"))selected.insert(L"open22");
+            if(has(L"open22")){
+                for(auto other:{L"cpu21",L"column20",L"data-pages20",L"burst20",L"opening19",
+                                L"data-flow19",L"data-visible",L"data-labels",L"data-width19",
+                                L"grid",L"data-index",L"data-parallel",L"jump",L"data-fill"})
+                    require(!has(other),"Select just one Data table policy for 0.22");
+                selected.insert(L"data-local");
+                monitor=true;
+            }
+#endif
             if(has(L"cpu21")){
                 require(!has(L"column20") && !has(L"data-pages20") && !has(L"burst20") &&
                         !has(L"layout20") && !has(L"trigger20") && !has(L"apply20") &&
@@ -325,7 +347,7 @@ struct Plan {
         }
         #ifdef SC2_V19
         put(L"SC2_V19_POOL",extension() && (has(L"data-parallel") || has(L"opening-pool") ||
-            has(L"tree-stage") || has(L"data-stage") || has(L"assets") || has(L"opening19") || has(L"data-pages20")));
+            has(L"tree-stage") || has(L"data-stage") || has(L"assets") || has(L"opening19") || has(L"data-pages20") || has(L"pack22")));
 #endif
         put(L"SC2_V18_METRICS",metrics);
         result[L"SC2_V17_WORKERS"]=std::to_wstring(workers);
