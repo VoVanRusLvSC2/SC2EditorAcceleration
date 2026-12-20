@@ -52,11 +52,30 @@ struct Index {
         }
     }
 };
+struct Activity {
+    std::atomic<unsigned> live{0},peak{0};
+    struct Scope {
+        Activity& stats;
+        explicit Scope(Activity& v):stats(v){
+            const auto running=++stats.live;
+            auto p=stats.peak.load();
+            while(p<running && !stats.peak.compare_exchange_weak(p,running)){}
+        }
+        ~Scope(){--stats.live;}
+    };
+};
 struct Publication {
     Index index;
     std::atomic<bool> ready{false};
-    void publish(const Stream& input){
-        index.build(input);
+    uint64_t cycles=0;
+    void publish(const Stream& input,Activity* activity=nullptr){
+        if(activity){
+            Activity::Scope counter(*activity);
+            ULONG64 start=0,finish=0;
+            QueryThreadCycleTime(GetCurrentThread(),&start);
+            index.build(input);
+            if(start && QueryThreadCycleTime(GetCurrentThread(),&finish) && finish>=start)cycles=finish-start;
+        }else index.build(input);
         ready.store(true,std::memory_order_release);
     }
 };
@@ -67,12 +86,14 @@ struct Strip {
     bool worker=false,counted=false;
 };
 struct Counters {
+    uint64_t cycles=0;
     unsigned submitted=0,consumed=0,misses=0,serial=0;
     unsigned skipped=0,confirmed=0,reads=0,checked=0,packed=0,fonts=0;
 };
 struct Snapshot {
     std::array<Strip,rows/band> pages{};
     accel17::Epoch epoch=std::make_shared<std::atomic<uint64_t>>(0);
+    std::shared_ptr<Activity> activity;
     size_t units=0;
     unsigned next=0;
     bool parallel=false;
@@ -80,6 +101,7 @@ struct Snapshot {
     void clear()noexcept{
         ++*epoch;
         for(auto& page:pages)page=Strip{};
+        activity.reset();
         units=next=0;
     }
     ~Snapshot(){++*epoch;}
@@ -95,8 +117,9 @@ struct Snapshot {
             auto result=page.result=std::make_shared<Publication>();
             if(pool){
                 const accel17::Ticket stamp{epoch,epoch->load()};
-                auto task=pool->submit(stamp,true,[input,result,stamp]{
-                    if(!stamp.stale())result->publish(*input);
+                if(!activity)activity=std::make_shared<Activity>();
+                auto task=pool->submit(stamp,true,[input,result,stamp,work=activity]{
+                    if(!stamp.stale())result->publish(*input,work.get());
                 });
                 if(task.valid()){
                     ++stats.submitted;
@@ -149,7 +172,11 @@ struct Snapshot {
         if(!worker)return;
         ++stats.packed;
         auto& page=pages[row/band];
-        if(!page.counted){page.counted=true;++stats.consumed;}
+        if(!page.counted){
+            page.counted=true;
+            ++stats.consumed;
+            stats.cycles+=page.result->cycles;
+        }
     }
 };
 }

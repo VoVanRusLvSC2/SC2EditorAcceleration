@@ -1,6 +1,9 @@
 #pragma once
 #include "files.hpp"
 #include <cmath>
+#ifdef SC2_V22
+#include "sample022.hpp"
+#endif
 
 namespace app::pilot {
 using Log=std::map<std::string,std::string>;
@@ -147,6 +150,20 @@ inline void validate(const Log& r){
             r.at("dll_sha256").size()==64 && r.at("activated")=="1","No module activation evidence");
         const bool tree=scenario=="UI" || scenario=="Triggers";
         bool priorIndexUsed=false;
+#ifdef SC2_V22
+        const auto& flags22=r.at("features");
+        if(flags22.find(tree?"tree22":"open22")!=std::string::npos){
+            trial::Sample22 sample(scenario);
+            sample.fields([&](const char* key,uint64_t& n){
+                n=trial::Sample22::value(r.at(std::string("open22_")+key));
+            });
+            const auto workers=number(r,"workers");
+            require(workers>=1 && workers<=16 && std::floor(workers)==workers &&
+                r.at("acceleration_version")==releaseAscii && r.at("image22")=="1" &&
+                sample.applied(flags22.find("pack22")!=std::string::npos,unsigned(workers)),
+                "Missing checked 0.22 operations for this window");
+        }
+#endif
 #ifdef SC2_V21
         if(r.at("features").find("cpu21")!=std::string::npos){
             auto used=number(r,"cpu21_pages_used"),built=number(r,"cpu21_pages_built");

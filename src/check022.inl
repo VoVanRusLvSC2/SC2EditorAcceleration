@@ -90,7 +90,8 @@ void reports22(bool parallel){
             "Primary notices or redundant subitem writes");
     require(report.active && !report.disabled && s.skipped+s.confirmed==1024 && s.checked+s.reads==3072 &&
             s.confirmed>=32 && s.checked>=96 && s.skipped && s.reads,"No validated column reuse");
-    require(parallel?(s.submitted==8 && s.consumed==8 && s.packed==s.skipped+s.reads):
+    require(parallel?(s.submitted==8 && s.consumed==8 && s.packed==s.skipped+s.reads && s.cycles &&
+                      cache.activity && cache.activity->peak.load()>=1 && cache.activity->peak.load()<=2):
                      (s.serial==8 && !s.packed && !s.submitted),"No applied pages");
     std::cout<<(parallel?"pack22":"open22")<<" primary="<<monitor.primary-primary
              <<" notices="<<monitor.notices-notices<<" duplicate="<<s.skipped<<" probes="<<s.confirmed
@@ -172,4 +173,73 @@ void trees22(){
         require(TreeView_DeleteAllItems(h) && !tree->owns(previous) && !tree->param22 && !tree->local22,
                 "Tree generation reset");
     }
+}
+
+void proof22(){
+    using trial::Sample22;
+    Sample22 category("Models");
+    category.observe("grid22-start","10142,1");
+    category.observe("grid22-workers","8,8");
+    category.observe("grid22-cycles","2,17241");
+    category.observe("grid22-used","3908,12");
+    category.observe("grid22-same","977,47");
+    require(!category.applied(true,2),"Overstated use");
+    category.observe("grid22-reads","2931,141");
+    require(category.applied(true,2) && !category.applied(true,1) && !category.applied(false,2),
+            "Wrong pooled proof");
+    Sample22 data("Data");
+    data.observe("grid16-repeat","0,1097");
+    require(data.applied(true,8) && !data.used,"Baseline Data must not claim packed pages");
+    Sample22 actor("Actors");
+    actor.observe("grid16-rect","120,0");
+    require(!actor.applied(false,8),"Grid attachment proves no additional work");
+    Sample22 layout("UI"),trigger("Triggers");
+    for(auto* target:{&layout,&trigger}){
+        target->observe("layout22-reads","10,0");
+        target->observe("layout19-labels","70,210");
+        target->observe("layout18-index","22,2");
+    }
+    require(layout.applied(false,2) && !trigger.applied(true,2),"Cross-window tree proof");
+    trigger.observe("trigger22-reads","17,513");
+    trigger.observe("trigger19-labels","510,3");
+    require(trigger.applied(false,2),"Local trigger proof");
+    for(auto event:{"grid22-mismatch","grid22-fallback","tree22-fallback"}){
+        bool failed=false;
+        try{category.observe(event,"1,0");}catch(const std::invalid_argument&){failed=true;}
+        require(failed,"Missing fallback rejection");
+    }
+    for(auto conflict:{L"cpu21",L"data-flow19",L"column20",L"data-labels"}){
+        bool failed=false;
+        try{(void)parse({L"--mode",L"Experimental",L"--enable",L"pack22",conflict});}
+        catch(const std::invalid_argument&){failed=true;}
+        require(failed,"Conflicting 0.22 policies");
+    }
+    auto both=parse({L"--mode",L"Experimental",L"--enable",L"pack22",L"tree22"});
+    require(both.workers==8 && both.has(L"trigger-tree") && both.has(L"layout-tree") &&
+            both.flags().at(L"SC2_V19_POOL")==L"1" && !both.has(L"cpu21"),"Combined opening policy");
+    // No thread scheduling assumptions. Publish a result late and ensure it
+    // cannot resurrect a changed cell or an old document.
+    opening022::Snapshot cache;
+    cache.append(1,1,L"Before");
+    cache.append(1,1,L"After");
+    cache.append(2,1,L"After");
+    cache.append(1,2,L"");
+    cache.advance(1);
+    bool background=false;
+    const auto text=cache.lookup(1,1,background);
+    require(text==L"After" && cache.lookup(2,1,background).data()==text.data() &&
+            cache.lookup(1,2,background).data() && !cache.lookup(1,3,background).data(),"Column offsets");
+    const auto epoch=cache.epoch->load();
+    cache.clear();
+    auto old=cache.pages[0].result=std::make_shared<opening022::Publication>();
+    cache.next=1;
+    require(!cache.lookup(1,1,background).data() && cache.stats.misses==1,"Pending lookup blocked");
+    cache.forget(1,1);
+    opening022::Stream input;
+    input.append(opening022::Snapshot::slot(1,1),L"Stale");
+    old->publish(input);
+    require(!cache.lookup(1,1,background).data() && cache.epoch->load()!=epoch,"Stale publication");
+    cache.clear();
+    require(!cache.lookup(1,1,background).data(),"Epoch invalidation");
+    std::cout<<"open22 combined policy, evidence isolation, last write, empty strings and cancellation OK\n";
 }

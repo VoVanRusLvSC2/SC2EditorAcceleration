@@ -21,10 +21,22 @@ static bool compatible20() noexcept {
             info.State==MEM_COMMIT && !(info.Protect&(PAGE_NOACCESS|PAGE_GUARD)) &&
             at+24<=static_cast<const unsigned char*>(info.BaseAddress)+info.RegionSize && row.matches(at);
     };
-    if(accel17::option(L"SC2_V20_COLUMN") &&
+    bool column=accel17::option(L"SC2_V20_COLUMN");
+    bool layout=accel17::option(L"SC2_V20_LAYOUT"),trigger=accel17::option(L"SC2_V20_TRIGGER");
+#ifdef SC2_V22
+    if(accel17::option(L"SC2_V22_OPEN")){
+        if(!matches(0x1F2FC20,0xC2F0E9E5u) || !matches(0x1F2E790,0x737EC45Fu))return false;
+        column=true;
+    }
+    if(accel17::option(L"SC2_V22_TREE")){
+        if(!matches(0x1F3D5F0,0xE5E6275Eu))return false;
+        layout=accel17::option(L"SC2_V17_LAYOUT_TREE");
+        trigger=accel17::option(L"SC2_V17_TRIGGER_TREE");
+    }
+#endif
+    if(column &&
        (!matches(0x2C2960,0x5E967457u) || !matches(0x1F2E280,0x3B695C16u) ||
         !matches(0x51A260,0xDFA43284u)))return false;
-    const bool layout=accel17::option(L"SC2_V20_LAYOUT"),trigger=accel17::option(L"SC2_V20_TRIGGER");
     if((layout||trigger) && (!matches(0x1F39970,0x7AE41957u) || !matches(0x1F3A290,0xB1CC350Cu) ||
                              !matches(0x1F39EA0,0x53E9F4C1u)))return false;
     return (!layout || matches(0x70E070,0x95423B38u)) && (!trigger || matches(0x8CF670,0x27F11A75u));

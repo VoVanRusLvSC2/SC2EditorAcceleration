@@ -825,6 +825,10 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
             bool activated=false,localTree=false,localGrid=false,hostReady=false;
 #ifdef SC2_V20
 #ifdef SC2_V21
+#ifdef SC2_V22
+            Sample22 opening22(ascii(scenario));
+            const bool target22=plan.has(scenario==L"UI" || scenario==L"Triggers"?L"tree22":L"open22");
+#endif
             const bool cpu21=plan.has(L"cpu21");
             Sample21 cpuSample(scenario);
 #endif
@@ -876,7 +880,13 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
                          ((scenario==L"Actors" || scenario==L"Models") && tick<=test.actionBegin)) &&
                        row.compare(end+1,5,"1025,")==0)
                         localGrid=true;
+#ifdef SC2_V22
+                    require(!Sample22::failure(event),"0.22 control failed");
+#endif
                     if(tick<test.actionBegin || tick>test.actionEnd)continue;
+#ifdef SC2_V22
+                    if(target22)opening22.observe(event,row.substr(end+1));
+#endif
 #ifdef SC2_V21
                     if(cpu21)cpuSample.observe(event,row.substr(end+1));
 #endif
@@ -1030,6 +1040,13 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
             if(plan.has(L"tree-compact") && (scenario==L"UI" || scenario==L"Triggers"))
                 activated=activated && compactRows!=0;
 #ifdef SC2_V21
+#ifdef SC2_V22
+            if(target22){
+                activated=activated && image20 && opening22.applied(plan.has(L"pack22"),unsigned(plan.workers));
+                out<<"image22,"<<image20<<'\n';
+                opening22.emit(out);
+            }
+#endif
             if(cpu21){
                 activated=activated && image20 && cpuSample.consumed(unsigned(plan.workers));
                 cpuSample.emit(out);

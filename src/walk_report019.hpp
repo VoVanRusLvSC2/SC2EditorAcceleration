@@ -74,6 +74,9 @@ inline Run readWalk(const Path& dir,bool candidate){
         while(std::getline(marks,line)){
             auto mark=fields(line);
             require(mark.size()==4 && mark[1].find("mismatch")==line.npos && mark[1]!="scene-failure","Bad DLL event");
+#ifdef SC2_V22
+            require(!trial::Sample22::failure(mark[1]),"Failed 0.22 optimization");
+#endif
             if(mark[1]=="route19-verified" && mark[2]=="95" && mark[3]=="0")image=true;
             if(mark[1]=="extension18-ready" && image)active=true;
             if(mark[1]=="layout19-check" || mark[1]=="trigger19-18" || mark[1]=="trigger19-28" ||

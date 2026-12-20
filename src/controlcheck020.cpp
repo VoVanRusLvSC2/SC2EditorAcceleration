@@ -10,6 +10,7 @@
 #include "catalog/catalog_grid16.h"
 #ifdef SC2_V22
 #include "catalog/catalog_tree17.h"
+#include "sample022.hpp"
 #endif
 #endif
 #pragma comment(linker,"/manifestdependency:\"type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
@@ -250,6 +251,7 @@ int wmain(){
         reports22(false);
         reports22(true);
         trees22();
+        proof22();
 #endif
 #endif
         accel17::published.store(nullptr);

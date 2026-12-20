@@ -23,6 +23,7 @@ struct Report {
         auto& s=cache.stats;
         if(s.submitted || s.serial || s.misses || s.skipped || s.confirmed || s.reads || s.checked || s.fonts){
             catalog::sessionMark("grid22-workers",int(s.consumed),s.submitted);
+            if(cache.activity)catalog::sessionMark("grid22-cycles",int(cache.activity->peak.load()),s.cycles);
             catalog::sessionMark("grid22-pages",int(s.serial),s.misses);
             catalog::sessionMark("grid22-same",int(s.skipped),s.confirmed);
             catalog::sessionMark("grid22-reads",int(s.reads),s.checked);

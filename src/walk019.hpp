@@ -422,6 +422,28 @@ public:
 #ifdef SC2_V21
     // Raw wall times remain available on a miss. Report CPU attribution only
     // from counters for this module inside its actual measured interval.
+#ifdef SC2_V22
+    void report22(const Path& marks,const Plan& plan){
+        std::ifstream in(marks);
+        require(bool(in),"Missing 0.22 marks");
+        for(const auto& span:spans){
+            const auto name=ascii(span.name);
+            if(!plan.has(name=="UI" || name=="Triggers"?L"tree22":L"open22"))continue;
+            Sample22 sample(name);
+            in.clear();in.seekg(0);
+            std::string row;
+            while(std::getline(in,row)){
+                auto first=row.find(','),second=row.find(',',first+1);
+                require(first!=row.npos && second!=row.npos,"Broken 0.22 mark");
+                const auto tick=std::stoull(row.substr(0,first));
+                if(tick<span.begin || tick>span.end)continue;
+                sample.observe(row.substr(first+1,second-first-1),row.substr(second+1));
+            }
+            sample.emit(f.log,"_"+name);
+            f.log<<"open22_applied_"<<name<<','<<sample.applied(plan.has(L"pack22"),unsigned(plan.workers))<<'\n';
+        }
+    }
+#endif
     void cpuReport(const Path& marks,unsigned workers){
         std::ifstream in(marks);
         require(bool(in),"Missing CPU marks");
@@ -539,6 +561,9 @@ inline int walkRun(int argc,wchar_t** argv){
             }
             require(verified && activated,"No matching 98745 activation");
 #ifdef SC2_V21
+#ifdef SC2_V22
+            if(plan.has(L"open22") || plan.has(L"tree22"))walk.report22(dest/L"events.csv",plan);
+#endif
             if(plan.has(L"cpu21"))walk.cpuReport(dest/L"events.csv",unsigned(plan.workers));
 #endif
         }
