@@ -147,6 +147,23 @@ inline void validate(const Log& r){
             r.at("dll_sha256").size()==64 && r.at("activated")=="1","No module activation evidence");
         const bool tree=scenario=="UI" || scenario=="Triggers";
         bool priorIndexUsed=false;
+#ifdef SC2_V20
+        const auto& enabled20=r.at("features");
+        const auto target20=scenario=="Triggers"?"trigger20":scenario=="UI"?"layout20":"column20";
+        if(enabled20.find(target20)!=std::string::npos){
+            require(enabled20.find("apply20")!=std::string::npos && r.at("image20")=="1" &&
+                    r.at("acceleration_version")==releaseAscii,"Unverified 0.20 candidate");
+            const auto checked=number(r,"checked20"),served=number(r,"served20");
+            require(checked>0 && served>0 && checked==std::floor(checked) && served==std::floor(served),
+                    "No checked and applied 0.20 reads");
+            if(!tree){
+                require(number(r,"requests20")>=checked+served,"Unaccounted column reads");
+                if(enabled20.find("data-pages20")!=std::string::npos)
+                    require(number(r,"ready20")>0 && number(r,"packed20")>0 && number(r,"packed20")<=served,
+                            "No packed page consumed for an applied read");
+            }
+        }
+#endif
 #ifdef SC2_V19
         if(!tree && r.at("features").find("data-width19")!=std::string::npos){
             auto hits=number(r,"width_served"),requests=number(r,"width_requests");

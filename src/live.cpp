@@ -788,7 +788,15 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
         require(Identity(editor()).valid,"Unverified editor");
         if(plan.extension())out<<"dll_sha256,"<<fileHash(library())<<'\n';
         out<<"isolated,"<<lab<<'\n';
-        out<<"diagnostic,"<<(plan.metrics || lab || plan.has(L"routes19") || plan.has(L"opening19"))<<"\nfeatures,";
+        bool diagnosticRun=plan.metrics || lab || plan.has(L"routes19") || plan.has(L"opening19");
+#ifdef SC2_V20
+        const bool data20=plan.has(L"column20") && (scenario==L"Data" || scenario==L"Actors" || scenario==L"Models");
+        const bool ui20=plan.has(L"layout20") && scenario==L"UI";
+        const bool trigger20=plan.has(L"trigger20") && scenario==L"Triggers";
+        const bool target20=data20 || ui20 || trigger20;
+        if(target20 && !plan.has(L"apply20"))diagnosticRun=true;
+#endif
+        out<<"diagnostic,"<<diagnosticRun<<"\nfeatures,";
         for(auto& feature:plan.selected)out<<ascii(feature)<<" ";
         out<<'\n';
         out<<"mode,"<<ascii(plan.mode)<<"\nworkers,"<<plan.workers<<'\n'<<std::flush;
@@ -812,6 +820,10 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
                 throw;
             }
             bool activated=false,localTree=false,localGrid=false,hostReady=false;
+#ifdef SC2_V20
+            bool image20=false;
+            uint64_t checked20=0,served20=0,packed20=0,ready20=0,requests20=0;
+#endif
 #ifdef SC2_V19
             uint64_t flowHits=0,flowStored=0,widthServed=0,widthRequests=0;
 #endif
@@ -844,6 +856,11 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
                     if(event=="layout19-check" || event=="trigger19-18" || event=="trigger19-28" || event=="trigger19-38")
                         require(row.substr(row.rfind(',')+1)=="0","Tree navigation mismatch");
 #endif
+#ifdef SC2_V20
+                    require(event!="route20-mismatch" && event!="column20-mismatch" &&
+                            event!="tree20-mismatch" && event!="opening20-fallback","0.20 control mismatch or fallback");
+                    if(event=="route20-verified")image20=true;
+#endif
                     if(event=="extension18-ready")hostReady=true;
                     // Category trials open Units first. Count the initial binding
                     // only for that module, never as a category operation.
@@ -854,6 +871,22 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
                         localGrid=true;
                     if(tick<test.actionBegin || tick>test.actionEnd)continue;
 #ifdef SC2_V19
+#ifdef SC2_V20
+                    if(target20 && ((data20 && (event=="column20-checked" || event=="column20-served" ||
+                            event=="data20-pages" || event=="data20-reads")) ||
+                        (ui20 && (event=="layout20-checked" || event=="layout20-served")) ||
+                        (trigger20 && (event=="trigger20-checked" || event=="trigger20-served")))){
+                        const auto sep=row.find(',',end+1);
+                        require(sep!=row.npos,"Invalid 0.20 counter");
+                        const auto n=std::stoull(row.substr(end+1,sep-end-1)),k=std::stoull(row.substr(sep+1));
+                        if(event=="data20-reads")packed20+=n;
+                        else if(event=="data20-pages")ready20+=n;
+                        else if(event=="column20-checked"){checked20+=n;requests20+=k;}
+                        else if(event=="column20-served")served20+=n;
+                        else if(event.find("-checked")!=std::string::npos)checked20+=n+k;
+                        else served20+=n+k;
+                    }
+#endif
                     const bool table19=scenario==L"Data" || scenario==L"Actors" || scenario==L"Models";
                     if((table19 && (event=="data19-labels" || event=="width19-served")) ||
                        (scenario==L"UI" && event=="layout19-labels") ||
@@ -969,6 +1002,14 @@ static int runOne(int argc,wchar_t** argv,DWORD expected){
                     else activated|=event=="data18-fill" || event=="visible17-hits" || event=="grid16-first" || event=="grid16-repeat";
                 }
             }
+#ifdef SC2_V20
+            if(target20){
+                activated=image20 && plan.has(L"apply20") && checked20 && served20 &&
+                    (!data20 || !plan.has(L"data-pages20") || (packed20 && ready20));
+                out<<"image20,"<<image20<<"\nchecked20,"<<checked20<<"\nserved20,"<<served20
+                   <<"\nrequests20,"<<requests20<<"\npacked20,"<<packed20<<"\nready20,"<<ready20<<'\n';
+            }
+#endif
             if(plan.has(L"tree-inserts") && (scenario==L"UI" || scenario==L"Triggers"))
                 activated=activated && directInserts!=0;
             if(plan.has(L"tree-local") && (scenario==L"UI" || scenario==L"Triggers"))

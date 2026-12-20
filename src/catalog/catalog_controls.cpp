@@ -4,6 +4,33 @@
 #include "routes019.h"
 #endif
 
+#ifdef SC2_V20
+// Additional loaded-code fingerprints for the selected 98745 controls.
+// Only validate known entry bytes. No writing or redirection of editor code.
+static bool compatible20() noexcept {
+    const auto* base=reinterpret_cast<const unsigned char*>(GetModuleHandleW(nullptr));
+    if(!base)return false;
+    const auto* dos=reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+    const auto* nt=reinterpret_cast<const IMAGE_NT_HEADERS64*>(base+dos->e_lfanew);
+    auto matches=[&](uint32_t rva,uint32_t expected){
+        const opening019::Route row{rva,rva+24u,expected,""};
+        if(row.end>nt->OptionalHeader.SizeOfImage)return false;
+        MEMORY_BASIC_INFORMATION info{};
+        const auto* at=base+rva;
+        return VirtualQuery(at,&info,sizeof info) && info.AllocationBase==base &&
+            info.State==MEM_COMMIT && !(info.Protect&(PAGE_NOACCESS|PAGE_GUARD)) &&
+            at+24<=static_cast<const unsigned char*>(info.BaseAddress)+info.RegionSize && row.matches(at);
+    };
+    if(accel17::option(L"SC2_V20_COLUMN") &&
+       (!matches(0x2C2960,0x5E967457u) || !matches(0x1F2E280,0x3B695C16u) ||
+        !matches(0x51A260,0xDFA43284u)))return false;
+    const bool layout=accel17::option(L"SC2_V20_LAYOUT"),trigger=accel17::option(L"SC2_V20_TRIGGER");
+    if((layout||trigger) && (!matches(0x1F39970,0x7AE41957u) || !matches(0x1F3A290,0xB1CC350Cu) ||
+                             !matches(0x1F39EA0,0x53E9F4C1u)))return false;
+    return (!layout || matches(0x70E070,0x95423B38u)) && (!trigger || matches(0x8CF670,0x27F11A75u));
+}
+#endif
+
 // The launcher starts one supported editor. Do not observe any other application.
 static bool editorHost() {
     wchar_t expected[1024]{}, path[1024]{};
@@ -30,6 +57,13 @@ static bool ready() {
             catalog::sessionMark("route19-mismatch",0);
             return false;
         }
+#ifdef SC2_V20
+        if(!compatible20()){
+            catalog::sessionMark("route20-mismatch",0);
+            return false;
+        }
+        catalog::sessionMark("route20-verified",1);
+#endif
         catalog::sessionMark("route19-verified",int(std::size(opening019::routes)));
         if(accel17::option(L"SC2_V19_POOL"))accel17::requestRuntime();
 #endif

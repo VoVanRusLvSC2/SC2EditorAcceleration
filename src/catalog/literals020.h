@@ -143,7 +143,10 @@ public:
         }
         return size++;
     }
-    std::wstring_view get(unsigned id,bool forRead){
+    void served(unsigned id)noexcept{
+        if(id<size && pages[id/width].packed)++used;
+    }
+    std::wstring_view get(unsigned id){
         auto& page=pages.at(id/width);
         const auto local=id%width;
         if(page.pending.valid() && page.pending.wait_for(std::chrono::seconds(0))==std::future_status::ready){
@@ -156,7 +159,6 @@ public:
             }
         }
         if(page.packed){
-            if(forRead)++used;
             return page.packed->at(local);
         }
         return page.names->at(local);

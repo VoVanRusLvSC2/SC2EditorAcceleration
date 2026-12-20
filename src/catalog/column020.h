@@ -18,8 +18,8 @@ struct Column {
     Column(){
         if(accel17::option(L"SC2_V20_DATA_PAGES"))bank=std::make_unique<LiteralPages>();
     }
-    std::wstring_view literal(const Cell& c,bool reading=false){
-        return c.id==UINT_MAX?std::wstring_view(c.text):bank->get(c.id,reading);
+    std::wstring_view literal(const Cell& c){
+        return c.id==UINT_MAX?std::wstring_view(c.text):bank->get(c.id);
     }
     using Page=std::array<Cell,band>;
     std::array<std::unique_ptr<Page>,columns*(rows/band)> pages{};
@@ -29,6 +29,8 @@ struct Column {
     unsigned writes=0,reads=0,checks=0,served=0,duplicates=0;
     uint64_t generation=0;
     DWORD last=0;
+    LRESULT font=0;
+    unsigned fontConfirmed=0,fontReads=0,fontServed=0;
     bool disabled=false, active=false, blocked=false;
     const bool apply=accel17::option(L"SC2_V20_APPLY");
     static bool supported(HWND h){
@@ -40,6 +42,7 @@ struct Column {
     void cancel()noexcept{
         ++generation;
         verified.fill(0);
+        font=0;fontConfirmed=0;
         if(bank)bank->reset();
         active=false;
         if(high>=0)for(auto& page:pages)page.reset();
@@ -47,6 +50,8 @@ struct Column {
     }
     void report()noexcept{
         if(bank)bank->report();
+        if(fontReads)catalog::sessionMark("column20-font",int(fontServed),fontReads);
+        fontServed=fontReads=0;
         if(writes || reads){
             catalog::sessionMark("column20-written",int(writes),duplicates);
             catalog::sessionMark("column20-checked",int(checks),reads);
@@ -108,7 +113,7 @@ struct Column {
             return next();
         }
         if((m==WM_PAINT && !blocked) || m==WM_KILLFOCUS || m==WM_SHOWWINDOW ||
-           (m>=WM_KEYFIRST && m<=WM_KEYLAST) || (m>=WM_MOUSEFIRST && m<=WM_MOUSELAST)){
+           m==WM_SETFOCUS || (m>=WM_KEYFIRST && m<=WM_KEYLAST) || (m>=WM_MOUSEFIRST && m<=WM_MOUSELAST)){
             report();cancel();return next();
         }
         const bool insert=m==LVM_INSERTITEMW;
@@ -147,15 +152,31 @@ struct Column {
             }
             return ok;
         }
-        if(!active || m!=LVM_GETITEMW || wp || !lp || nested || InSendMessage())return next();
+        if(!active || nested || wp || (m!=WM_GETFONT && m!=LVM_GETITEMW) || InSendMessage())return next();
         if(!blocked && GetTickCount()-last>1500){report();cancel();return next();}
+        // The native measurement routine asks its own report for WM_GETFONT
+        // once per row. Retain the handle only for this paint-free burst.
+        if(m==WM_GETFONT && !lp){
+            ++fontReads;
+            if(apply && font && fontConfirmed>=2 && fontReads%64){
+                ++fontServed;return font;
+            }
+            const auto before=generation;
+            const auto actual=next();
+            if(before==generation && active){
+                if(fontConfirmed && actual!=font)mismatch();
+                else if(actual){font=actual;++fontConfirmed;}
+            }
+            return actual;
+        }
+        if(m!=LVM_GETITEMW || !lp)return next();
         auto& item=*reinterpret_cast<LVITEMW*>(lp);
         if(item.mask!=LVIF_TEXT || !catalog::validText(item.pszText) || item.cchTextMax<=0)return next();
         ++reads;
         const auto row=item.iItem,col=item.iSubItem;
         auto* c=cell(row,col,false);
         if(!c || !c->known)return next();
-        const auto text=literal(*c,true);
+        const auto text=literal(*c);
         if(size_t(item.cchTextMax)<=text.size())return next();
         auto& good=verified[unsigned(col)];
         // Shadow is the default. Applied reads require successful native
@@ -163,6 +184,7 @@ struct Column {
         if(apply && good>=32 && (reads%64)!=0){
             std::wmemcpy(item.pszText,text.data(),text.size());
             item.pszText[text.size()]=0;
+            if(bank)bank->served(c->id);
             ++served;return TRUE;
         }
         const auto before=generation;
