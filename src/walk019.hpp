@@ -8,6 +8,9 @@ inline const Words walkMain={L"Triggers",L"UI",L"Data",L"Import",L"AI",L"Overvie
 // Only for completing the remaining modules when a sequential probe has
 // stopped. No simulator, no reuse of prior handles or partially open windows.
 inline const Words walkTail={L"Overview Manager",L"Cutscenes",L"Terrain"};
+inline const Words focusCategories={L"Actors",L"Models"};
+inline const Words focusFour={L"Data",L"UI"};
+inline const Words focusFive={L"Data",L"UI",L"Triggers"};
 inline bool walkConsole(HMENU menu,UINT& result){
     unsigned matches=0;
     for(int i=0;i<GetMenuItemCount(menu);++i){
@@ -45,6 +48,12 @@ inline void verifyWalk(){
     for(auto& m:walkCategories)require(items.insert(m).second,"Repeated category");
     require(items.size()==16 && walkCategories.back()==L"Units" && equal(L"Модели",L"Models"),"Walk order");
     require(walkTail.size()<=walkMain.size() && std::equal(walkTail.rbegin(),walkTail.rend(),walkMain.rbegin()),"Walk suffix");
+    Words order;
+    for(const auto& name:focusFive){
+        order.push_back(name);
+        if(name==L"Data")order.insert(order.end(),focusCategories.begin(),focusCategories.end());
+    }
+    require(order==Words{L"Data",L"Actors",L"Models",L"UI",L"Triggers"},"Priority order");
     auto menu=CreateMenu(),sub=CreatePopupMenu();
     require(menu && sub && AppendMenuW(menu,MF_POPUP,UINT_PTR(sub),L"&Window") &&
         AppendMenuW(sub,MF_STRING,118,L"&Console"),"Walk menu fixture");
@@ -111,6 +120,11 @@ class Walk {
            labelName==L"Actors" || labelName==L"Models")spans.push_back({labelName,tick,end});
 #endif
         if(dt && labelName!=L"Text"){
+#ifdef SC2_V21
+            f.log<<"system_ticks_"<<ascii(labelName)<<','<<dt<<'\n'
+                 <<"busy_ticks_"<<ascii(labelName)<<','<<endCpu.busy-previous.busy<<'\n'
+                 <<"editor_ticks_"<<ascii(labelName)<<','<<endCpu.process-previous.process<<'\n';
+#endif
             f.log<<"mean_system_pct_"<<ascii(labelName)<<','
                  <<100.*double(endCpu.busy-previous.busy)/double(dt)<<'\n'
                  <<"mean_editor_pct_"<<ascii(labelName)<<','
@@ -251,8 +265,8 @@ class Walk {
     template<class Start,class Check> void measure(const W& name,const char* proof,Start start,Check sample){
         f.scenario=name;
         f.target(f.frame);
-        activity();
         f.log<<"walk_step,"<<ascii(name)<<'\n'<<std::flush;
+        activity();
         auto tick=GetTickCount64();
         auto begin=Clock::now();
         start();
@@ -345,16 +359,15 @@ class Walk {
                 return state;
             });
     }
-    void categories(bool four){
-        const Words requested={L"Actors",L"Models"};
-        for(auto& category:(four?requested:walkCategories)){
+    void categories(bool focused){
+        for(auto& category:(focused?focusCategories:walkCategories)){
             measure(category,"object_fields",[&]{
                 f.issue(category,false);
                 f.until([&]{return f.frameReady(L"Data") && f.category(category) &&
                     f.control(1025,WC_LISTVIEWW);},60);
             },[&](bool select){return f.data(select);});
         }
-        if(four)return;
+        if(focused)return;
         auto table=f.control(1025,WC_LISTVIEWW);
         auto count=f.msg(table,LVM_GETITEMCOUNT);
         require(count>0 && f.category(L"Units"),"Missing Units");
@@ -434,7 +447,7 @@ public:
         rows<<std::setprecision(10)
             <<"action,seconds,elapsed_s,begin_tick,end_tick,sample_sha256,proof,rows,panel,expanded,external_pct,cpu_s,load_ok,gate_eligible\n";
     }
-    void run(HANDLE process,DWORD pid,FrameBinding* binding,bool tail,bool four){
+    void run(HANDLE process,DWORD pid,FrameBinding* binding,bool tail,bool four,bool five){
         auto tick=GetTickCount64();
         previous=Snapshot::now(process);
         f.prepare(process,pid,origin,binding);
@@ -446,8 +459,7 @@ public:
         auto cost=Snapshot::now(process);
         if(!tail)record(L"Text",origin,tick,ready,end,sample,"startup_with_map",cost);
         // One new process per arm, no pre-opening, searches or unrelated windows.
-        const Words requested={L"Data",L"UI"};
-        for(auto& name:(four?requested:tail?walkTail:walkMain)){
+        for(auto& name:(five?focusFive:four?focusFour:tail?walkTail:walkMain)){
             try{module(name);}
             catch(const Foreground::Timeout&){
                 // If a required panel is absent, never record its opening
@@ -457,9 +469,9 @@ public:
                 f.walkMissing=true;
                 f.log<<"missing,"<<ascii(name)<<'\n'<<std::flush;
             }
-            if(name==L"Data")categories(four);
+            if(name==L"Data")categories(four || five);
         }
-        if(!four)archive();
+        if(!four && !five)archive();
         if(!privateRun)f.closeOwned(true);
     }
 };
@@ -467,7 +479,8 @@ inline int walkRun(int argc,wchar_t** argv){
     require(argc>=6 && env(L"SC2_V18_STABLE_HOST")==L"1","Walk needs stability confirmation and MAP DEST --mode");
     const bool tail=W(argv[1])==L"--walk-tail-lab";
     const bool four=W(argv[1])==L"--walk-four-lab";
-    const bool lab=tail || four || W(argv[1])==L"--walk-lab";
+    const bool five=W(argv[1])==L"--walk-five-lab";
+    const bool lab=tail || four || five || W(argv[1])==L"--walk-lab";
     auto inputStamp=input();
     require(lab?defaultInput():clearDesktop(),"Unavailable desktop");
     if(!lab)ensureAvailable(inputStamp);
@@ -494,6 +507,7 @@ inline int walkRun(int argc,wchar_t** argv){
     }
     out<<"\ntail_only,"<<tail<<"\ngate_eligible,0\n";
     if(four)out<<"route,Data Actors Models UI\n";
+    if(five)out<<"route,Data Actors Models UI Triggers\n";
     if(plan.extension())out<<"dll_sha256,"<<fileHash(library())<<'\n';
     out<<std::flush;
     require(SUCCEEDED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED)),"No accessibility");
@@ -505,7 +519,7 @@ inline int walkRun(int argc,wchar_t** argv){
         test.launchThread=tid;
         Walk walk(test,dest,start,lab);
         try{
-            walk.run(process,pid,binding,tail,four);
+            walk.run(process,pid,binding,tail,four,five);
         }catch(...){
             if(!lab && test.source && !test.closing && noIntervention(inputStamp) && belongs(test.activeFrame(),pid)){
                 try{test.closeOwned(true);}catch(...){}
