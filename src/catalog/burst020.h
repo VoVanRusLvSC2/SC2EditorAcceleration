@@ -18,6 +18,7 @@ struct Burst {
         uint64_t all=0,idle=0;
         unsigned pct=100;
         DWORD at=0;
+        bool measured=false;
     };
     static Load& sample()noexcept{
         static thread_local Load prior;
@@ -28,9 +29,10 @@ struct Burst {
         const auto number=[](FILETIME f){return (uint64_t(f.dwHighDateTime)<<32)|f.dwLowDateTime;};
         const auto all=number(k)+number(u),idle=number(i);
         unsigned busy=100;
-        if(prior.all && all>prior.all && idle>=prior.idle && idle-prior.idle<=all-prior.all)
+        const bool measured=prior.all && all>prior.all && idle>=prior.idle && idle-prior.idle<=all-prior.all;
+        if(measured)
             busy=100u-unsigned((idle-prior.idle)*100/(all-prior.all));
-        prior={all,idle,busy,now};
+        prior={all,idle,busy,now,measured};
         return prior;
     }
     static void begin()noexcept{if(enabled())sample();}

@@ -65,6 +65,12 @@ static bool ready() {
         catalog::sessionMark("route20-verified",1);
 #endif
         catalog::sessionMark("route19-verified",int(std::size(opening019::routes)));
+#ifdef SC2_V21
+        if(opening021::Budget::enabled()){
+            opening020::Burst::sample();
+            catalog::sessionMark("cpu21-requested",int(accel17::workers()),opening020::Burst::target);
+        }
+#endif
         if(accel17::option(L"SC2_V19_POOL"))accel17::requestRuntime();
 #endif
         catalog::trace(nullptr,"extension-ready");

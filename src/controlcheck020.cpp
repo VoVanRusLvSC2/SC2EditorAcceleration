@@ -21,6 +21,79 @@ template<class B> auto& policy(HWND h,UINT_PTR key){
     require(B::install(h) && GetWindowSubclass(h,B::receive,key,&p) && p,"No binding");
     return reinterpret_cast<B*>(p)->policy;
 }
+#ifdef SC2_V21
+struct TwoLanes {
+    static unsigned available(accel17::Pool*){return 2;}
+};
+struct MemoryPage {std::array<std::wstring,256> strings;};
+void cpuCheck(accel17::Pool& pool){
+    using opening021::Budget;
+    require(Budget::spare(30,16,8,0)==5 && !Budget::spare(60,16,8,0) &&
+            Budget::spare(0,16,8,6)==2 && !Budget::spare(5,16,2,2),"Bad 0.21 budget");
+    auto plan=app::parse({L"--mode",L"Experimental",L"--enable",L"cpu21"});
+    require(plan.workers==8 && plan.has(L"data-flow19") && plan.has(L"tree-flow19") &&
+        plan.has(L"data-local") && plan.has(L"data-stage") && plan.has(L"data-bands") &&
+        plan.has(L"layout-tree") && plan.has(L"trigger-tree") && plan.has(L"opening-pool") &&
+        plan.flags().at(L"SC2_V19_POOL")==L"1" && !plan.has(L"column20"),"CPU preset");
+    require(!app::parse({L"--mode",L"Experimental",L"--enable",L"cpu21",L"tree-flow19"}).has(L"data-stage")
+         && !app::parse({L"--mode",L"Experimental",L"--enable",L"cpu21",L"data-flow19"}).has(L"layout-tree")
+         && !app::parse({L"--mode",L"Original"}).extension()
+         && !app::parse({L"--mode",L"Auto"}).extension(),"Control isolation");
+    bool refused=false;
+    try{(void)app::parse({L"--mode",L"Experimental",L"--enable",L"cpu21",L"column20"});}
+    catch(const std::invalid_argument&){refused=true;}
+    require(refused,"Two handlers on one control");
+    // Deterministic two-part dispatch. This timeout exists only in the test.
+    opening021::CaptionSupply<MemoryPage,TwoLanes> supply;
+    for(unsigned i=1;i<=128;++i)supply.observe(&pool,i,32,8);
+    for(int p=0;p<2;++p){
+        std::shared_ptr<MemoryPage> page;
+        for(int tries=0;!page && tries<500;++tries){
+            page=supply.take();
+            if(!page)Sleep(1);
+        }
+        require(page && page->strings[0].capacity()>=47,"Unprepared literal storage");
+        for(auto& text:page->strings){
+            auto initial=text.data();
+            supply.consume(text,32);
+            text.assign(32,L'Ф');
+            require(text.data()==initial && text.size()==32,"Unexpected growth");
+        }
+    }
+    unsigned seen=0;
+    supply.report(0,[&](std::string event,int used,size_t built){
+        if(event=="data21-storage"){require(used==512 && built==2,"Storage not consumed");++seen;}
+    });
+    require(seen==1 && !supply.take(),"Page delivered twice");
+    for(unsigned i=1;i<=128;++i)supply.observe(&pool,i,12,8);
+    supply.stop();
+    require(!supply.take(),"Retired pages still accessible");
+
+    // Exercise the real load sampler, owner-thread writes and parallel index.
+    opening018::Captions bank;
+    bank.streaming();bank.earlyPages();
+    opening019::FillLabels19 labels;
+    std::vector<opening018::Captions::Label> retained;
+    for(unsigned i=0;i<2048;++i){
+        auto name=L"Модель / Unit / immutable caption "+std::to_wstring(i);
+        auto label=labels.intern(bank,&pool,i%6,name);
+        require(label && *label==name,"Wrong label");
+        retained.push_back(std::move(label));
+        if((i%256)==255)Sleep(1);
+    }
+    auto deadline=Clock::now()+500ms;
+    while(!bank.find(*retained.front()) && Clock::now()<deadline)Sleep(1);
+    require(bank.queued()>=256 && bank.peak() && bank.find(*retained.front()) &&
+        !bank.find(L"Модель / Unit / immutable caption 0 "),"Directory publication");
+    bank.report21(0,[](const char* key,int a,size_t b){
+        std::cout<<key<<" "<<a<<" "<<b<<"\n";
+    });
+    bank.clear();
+    require(!bank.find(*retained.front()) && *retained.back()==L"Модель / Unit / immutable caption 2047",
+        "Retired directory or invalid immutable alias");
+    std::cout<<"cpu21: 512 reserved writes, 2048 labels, cancellation and ownership OK\n";
+}
+#endif
 void grid(){
     Fixture fixture;
     auto h=fixture.child(WC_LISTVIEWW,1025,LVS_REPORT);
@@ -96,6 +169,10 @@ int wmain(){
             SetEnvironmentVariableW(name,L"1");
         accel17::Pool pool(2,32);
         accel17::published.store(&pool);
+#ifdef SC2_V21
+        SetEnvironmentVariableW(L"SC2_V21_CPU",L"1");
+        cpuCheck(pool);
+#endif
         grid();tree();
         accel17::published.store(nullptr);
     }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}

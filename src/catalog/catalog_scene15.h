@@ -390,6 +390,9 @@ struct Scene15 {
                 stagePages=0;
                 usePages=false;pages.reset();
                 if(lanes || awaiting){
+#ifdef SC2_V21
+                    captions.report21(module,sessionMark);
+#endif
                     sessionMark(module==1?"layout18-captions":"trigger18-captions",int(captions.hits),captions.submitted);
                     sessionMark(module==1?"layout18-recent":"trigger18-recent",int(captions.nearby),captions.missed);
                     sessionMark(module==1?"layout18-index":"trigger18-index",int(captions.hits-captions.nearby),

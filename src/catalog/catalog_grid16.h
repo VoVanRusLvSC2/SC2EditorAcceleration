@@ -148,6 +148,9 @@ struct Grid {
         }
         void finish(){
             if(reads){
+#ifdef SC2_V21
+                bank.report21(0,catalog::sessionMark);
+#endif
                 catalog::sessionMark("data18-pool",int(bank.hits-bank.nearby-bank.carried),bank.submitted);
                 if(bank.carried)catalog::sessionMark("data18-carried",int(bank.carried),reads);
                 catalog::sessionMark("data18-nearby",int(bank.nearby),reads);

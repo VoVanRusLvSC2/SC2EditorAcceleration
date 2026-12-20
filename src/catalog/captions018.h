@@ -1,5 +1,8 @@
 #pragma once
 #include "scheduler17.h"
+#ifdef SC2_V21
+#include "cpu021.h"
+#endif
 #include "text_slots018.h"
 #include <algorithm>
 #include <array>
@@ -25,6 +28,9 @@ private:
     // A row owns an alias to its page, never the directory or a worker.
     struct TextPage : Chain { std::array<std::wstring,pageSize> strings; };
     using TextPages=std::array<std::shared_ptr<TextPage>,limit/pageSize>;
+#ifdef SC2_V21
+    std::unique_ptr<opening021::CaptionSupply<TextPage>> supply;
+#endif
     using Head=std::atomic<unsigned>;
     std::array<std::unique_ptr<Page>,limit/pageSize> pages{};
     const std::unique_ptr<TextPages> packed;
@@ -48,20 +54,40 @@ private:
         return pages[i/pageSize]->labels[i%pageSize];
     }
 public:
-    explicit CaptionDirectory(bool own=false):packed(own?std::make_unique<TextPages>():nullptr){}
+    explicit CaptionDirectory(bool own=false):packed(own?std::make_unique<TextPages>():nullptr){
+#ifdef SC2_V21
+        if(own && opening021::Budget::enabled())
+            supply.reset(new(std::nothrow) opening021::CaptionSupply<TextPage>);
+#endif
+    }
+#ifdef SC2_V21
+    template<class Mark> void report21(unsigned module,Mark mark)const{
+        if(supply)supply->report(module,mark);
+    }
+    void stop21()noexcept{if(supply)supply->stop();}
+#endif
     unsigned size()const noexcept{return used;}
     size_t reservedBytes()const noexcept{
         const size_t count=(used+pageSize-1)/pageSize;
         return sizeof(*this)+(packed?sizeof(TextPages)+count*sizeof(TextPage):count*sizeof(Page))+
                (initialized.load(std::memory_order_acquire)?buckets*sizeof(Head):0);
     }
-    Label store(std::wstring_view value){
+    Label store(std::wstring_view value,[[maybe_unused]] accel17::Pool* pool=nullptr){
         if(!packed || used==limit || value.size()>510)return {};
         auto& page=(*packed)[used/pageSize];
+#ifdef SC2_V21
+        if(!page && supply)page=supply->take();
+#endif
         if(!page)page=std::make_shared<TextPage>();
         auto& result=page->strings[used%pageSize];
+#ifdef SC2_V21
+        if(supply)supply->consume(result,value.size());
+#endif
         result.assign(value);
         ++used;
+#ifdef SC2_V21
+        if(supply)supply->observe(pool,used,value.size(),(limit-used)/pageSize);
+#endif
         return Label(page,&result);
     }
     bool append(Label value){
@@ -197,13 +223,26 @@ private:
         if(!version)version=std::make_shared<std::atomic<uint64_t>>(1);
         auto offset=table.queued;
         auto dest=stream;
-        *slot=pool->blocks({version,version->load()},true,count,128,
-            [dest,offset](size_t a,size_t b){
+        auto publish=[dest,offset](size_t a,size_t b){
                 dest->directory.prepare();
                 Stream::Activity running(*dest);
                 for(auto i=a;i<b;++i)dest->directory.publish(offset+unsigned(i));
                 return b;
-            },[](std::vector<size_t> ends){return ends.size();});
+            };
+        auto reduce=[](std::vector<size_t> ends){return ends.size();};
+        const accel17::Ticket ticket{version,version->load()};
+#ifdef SC2_V21
+        if(early && opening021::Budget::enabled()){
+            // Partition the actual immutable range. The UI never waits on
+            // these tasks, and every ordinal still has exactly one writer.
+            const auto room=opening021::Budget::available(pool);
+            const auto parts=(std::min)((std::max)(1u,room),(count+63)/64);
+            *slot=pool->independent(ticket,true,parts,[publish,count,parts](size_t a,size_t b){
+                return publish(count*a/parts,count*b/parts);
+            },reduce);
+        }else
+#endif
+        *slot=pool->blocks(ticket,true,count,128,publish,reduce);
         if(slot->valid()){table.queued=written;++submitted;}
         else ++missed;
     }
@@ -255,6 +294,11 @@ public:
         clear();
         priorFill=std::move(keep);
     }
+#ifdef SC2_V21
+    template<class Mark> void report21(unsigned module,Mark mark)const{
+        if(stream)stream->directory.report21(module,mark);
+    }
+#endif
     unsigned queued()const{return stream?stream->queued:0;}
     unsigned staged()const{return stream?stream->directory.size():0;}
     unsigned peak()const{return stream?stream->peak.load():0;}
@@ -264,6 +308,9 @@ public:
 #endif
     void clear(){
         if(version)++*version;
+#ifdef SC2_V21
+        if(stream)stream->directory.stop21();
+#endif
         pending={};stream.reset();discardPrevious();
         buffer.clear();ready.reset();building={};recent.fill({});
         check=hits=submitted=missed=nearby=carried=0;
@@ -292,7 +339,7 @@ public:
     Label pack(accel17::Pool* pool,std::wstring_view value){
         if(!continuous || value.size()>510)return {};
         if(!stream)stream=std::make_shared<Stream>(true);
-        auto result=stream->directory.store(value);
+        auto result=stream->directory.store(value,pool);
         if(result){
             recent[hint(value)]=result;
             dispatch(pool);
