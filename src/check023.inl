@@ -1,0 +1,50 @@
+// Included from controlcheck020.cpp, no editor process.
+void checks23(){
+    const auto plan=parse({L"--mode",L"Experimental",L"--workers",L"8",L"--enable",L"scene23",L"grid23",L"tree22"});
+    require(plan.has(L"pack22") && plan.has(L"scene") && plan.has(L"open22"),"0.23 dependency");
+    for(const auto& [key,v]:plan.flags())SetEnvironmentVariableW(key.c_str(),v.c_str());
+    catalog::assets14::Live first(false),second(false);
+    first.enable23();second.enable23();
+    auto label=first.label(0,0,L"Root");
+    require(label==second.label(0,0,L"Root") && second.hits23==1 &&
+            label!=second.label(0,0,L"ROOT"),"Exact dictionary");
+    auto a=HTREEITEM(0x15000000001ULL),b=HTREEITEM(0x15000000003ULL),c=HTREEITEM(0x15000000005ULL);
+    first.handles={a,b,c};first.root.first=a;first.links.resize(3);
+    first.links[0].first=b;first.links[1].next=c;
+    first.rows={{0,label},{1,first.label(1,1,L"Test")},{1,first.label(2,1,L"test")}};
+    first.dirty=true;first.submit();
+    require(!first.task.valid() && first.find({L"Root",L"test"},3)==c &&
+        !first.find({L"Root",L"test"},2) && !first.find({L"missing"},3),"Exact scene path");
+    first.rows[1].text=first.rows[2].text;
+    require(!first.find({L"Root",L"test"},3),"Ambiguous siblings");
+    first.links[1].next=b;
+    require(!first.find({L"Root",L"test"},3),"Cycle");
+    first.reset();
+    require(!first.find({L"Root"},3) && *label==L"Root","Reset");
+    Fixture f;
+    auto h=f.child(WC_LISTVIEWW,1025,LVS_REPORT);
+    LVCOLUMNW col{};col.mask=LVCF_WIDTH;col.cx=96;
+    require(ListView_InsertColumn(h,0,&col)==0 && grid16::attach(h,true),"Grid23 attach");
+    auto owner=reinterpret_cast<grid16::Grid*>(GetPropW(h,grid16::prop));
+    require(owner && owner->report22 && owner->report22->grid23,"Grid23 flags");
+    auto& r=*owner->report22;
+    SendMessageW(h,WM_SETREDRAW,FALSE,0);
+    ListView_SetItemCount(h,1097);
+    require(!r.active,"No Units capture");
+    for(int i=0;i<100;++i)require(ListView_GetItemCount(h)==0,"Capacity is not size");
+    require(owner->count19.served,"Count never cached");
+    LVITEMW row{};row.mask=LVIF_PARAM;
+    require(ListView_InsertItem(h,&row)==0 && ListView_GetItemCount(h)==1,"Stale count");
+    ListView_SetItemCount(h,4096);
+    require(r.active,"Expected catalog");
+    for(unsigned i=0;i<4096;++i)r.cache.append(i,1,L"Model");
+    r.high=4095;
+    wchar_t caption[]=L"Title";
+    col.mask=LVCF_TEXT;col.pszText=caption;
+    require(ListView_SetColumn(h,0,&col) && r.cache.stats.submitted==8,"Header dispatch");
+    r.cache.forget(160,1);
+    bool background=false;
+    require(!r.cache.lookup(160,1,background).data(),"Stale column");
+    SendMessageW(h,WM_SETREDRAW,TRUE,0);
+    std::cout<<"0.23 scene identity, exact paths, duplicates, count, early batch and invalidation OK\n";
+}

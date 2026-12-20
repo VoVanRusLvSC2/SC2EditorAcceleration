@@ -8,6 +8,11 @@ namespace opening022 {
 // selection. A text snapshot is scoped to one redraw-suppressed population.
 struct Report {
     Snapshot cache;
+#ifdef SC2_V23
+    const bool grid23=accel17::option(L"SC2_V23_GRID");
+    unsigned expected23=0;
+
+#endif
     Selection selection;
     bool active=false,disabled=false,closed=false;
     int high=-1;
@@ -66,6 +71,12 @@ struct Report {
             // count. Units can participate, but still needs proven reuse.
             if(!active && blocked && !nested && !lp && wp>=(cache.parallel?1024u:4096u) && wp<=rows && !InSendMessage() &&
                opening020::Column::supported(h)){
+#ifdef SC2_V23
+                // Units does not have a second pass in a cold open. Leave
+                // selection and item-count caching enabled for this small fill.
+                if(grid23 && wp<1280)return false;
+                expected23=unsigned(wp);
+#endif
                 active=true;
                 catalog::sessionMark("grid22-start",int(wp),cache.parallel);
             }
@@ -79,6 +90,21 @@ struct Report {
            reinterpret_cast<const LVCOLUMNW*>(lp)->mask==LVCF_TEXT){
             if(high>=0 && !headerSeen){
                 headerSeen=true;
+#ifdef SC2_V23
+                // In 98745 the title update separates a completed category
+                // from the second pass. Keep strip zero local. Pre-index only
+                // the next batch on a matching complete, large snapshot.
+                if(grid23 && cache.parallel && expected23>=4096 && unsigned(high+1)==expected23 &&
+                   !cache.next && cache.extent>1 && !hintsOnly){
+                    try{
+                        if(auto pool=accel17::requestRuntime()){
+                            cache.advance(1);
+                            cache.seal((std::min)(cache.extent,1u+batch),pool);
+                            catalog::sessionMark("grid23-prefetch",int(cache.stats.submitted),expected23);
+                        }
+                    }catch(...){disable(false);}
+                }
+#endif
                 catalog::sessionMark("grid22-title",int(wp),unsigned(high+1));
             }
             return false;

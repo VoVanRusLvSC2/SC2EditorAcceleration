@@ -457,7 +457,11 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
     }
 #endif
     if(p->blocked && m==LVM_GETITEMCOUNT && !wp && !lp && nesting==1 &&
-       p->labels && p->labels->fast && !p->audit && !p->meter && !InSendMessage()){
+       ((p->labels && p->labels->fast)
+#ifdef SC2_V23
+        || (p->report22 && p->report22->grid23 && !p->report22->disabled)
+#endif
+       ) && !p->audit && !p->meter && !InSendMessage()){
         auto& counts=p->count19;
         auto hit=counts.lookup();
         if(hit>=0)return hit;

@@ -164,6 +164,9 @@ void integration21(){
 #endif
 #ifdef SC2_V22
 #include "check022.inl"
+#ifdef SC2_V23
+#include "check023.inl"
+#endif
 #endif
 void grid(){
     Fixture fixture;
@@ -253,6 +256,9 @@ int wmain(){
         trees22();
         proof22();
         controlTiming22();
+#ifdef SC2_V23
+        checks23();
+#endif
 #endif
 #endif
         accel17::published.store(nullptr);

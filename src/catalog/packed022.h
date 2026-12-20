@@ -28,15 +28,28 @@ struct Index {
     // Last write wins. A zero offset denotes absence, even for empty strings.
     std::shared_ptr<const Stream> source;
     std::array<unsigned,slots> offsets{};
+#ifdef SC2_V23
+    // Keep length and start in one locality-friendly column lookup.
+    // 22 offset bits fit the fill limit except an empty final cell at
+    // exactly 2^22, so keep a separate 16-bit length for that boundary.
+    std::array<std::uint16_t,slots> lengths{};
+#endif
     std::wstring_view get(unsigned cell)const noexcept{
         const auto i=offsets[cell];
+#ifdef SC2_V23
+        return i?std::wstring_view(source->text.data()+i,lengths[cell]):std::wstring_view{};
+#else
         return i?std::wstring_view(source->text.data()+i,source->text[i-1]):std::wstring_view{};
+#endif
     }
     void build(const std::shared_ptr<const Stream>& input){
         source=input;
         const auto& text=input->text;
         for(unsigned i=0;i<text.size();){
             offsets[text[i]]=i+2;
+#ifdef SC2_V23
+            lengths[text[i]]=text[i+1];
+#endif
             i+=2+text[i+1];
         }
         // Canonicalise equal runs within each column on the worker.
