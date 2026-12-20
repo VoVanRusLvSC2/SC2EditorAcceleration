@@ -1,0 +1,124 @@
+// Included from controlcheck020.cpp inside the hidden-control fixture.
+struct Monitor22 {
+    int writes=0,primary=0,notices=0;
+    bool veto=false,mutate=false;
+    static LRESULT CALLBACK list(HWND h,UINT m,WPARAM wp,LPARAM lp,UINT_PTR,DWORD_PTR ref){
+        auto& self=*reinterpret_cast<Monitor22*>(ref);
+        if(m==LVM_SETITEMW && lp){
+            ++self.writes;
+            if(!reinterpret_cast<LVITEMW*>(lp)->iSubItem)++self.primary;
+        }
+        return DefSubclassProc(h,m,wp,lp);
+    }
+    static LRESULT CALLBACK parent(HWND h,UINT m,WPARAM wp,LPARAM lp,UINT_PTR,DWORD_PTR ref){
+        auto& self=*reinterpret_cast<Monitor22*>(ref);
+        if(m==WM_NOTIFY && lp){
+            auto& hdr=*reinterpret_cast<NMHDR*>(lp);
+            if(hdr.code==LVN_ITEMCHANGING || hdr.code==LVN_ITEMCHANGED){
+                ++self.notices;
+                if(self.veto && hdr.code==LVN_ITEMCHANGING)return TRUE;
+                if(self.mutate && hdr.code==LVN_ITEMCHANGING){
+                    self.mutate=false;
+                    wchar_t text[]=L"nested";
+                    ListView_SetItemText(hdr.hwndFrom,0,1,text);
+                }
+            }
+        }
+        return DefSubclassProc(h,m,wp,lp);
+    }
+};
+void reports22(bool parallel){
+    const auto plan=parse({L"--mode",L"Experimental",L"--workers",L"2",L"--enable",parallel?L"pack22":L"open22"});
+    const auto flags=plan.flags();
+    require(plan.has(L"data-local") && flags.at(L"SC2_V19_POOL")== (parallel?L"1":L"0") &&
+            flags.at(L"SC2_V16_CELLS")==L"0" && !plan.has(L"cpu21"),"0.22 policy isolation");
+    for(const auto& [key,v]:flags)SetEnvironmentVariableW(key.c_str(),v.c_str());
+    Monitor22 monitor;
+    Fixture fixture;
+    auto h=fixture.child(WC_LISTVIEWW,1025,LVS_REPORT);
+    LVCOLUMNW col{};col.mask=LVCF_WIDTH;col.cx=96;
+    for(int i=0;i<3;++i)require(ListView_InsertColumn(h,i,&col)==i,"Column creation");
+    require(SetWindowSubclass(fixture.root,Monitor22::parent,22,DWORD_PTR(&monitor)) &&
+            SetWindowSubclass(h,Monitor22::list,22,DWORD_PTR(&monitor)) && grid16::attach(h,true),"Grid attachment");
+    auto* owner=reinterpret_cast<grid16::Grid*>(GetPropW(h,grid16::prop));
+    require(owner && owner->report22 && !owner->labels && !owner->fresh,"Wrong 0.22 binding");
+    auto& report=*owner->report22;
+    SendMessageW(h,WM_SETREDRAW,FALSE,0);
+    ListView_SetItemCount(h,1097);
+    require(!report.active,"Small grid started worker");
+    ListView_SetItemCount(h,6720);
+    require(report.active,"Missing capacity hint");
+    constexpr int count=1025;
+    for(int i=0;i<count;++i){
+        LVITEMW row{};row.iItem=i;row.mask=LVIF_PARAM;row.lParam=i;
+        require(ListView_InsertItem(h,&row)==i,"Append");
+    }
+    auto title=[](int row,int column)->W{
+        if(column==2)return row%3?L"Units / Marine":L"";
+        return (column?L"Модель / Ж":L"Actor / ")+std::to_wstring(row);
+    };
+    auto write=[&](int i,int c,W text){
+        LVITEMW q{};q.iItem=i;q.iSubItem=c;q.mask=LVIF_TEXT;q.pszText=text.data();
+        return ListView_SetItem(h,&q)!=0;
+    };
+    auto get=[&](int i,int c,int size=600){
+        wchar_t out[600]{};
+        LVITEMW q{};q.iItem=i;q.iSubItem=c;q.mask=LVIF_TEXT;q.pszText=out;q.cchTextMax=size;
+        require(ListView_GetItem(h,&q) && q.pszText==out,"Read");
+        return W(out);
+    };
+    for(int i=0;i<count;++i)
+        for(int c=0;c<3;++c)require(write(i,c,title(i,c)),"Population");
+    auto& cache=report.cache;
+    if(parallel){
+        // Only this test waits. The DLL never waits for a sealed block.
+        const auto deadline=Clock::now()+1500ms;
+        for(unsigned j=0;j<8;++j){
+            auto& page=cache.pages[j];
+            while(page.result && !page.result->ready.load() && Clock::now()<deadline)Sleep(1);
+            require(page.result && page.result->ready,"Worker result unavailable");
+        }
+    }
+    const auto primary=monitor.primary,notices=monitor.notices;
+    const auto writes=monitor.writes;
+    for(int i=0;i<1024;++i){
+        require(write(i,0,title(i,0)) && write(i,1,title(i,1)),"Second pass");
+        require(get(i,0)==title(i,0) && get(i,1)==title(i,1) && get(i,2)==title(i,2),"Width read");
+    }
+    const auto& s=cache.stats;
+    require(monitor.primary-primary==1024 && monitor.writes-writes==1024 && monitor.notices-notices==2048,
+            "Primary notices or redundant subitem writes");
+    require(report.active && !report.disabled && s.skipped+s.confirmed==1024 && s.checked+s.reads==3072 &&
+            s.confirmed>=32 && s.checked>=96 && s.skipped && s.reads,"No validated column reuse");
+    require(parallel?(s.submitted==8 && s.consumed==8 && s.packed==s.skipped+s.reads):
+                     (s.serial==8 && !s.packed && !s.submitted),"No applied pages");
+    std::cout<<(parallel?"pack22":"open22")<<" primary="<<monitor.primary-primary
+             <<" notices="<<monitor.notices-notices<<" duplicate="<<s.skipped<<" probes="<<s.confirmed
+             <<" reads="<<s.reads<<" checked="<<s.checked<<" worker_uses="<<s.packed
+             <<" worker_pages="<<s.consumed<<'\n';
+    require(get(0,0,4)==title(0,0).substr(0,3),"Truncated read");
+    monitor.veto=true;
+    require(!write(2,0,L"veto") && get(2,0)==title(2,0),"Lost veto");
+    monitor.veto=false;
+    require(write(0,1,L"new") && get(0,1)==L"new","Changed literal");
+    require(write(1,1,W(516,L'z')) && get(1,1)==W(516,L'z'),"Long literal");
+    auto boundary=cache.epoch->load();
+    require(ListView_DeleteItem(h,0) && !report.active && cache.epoch->load()!=boundary &&
+            get(0,1)==W(516,L'z'),"Stale position after delete");
+    ListView_SetItemCount(h,10142);
+    monitor.mutate=true;
+    require(write(1,0,L"again") && !report.active && get(0,1)==L"nested","Nested mutation");
+    ListView_SetItemCount(h,10142);
+    require(write(1,1,L"correct"),"Mismatch setup");
+    LVITEMW q{};q.iItem=1;q.iSubItem=1;q.mask=LVIF_TEXT;
+    wchar_t alternate[]=L"unobserved";q.pszText=alternate;
+    require(CallWindowProcW(owner->original,h,LVM_SETITEMW,0,LPARAM(&q))!=0,"Bypass fixture");
+    if(parallel){
+        cache.advance(1);
+        auto& page=cache.pages[0];
+        const auto deadline=Clock::now()+1500ms;
+        while(page.result && !page.result->ready.load() && Clock::now()<deadline)Sleep(1);
+    }
+    require(get(1,1)==alternate && report.disabled && !report.active,"Divergence must disable the cache");
+    SendMessageW(h,WM_SETREDRAW,TRUE,0);
+}

@@ -158,6 +158,9 @@ void integration21(){
     std::cout<<"cpu21 preset: 1024 native Data fields and 768 captions per module OK\n";
 }
 #endif
+#ifdef SC2_V22
+#include "check022.inl"
+#endif
 void grid(){
     Fixture fixture;
     auto h=fixture.child(WC_LISTVIEWW,1025,LVS_REPORT);
@@ -240,6 +243,10 @@ int wmain(){
         grid();tree();
 #ifdef SC2_V21
         integration21();
+#ifdef SC2_V22
+        reports22(false);
+        reports22(true);
+#endif
 #endif
         accel17::published.store(nullptr);
     }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}

@@ -7,6 +7,9 @@
 #include "band_recycle018.h"
 #include "row_bounds018.h"
 #endif
+#ifdef SC2_V22
+#include "report022.h"
+#endif
 namespace grid16 {
 #ifdef SC2_GRID_AUDIT17
 // Observe the parent path without changing its result. Only the private lab
@@ -55,6 +58,9 @@ static LRESULT CALLBACK observePrimary(HWND h,UINT m,WPARAM wp,LPARAM lp,UINT_PT
 }
 #endif
 struct Grid {
+#ifdef SC2_V22
+    std::shared_ptr<opening022::Report> report22;
+#endif
 #ifdef SC2_V19
     opening019::ReportCount19 count19;
     std::unique_ptr<opening019::TextMetrics19> metrics19;
@@ -399,6 +405,9 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
         return direct();
     };
     if(m==WM_NCDESTROY){
+#ifdef SC2_V22
+        if(p->report22){p->report22->closed=true;p->report22->stop();}
+#endif
         p->report();
         if(GetWindowLongPtrW(h,GWLP_WNDPROC)==LONG_PTR(grid))
             SetWindowLongPtrW(h,GWLP_WNDPROC,LONG_PTR(original));
@@ -416,6 +425,31 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
         explicit Depth(unsigned& v):level(v){++level;}
         ~Depth(){--level;}
     } depth(nesting);
+#ifdef SC2_V22
+    if(p->report22 && p->report22->observe(m,wp,lp,p->blocked,nesting!=1)){
+        auto session=p->report22;
+        bool sent=false;
+        LRESULT reply=0;
+        auto native=[&]()->LRESULT{
+            if(!sent && !session->closed){
+                sent=true;
+                reply=pass();
+            }
+            return reply;
+        };
+        try{
+            if(m==LVM_SETITEMW){
+                ++p->version;p->empty=false;
+                return session->write(*reinterpret_cast<const LVITEMW*>(lp),h,original,native);
+            }
+            if(m==WM_GETFONT)return session->getFont(native);
+            return session->get(*reinterpret_cast<LVITEMW*>(lp),native);
+        }catch(...){
+            session->disable(false);
+            return native();
+        }
+    }
+#endif
     if(p->blocked && m==LVM_GETITEMCOUNT && !wp && !lp && nesting==1 &&
        p->labels && p->labels->fast && !p->audit && !p->meter && !InSendMessage()){
         auto& counts=p->count19;
@@ -791,6 +825,9 @@ static LRESULT CALLBACK grid(HWND h,UINT m,WPARAM wp,LPARAM lp){
                 return result;
             }
 #endif
+#ifdef SC2_V22
+            if(p->report22)return pass();
+#endif
             if((!p->cells && !p->initial) || !item.iSubItem)return pass();
             Grid::Cell* cell=nullptr;
             try{
@@ -883,6 +920,13 @@ static bool attach(HWND h,bool initial=false){
     auto* p=new(std::nothrow) Grid;
     if(!p)return false;
     p->initial=initial;
+#ifdef SC2_V22
+    if(Grid::enabled(L"SC2_V22_OPEN") && !p->cells && !p->geometry &&
+       opening020::Column::supported(h) && GetWindowThreadProcessId(h,nullptr)==GetCurrentThreadId()){
+        try{p->report22=std::make_shared<opening022::Report>(Grid::enabled(L"SC2_V22_PACK"));}
+        catch(...){delete p;return false;}
+    }
+#endif
 #ifdef SC2_V19
     if(p->geometry && Grid::enabled(L"SC2_V19_WIDTH")){
         p->metrics19.reset(new(std::nothrow) opening019::TextMetrics19);
