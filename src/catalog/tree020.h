@@ -1,5 +1,7 @@
 #pragma once
 #include "binding020.h"
+#include "background17.h"
+#include "page_supply018.h"
 #include <array>
 #include <intrin.h>
 #include <unordered_map>
@@ -53,9 +55,18 @@ private:
     FreeSlots free;
     std::unordered_map<HTREEITEM,unsigned> ordinals;
     std::array<std::unique_ptr<Row[]>,256> pages;
+    opening018::PageSupply<std::unique_ptr<Row[]>,80> supply;
+    const bool layout,stage;
+    bool started=false;
     Row& row(unsigned id)noexcept{return pages[id/256][id%256];}
 public:
-    explicit NativeItems(bool layout){ordinals.reserve(layout?22000u:4300u);}
+    explicit NativeItems(bool ui,bool allow):layout(ui),stage(allow){
+        ordinals.reserve(layout?22000u:4300u);
+    }
+    void report()noexcept{
+        if(supply.offered)catalog::sessionMark(layout?"layout20-stage":"trigger20-stage",
+            int(supply.taken),supply.offered);
+    }
     Row* find(HTREEITEM item)noexcept{
         auto i=ordinals.find(item);
         return i==ordinals.end()?nullptr:&row(i->second);
@@ -65,7 +76,17 @@ public:
         const auto id=free.take();
         if(id==FreeSlots::limit)return nullptr;
         auto& page=pages[id/256];
-        if(!page)page=std::make_unique<Row[]>(256);
+        if(!page){
+            // After observed demand, prepare empty 256-entry slabs on the
+            // existing pool. Handles, topology and values stay on the owner.
+            if(stage && !started && id>=256){
+                started=true;
+                supply.start(accel17::requestRuntime(),layout?80u:16u,
+                             []{return std::make_unique<Row[]>(256);});
+            }
+            page=supply.take();
+            if(!page)page=std::make_unique<Row[]>(256);
+        }
         ordinals.emplace(item,id);
         row(id)={};
         return &row(id);
@@ -107,6 +128,7 @@ struct NativeTree {
     }
     void cancel()noexcept{
         ++revision;++topology;
+        if(index)index->report();
         index.reset();params={};links={};inserts=0;
     }
     void close()noexcept{disabled=true;report();cancel();}
@@ -180,7 +202,7 @@ struct NativeTree {
                 }
             }
             if(id!=GetDlgCtrlID(h)){close();return next();}
-            if(!index){index=std::make_unique<NativeItems>(layout);began=GetTickCount();}
+            if(!index){index=std::make_unique<NativeItems>(layout,apply);began=GetTickCount();}
             ++topology;
             ++inserts;
             const auto before=++revision;

@@ -83,6 +83,26 @@ class LiteralPages {
         Result packed;
     };
     std::vector<Page> pages;
+    // Per-fill concurrency for actual literal work, not the configured width
+    // or a process-wide high-water mark from an earlier window.
+    struct Activity {
+        std::atomic<unsigned> live{0},peak{0};
+        struct Scope {
+            Activity& owner;
+            explicit Scope(Activity& counter):owner(counter){
+                const auto count=++owner.live;
+                unsigned prior=owner.peak.load();
+                while(prior<count && !owner.peak.compare_exchange_weak(prior,count)){}
+            }
+            ~Scope(){--owner.live;}
+        };
+    };
+    std::shared_ptr<Activity> activity;
+    unsigned high=0;
+    void finishActivity()noexcept{
+        if(activity)high=(std::max)(high,activity->peak.load());
+        activity.reset();
+    }
     accel17::Epoch epoch=std::make_shared<std::atomic<uint64_t>>(1);
     unsigned size=0,queued=0,ready=0,used=0,paths=0,aliases=0,duplicates=0;
     static Result prepare(const Names& names,accel17::Ticket ticket){
@@ -114,14 +134,16 @@ class LiteralPages {
         return result;
     }
 public:
-    void reset()noexcept{++*epoch;pages.clear();size=0;}
+    void reset()noexcept{++*epoch;finishActivity();pages.clear();size=0;}
     void report()noexcept{
+        finishActivity();
         if(queued){
+            catalog::sessionMark("data20-peak",int(high),queued);
             catalog::sessionMark("data20-pages",int(ready),queued);
             catalog::sessionMark("data20-paths",int(aliases),paths);
             catalog::sessionMark("data20-reads",int(used),duplicates);
         }
-        queued=ready=used=paths=aliases=duplicates=0;
+        high=queued=ready=used=paths=aliases=duplicates=0;
     }
     unsigned add(std::wstring&& value){
         if(size==limit)return UINT_MAX;
@@ -137,7 +159,11 @@ public:
             if(auto* pool=accel17::available()){
                 const accel17::Ticket ticket{epoch,epoch->load()};
                 std::shared_ptr<const Names> frozen=page.names;
-                page.pending=pool->submit(ticket,true,[frozen,ticket]{return prepare(*frozen,ticket);});
+                if(!activity)activity=std::make_shared<Activity>();
+                page.pending=pool->submit(ticket,true,[counter=activity,frozen,ticket]{
+                    Activity::Scope active(*counter);
+                    return prepare(*frozen,ticket);
+                });
                 if(page.pending.valid())++queued;
             }
         }

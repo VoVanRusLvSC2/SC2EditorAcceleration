@@ -1,6 +1,7 @@
 #pragma once
 #include "binding020.h"
 #include "literals020.h"
+#include "page_supply018.h"
 #include <array>
 #include <cstdint>
 #include <string>
@@ -23,6 +24,14 @@ struct Column {
     }
     using Page=std::array<Cell,band>;
     std::array<std::unique_ptr<Page>,columns*(rows/band)> pages{};
+    // Empty bands are interchangeable across columns. Schedule only after
+    // observing a large native fill. Never wait for a worker or pass a cell.
+    opening018::PageSupply<std::unique_ptr<Page>,128> supply;
+    unsigned staged=0,offered=0,announced=0;
+    void finishSupply()noexcept{
+        staged+=supply.taken;offered+=supply.offered;
+        supply.reset();announced=0;
+    }
     std::array<unsigned,columns> verified{},probes{};
     size_t units=0;
     int high=-1;
@@ -43,6 +52,7 @@ struct Column {
         ++generation;
         verified.fill(0);probes.fill(0);
         font=0;fontConfirmed=0;
+        finishSupply();
         if(bank)bank->reset();
         active=false;
         if(high>=0)for(auto& page:pages)page.reset();
@@ -50,6 +60,9 @@ struct Column {
     }
     void report()noexcept{
         if(bank)bank->report();
+        finishSupply();
+        if(offered)catalog::sessionMark("column20-stage",int(staged),offered);
+        staged=offered=0;
         if(fontReads)catalog::sessionMark("column20-font",int(fontServed),fontReads);
         fontServed=fontReads=0;
         if(writes || reads){
@@ -67,7 +80,16 @@ struct Column {
     Cell* cell(int row,int col,bool create){
         if(unsigned(row)>=rows || unsigned(col)>=columns)return nullptr;
         auto& page=pages[unsigned(col)*(rows/band)+unsigned(row)/band];
-        if(!page && create)page=std::make_unique<Page>();
+        if(!page && create){
+            if(bank && !supply.offered && row>=32 && announced>=1024){
+                // No more than one extra page per announced 128 rows.
+                auto n=(std::min)(128u,(announced+band-1)/band);
+                announced=0;
+                supply.start(accel17::requestRuntime(),n,[]{return std::make_unique<Page>();});
+            }
+            if(bank)page=supply.take();
+            if(!page)page=std::make_unique<Page>();
+        }
         return page?&(*page)[unsigned(row)%band]:nullptr;
     }
     void save(int row,int col,std::wstring&& text){
@@ -119,6 +141,8 @@ struct Column {
         }
         if(structural(m)){
             cancel();
+            if(bank && blocked && !nested && m==LVM_SETITEMCOUNT && !lp && wp>=1024 && wp<=50000)
+                announced=unsigned(wp);
             return next();
         }
         if((m==WM_PAINT && !blocked) || m==WM_KILLFOCUS || m==WM_SHOWWINDOW ||
