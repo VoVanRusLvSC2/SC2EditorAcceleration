@@ -357,8 +357,7 @@ struct Plan {
         }
         #ifdef SC2_V19
         put(L"SC2_V19_POOL",extension() && (has(L"data-parallel") || has(L"opening-pool") ||
-            has(L"tree-stage") || has(L"data-stage") || has(L"assets") || has(L"opening19") || has(L"data-pages20") || has(L"pack22") ||
-            (has(L"tree22") && has(L"layout-tree"))));
+            has(L"tree-stage") || has(L"data-stage") || has(L"assets") || has(L"opening19") || has(L"data-pages20")));
 #endif
 #ifdef SC2_V22
         put(L"SC2_V22_LAYOUT_POOL",has(L"tree22") && has(L"layout-tree"));

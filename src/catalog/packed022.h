@@ -88,21 +88,23 @@ struct Strip {
 struct Counters {
     uint64_t cycles=0;
     unsigned submitted=0,consumed=0,misses=0,serial=0;
-    unsigned skipped=0,confirmed=0,reads=0,checked=0,packed=0,fonts=0;
+    unsigned advisory=0,skipped=0,confirmed=0,reads=0,checked=0,packed=0,fonts=0;
 };
 struct Snapshot {
     std::array<Strip,rows/band> pages{};
     accel17::Epoch epoch=std::make_shared<std::atomic<uint64_t>>(0);
     std::shared_ptr<Activity> activity;
     size_t units=0;
-    unsigned next=0;
+    unsigned next=0,extent=0;
+    bool demand=false;
     bool parallel=false;
     Counters stats;
     void clear()noexcept{
         ++*epoch;
         for(auto& page:pages)page=Strip{};
         activity.reset();
-        units=next=0;
+        units=next=extent=0;
+        demand=false;
     }
     ~Snapshot(){++*epoch;}
     static unsigned slot(unsigned row,unsigned col){return col*band+row%band;}
@@ -130,17 +132,31 @@ struct Snapshot {
                 page.result.reset();
                 continue;
             }
-            if(parallel){page.result.reset();continue;}
+            // Only the demanded strip is built inline.
             result->publish(*input);
             ++stats.serial;
         }
     }
     void advance(unsigned end){
-        while(next<end)seal((std::min)(end,next+batch),parallel?accel17::available():nullptr);
+        // A random first read must not synchronously index the entire table.
+        if(end<=next)return;
+        next=end-1;
+        seal(end,nullptr);
+    }
+    void ahead(unsigned row){
+        if(!parallel || !demand || next>=extent || row/band+2<next)return;
+        if(auto* pool=accel17::requestRuntime())
+            seal((std::min)(extent,next+batch),pool);
+    }
+    void confirm(unsigned row){
+        // No speculative jobs on a one-pass fill. Start only after a full
+        // run of native confirmations in one column on this control.
+        demand=true;
+        ahead(row);
     }
     void append(unsigned row,unsigned col,std::wstring_view text){
         auto index=row/band;
-        if(index>=next+batch)advance(index-index%batch);
+        extent=(std::max)(extent,index+1);
         auto& page=pages[index];
         const auto cell=slot(row,col);
         if(index<next){page.changed.set(cell);return;}
@@ -169,6 +185,7 @@ struct Snapshot {
         return page.result->index.get(cell);
     }
     void used(unsigned row,bool worker){
+        ahead(row);
         if(!worker)return;
         ++stats.packed;
         auto& page=pages[row/band];

@@ -30,7 +30,7 @@ struct Monitor22 {
 void reports22(bool parallel){
     const auto plan=parse({L"--mode",L"Experimental",L"--workers",L"2",L"--enable",parallel?L"pack22":L"open22"});
     const auto flags=plan.flags();
-    require(plan.has(L"data-local") && flags.at(L"SC2_V19_POOL")== (parallel?L"1":L"0") &&
+    require(plan.has(L"data-local") && flags.at(L"SC2_V19_POOL")==L"0" &&
             flags.at(L"SC2_V16_CELLS")==L"0" && !plan.has(L"cpu21"),"0.22 policy isolation");
     for(const auto& [key,v]:flags)SetEnvironmentVariableW(key.c_str(),v.c_str());
     Monitor22 monitor;
@@ -70,18 +70,24 @@ void reports22(bool parallel){
     for(int i=0;i<count;++i)
         for(int c=0;c<3;++c)require(write(i,c,title(i,c)),"Population");
     auto& cache=report.cache;
-    if(parallel){
-        // Only this test waits. The DLL never waits for a sealed block.
-        const auto deadline=Clock::now()+1500ms;
-        for(unsigned j=0;j<8;++j){
-            auto& page=cache.pages[j];
-            while(page.result && !page.result->ready.load() && Clock::now()<deadline)Sleep(1);
-            require(page.result && page.result->ready,"Worker result unavailable");
-        }
-    }
+    require(!cache.stats.submitted && !cache.stats.serial && !cache.demand,"Speculative indexing on first pass");
+    wchar_t header[]=L"Updated title";
+    LVCOLUMNW renamed{};renamed.mask=LVCF_TEXT;renamed.pszText=header;
+    require(ListView_SetColumn(h,1,&renamed) && report.headerSeen && report.active &&
+            !report.hintsOnly && !cache.stats.submitted,"Caption-only update invalidated population");
     const auto primary=monitor.primary,notices=monitor.notices;
     const auto writes=monitor.writes;
     for(int i=0;i<1024;++i){
+        if(i==31)require(!cache.stats.submitted,"Premature dispatch");
+        if(parallel && i==128){
+            // Only this test waits. The DLL never waits for a sealed block.
+            const auto deadline=Clock::now()+1500ms;
+            for(unsigned j=1;j<8;++j){
+                auto& page=cache.pages[j];
+                while(page.result && !page.result->ready.load() && Clock::now()<deadline)Sleep(1);
+                require(page.result && page.result->ready,"Worker result unavailable");
+            }
+        }
         require(write(i,0,title(i,0)) && write(i,1,title(i,1)),"Second pass");
         require(get(i,0)==title(i,0) && get(i,1)==title(i,1) && get(i,2)==title(i,2),"Width read");
     }
@@ -90,9 +96,9 @@ void reports22(bool parallel){
             "Primary notices or redundant subitem writes");
     require(report.active && !report.disabled && s.skipped+s.confirmed==1024 && s.checked+s.reads==3072 &&
             s.confirmed>=32 && s.checked>=96 && s.skipped && s.reads,"No validated column reuse");
-    require(parallel?(s.submitted==9 && s.consumed==8 && s.packed==s.skipped+s.reads && s.cycles &&
+    require(parallel?(s.submitted==8 && s.consumed==7 && s.serial==1 && s.packed && s.packed<s.skipped+s.reads && s.cycles &&
                       cache.activity && cache.activity->peak.load()>=1 && cache.activity->peak.load()<=2):
-                     (s.serial==9 && !s.packed && !s.submitted),"No applied pages");
+                     (s.serial==8 && !s.packed && !s.submitted),"No applied pages");
     std::cout<<(parallel?"pack22":"open22")<<" primary="<<monitor.primary-primary
              <<" notices="<<monitor.notices-notices<<" duplicate="<<s.skipped<<" probes="<<s.confirmed
              <<" reads="<<s.reads<<" checked="<<s.checked<<" worker_uses="<<s.packed
@@ -123,6 +129,19 @@ void reports22(bool parallel){
     monitor.veto=false;
     require(write(0,1,L"new") && get(0,1)==L"new","Changed literal");
     require(write(1,1,W(516,L'z')) && get(1,1)==W(516,L'z'),"Long literal");
+    // A native column refresh between two passes does not announce capacity again.
+    LVCOLUMNW refresh{};refresh.mask=LVCF_WIDTH;refresh.cx=110;
+    require(ListView_SetColumn(h,1,&refresh) && report.active && report.hintsOnly,"Lost column refresh");
+    auto priorWrites=monitor.writes;
+    require(write(321,1,title(321,1)) && monitor.writes==priorWrites && s.advisory==1,"Unverified duplicate");
+    LVITEMW hidden{};hidden.iItem=322;hidden.iSubItem=1;hidden.mask=LVIF_TEXT;
+    wchar_t replacement[]=L"Different";hidden.pszText=replacement;
+    require(CallWindowProcW(owner->original,h,LVM_SETITEMW,0,LPARAM(&hidden))!=0,"Hidden change");
+    require(get(322,1)==replacement && write(322,1,title(322,1)) && get(322,1)==title(322,1)
+            && monitor.writes==priorWrites+2,"Stale hint suppressed a write");
+    require(ListView_DeleteColumn(h,2) && ListView_InsertColumn(h,2,&refresh)==2 &&
+            report.active && report.hintsOnly,"Column recreation");
+    require(write(330,2,L"replacement") && get(330,2)==L"replacement","Recreated column contents");
     auto boundary=cache.epoch->load();
     require(ListView_DeleteItem(h,0) && !report.active && cache.epoch->load()!=boundary &&
             get(0,1)==W(516,L'z'),"Stale position after delete");
@@ -149,7 +168,7 @@ void trees22(){
         auto plan=parse({L"--mode",L"Experimental",L"--enable",L"tree22",layout?L"layout-tree":L"trigger-tree"});
         auto flags=plan.flags();
         require(!plan.has(L"cpu21") && !plan.has(L"data-local") &&
-                flags.at(L"SC2_V19_POOL")== (layout?L"1":L"0") &&
+                flags.at(L"SC2_V19_POOL")==L"0" &&
                 flags.at(L"SC2_V11_DATA")==L"0","Independent 0.22 tree mode");
         for(const auto& [key,v]:flags)SetEnvironmentVariableW(key.c_str(),v.c_str());
         Fixture f;
@@ -238,7 +257,7 @@ void proof22(){
     }
     auto both=parse({L"--mode",L"Experimental",L"--enable",L"pack22",L"tree22"});
     require(both.workers==8 && both.has(L"trigger-tree") && both.has(L"layout-tree") &&
-            both.flags().at(L"SC2_V19_POOL")==L"1" && !both.has(L"cpu21"),"Combined opening policy");
+            both.flags().at(L"SC2_V19_POOL")==L"0" && !both.has(L"cpu21"),"Combined opening policy");
     // No thread scheduling assumptions. Publish a result late and ensure it
     // cannot resurrect a changed cell or an old document.
     opening022::Snapshot cache;

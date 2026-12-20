@@ -13,6 +13,11 @@ struct Report {
     int high=-1;
     uint64_t version=0;
     unsigned stamp=0;
+    bool hintsOnly=false,headerSeen=false;
+    void boundary(UINT msg)noexcept{
+        if(high>=0)catalog::sessionMark("grid22-stop",int(msg),unsigned(high+1));
+        stop();
+    }
     LRESULT font=0;
     unsigned fontChecks=0;
     struct Probe {
@@ -25,6 +30,7 @@ struct Report {
         auto& s=cache.stats;
         if(s.submitted || s.serial || s.misses || s.skipped || s.confirmed || s.reads || s.checked || s.fonts){
             catalog::sessionMark("grid22-workers",int(s.consumed),s.submitted);
+            if(s.advisory)catalog::sessionMark("grid22-validated",int(s.advisory));
             if(cache.activity)catalog::sessionMark("grid22-cycles",int(cache.activity->peak.load()),s.cycles);
             catalog::sessionMark("grid22-pages",int(s.serial),s.misses);
             catalog::sessionMark("grid22-same",int(s.skipped),s.confirmed);
@@ -39,7 +45,7 @@ struct Report {
             emit();
             cache.clear();
         }
-        active=false;high=-1;font=0;fontChecks=0;
+        active=false;hintsOnly=headerSeen=false;high=-1;font=0;fontChecks=0;
         compare.fill({});read.fill({});
     }
     void disable(bool mismatch)noexcept{
@@ -51,7 +57,7 @@ struct Report {
     bool observe(HWND h,UINT m,WPARAM wp,LPARAM lp,bool blocked,bool nested)noexcept{
         if(disabled)return false;
         if(m==WM_SETREDRAW){
-            if(!wp || nested)stop();
+            if(!wp || nested)boundary(m);
             else if(active){emit();stamp=GetTickCount();}
             return false;
         }
@@ -66,21 +72,43 @@ struct Report {
             return false;
         }
         if(!active)return false;
+        // 98745 0x51BB00 -> 0x1F2F8F0 sends LVCF_TEXT alone. This
+        // changes the header title, not the subitem ordinal or its value.
+        // Any nested mutation still goes through this handler independently.
+        if(blocked && !nested && m==LVM_SETCOLUMNW && lp &&
+           reinterpret_cast<const LVCOLUMNW*>(lp)->mask==LVCF_TEXT){
+            if(high>=0 && !headerSeen){
+                headerSeen=true;
+                catalog::sessionMark("grid22-title",int(wp),unsigned(high+1));
+            }
+            return false;
+        }
+        // Formatting can occur between population and autosize without a
+        // second count hint. Never trust a position across such a boundary.
+        // Retain only advisory literals and validate each against Windows.
+        if(blocked && !nested && high>=0 &&
+           (m==LVM_SETCOLUMNW || m==LVM_SETCOLUMNORDERARRAY || m==LVM_DELETECOLUMN || m==LVM_INSERTCOLUMNW ||
+            m==LVM_SETEXTENDEDLISTVIEWSTYLE || m==WM_SETFONT ||
+            m==WM_SHOWWINDOW || m==WM_SETFOCUS || m==WM_KILLFOCUS)){
+            if(!hintsOnly)catalog::sessionMark("grid22-advisory",int(m),unsigned(high+1));
+            hintsOnly=true;++version;font=0;fontChecks=0;
+            return false;
+        }
         if(opening020::Column::structural(m) || m==WM_NCDESTROY || m==WM_DISPLAYCHANGE ||
            m==WM_SYSCOLORCHANGE || m==WM_SHOWWINDOW || m==WM_KILLFOCUS || m==WM_SETFOCUS ||
            m==LVM_SETITEMTEXTW || m==LVM_CANCELEDITLABEL ||
            (m>=WM_KEYFIRST && m<=WM_KEYLAST) || (m>=WM_MOUSEFIRST && m<=WM_MOUSELAST) ||
            (!blocked && (m==WM_PAINT || GetTickCount()-stamp>1500))){
-            stop();return false;
+            boundary(m);return false;
         }
         if(m==LVM_INSERTITEMW){
             // Appends during initial creation have no prior position to move.
             // Any insert after capture starts makes the old offsets unusable.
-            if(high>=0 || nested)stop();
+            if(high>=0 || nested)boundary(m);
             return false;
         }
         if(m==LVM_SETITEMW){
-            if(!blocked || !lp || nested || wp || InSendMessage()){stop();return false;}
+            if(!blocked || !lp || nested || wp || InSendMessage()){boundary(m);return false;}
             const auto& item=*reinterpret_cast<const LVITEMW*>(lp);
             if(!(item.mask&LVIF_TEXT))return false;
             if(unsigned(item.iItem)>=rows || unsigned(item.iSubItem)>=columns)return false;
@@ -89,7 +117,7 @@ struct Report {
             }
             return true;
         }
-        return !nested && !wp && ((m==LVM_GETITEMW && lp) || (m==WM_GETFONT && !lp)) && !InSendMessage();
+        return !hintsOnly && !nested && !wp && ((m==LVM_GETITEMW && lp) || (m==WM_GETFONT && !lp)) && !InSendMessage();
     }
     template<class Next>
     LRESULT write(const LVITEMW& item,HWND h,WNDPROC original,Next& next){
@@ -97,10 +125,6 @@ struct Report {
         const auto n=wcsnlen_s(item.pszText,maxChars+1);
         if(n>maxChars){cache.forget(row,col);return next();}
         const auto before=++version;
-        // A restart from the first row is the earliest safe time to seal
-        // the trailing partial group, even when width reads start later.
-        if(!row && high>=int(band) && cache.next<=unsigned(high)/band)
-            cache.advance(unsigned(high)/band+1);
         bool worker=false;
         const auto saved=cache.lookup(row,col,worker);
         const bool same=saved.data() && saved==std::wstring_view(item.pszText,n);
@@ -108,17 +132,21 @@ struct Report {
         // notifications can veto the change and affect other controls.
         if(same && col && n && n<=128){
             auto& probe=compare[col];
-            if(probe.check()){
+            if(hintsOnly || probe.check()){
                 wchar_t actual[130]{};
                 LVITEMW query{};
-                query.iSubItem=int(col);query.pszText=actual;query.cchTextMax=130;
-                auto got=CallWindowProcW(original,h,LVM_GETITEMTEXTW,row,LPARAM(&query));
+                query.iItem=int(row);query.iSubItem=int(col);query.pszText=actual;query.cchTextMax=130;
+                query.mask=LVIF_TEXT|LVIF_NORECOMPUTE;
+                auto got=CallWindowProcW(original,h,LVM_GETITEMW,0,LPARAM(&query));
                 if(before!=version)return next();
                 ++cache.stats.confirmed;
-                if(got!=LRESULT(n) || query.pszText!=actual || std::wmemcmp(actual,saved.data(),n)){
-                    disable(true);return next();
+                if(!got || query.pszText!=actual || wcsnlen_s(actual,130)!=n || std::wmemcmp(actual,saved.data(),n)){
+                    if(hintsOnly)cache.forget(row,col);
+                    else disable(true);
+                    return next();
                 }
-                ++probe.good;
+                if(++probe.good==32)cache.confirm(row);
+                if(hintsOnly){++cache.stats.advisory;cache.used(row,worker);}
             }else{
                 ++cache.stats.skipped;
                 cache.used(row,worker);
@@ -164,7 +192,7 @@ struct Report {
                item.iItem!=int(row) || item.iSubItem!=int(col) || item.mask!=LVIF_TEXT ||
                wcsnlen_s(dest,size_t(capacity))!=text.size() || std::wmemcmp(dest,text.data(),text.size()))
                 disable(true);
-            else ++probe.good;
+            else if(++probe.good==32)cache.confirm(row);
         }
         return actual;
     }
