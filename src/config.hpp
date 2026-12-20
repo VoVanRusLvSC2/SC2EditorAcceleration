@@ -51,7 +51,12 @@ inline Path executable(){
     return Path(name.substr(0,n));
 }
 inline Path binary(){return executable().parent_path();}
-#ifdef SC2_V22
+#ifdef SC2_V23
+inline Path home(){return fs::absolute(env(L"SC2_V23_HOME",binary().wstring()));}
+inline constexpr wchar_t release[]=L"0.23";
+inline constexpr char releaseAscii[]="0.23";
+inline constexpr wchar_t liveRunner[]=L"live023.exe";
+#elif defined(SC2_V22)
 inline Path home(){return fs::absolute(env(L"SC2_V22_HOME",binary().wstring()));}
 inline constexpr wchar_t release[]=L"0.22";
 inline constexpr char releaseAscii[]="0.22";
@@ -78,7 +83,9 @@ inline Path home(){return fs::absolute(env(L"SC2_V18_HOME",binary().wstring()));
 #endif
 inline Path game(){return fs::absolute(env(L"SC2_INSTALL",LR"(C:\Program Files (x86)\StarCraft II)"));}
 inline Path editor(){return game()/L"Support64"/L"SC2Editor_x64.exe";}
-#ifdef SC2_V22
+#ifdef SC2_V23
+inline Path library(){return home()/L"bin"/L"SC2EditorCatalog023.dll";}
+#elif defined(SC2_V22)
 inline Path library(){return home()/L"bin"/L"SC2EditorCatalog022.dll";}
 #elif defined(SC2_V21)
 inline Path library(){return home()/L"bin"/L"SC2EditorCatalog021.dll";}
@@ -121,6 +128,10 @@ inline constexpr Module modules[]={
 };
 struct Feature {const wchar_t *name,*title,*variable;};
 inline constexpr Feature features[]={
+#ifdef SC2_V23
+    {L"scene23",L"Cutscenes 0.23",L"SC2_V23_SCENE"},
+    {L"grid23",L"Data 0.23",L"SC2_V23_GRID"},
+#endif
 #ifdef SC2_V22
     {L"open22",L"Data · точные повторы",L"SC2_V22_OPEN"},
     {L"pack22",L"Data · индекс в пуле",L"SC2_V22_PACK"},
@@ -223,6 +234,10 @@ struct Plan {
 #ifdef SC2_V20
 #ifdef SC2_V21
 #ifdef SC2_V22
+#ifdef SC2_V23
+            if(has(L"scene23"))selected.insert(L"scene");
+            if(has(L"grid23"))selected.insert(L"pack22");
+#endif
             if(has(L"tree22")){
                 for(auto other:{L"cpu21",L"layout20",L"trigger20",L"tree-flow19",L"tree-stage",L"tree-compact",
                                 L"tree-local",L"captions",L"opening19",L"tree-params",L"data-flow19"})
