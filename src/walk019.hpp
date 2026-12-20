@@ -481,7 +481,31 @@ public:
         auto cost=Snapshot::now(process);
         if(!tail)record(L"Text",origin,tick,ready,end,sample,"startup_with_map",cost);
         // One new process per arm, no pre-opening, searches or unrelated windows.
+        bool archived=false;
         for(auto& name:(five?focusFive:four?focusFour:tail?walkTail:walkMain)){
+#ifdef SC2_V22
+            // A missing Terrain palette must not prevent the independent archive
+            // measurement. Only close these two known windows on the lab desktop.
+            if(privateRun && name==L"Terrain"){
+                UINT id=0;
+                if(walkConsole(GetMenu(f.frame),id)){
+                    archive();
+                    archived=true;
+                    for(const auto* expected:{L"Browse",L"Console"}){
+                        auto window=f.activeFrame();
+                        if(!belongs(window,f.pid) || label(title(window))!=expected){
+                            if(W(expected)==L"Console")break;
+                            require(false,"Unexpected archive owner");
+                        }
+                        f.frame=window;
+                        f.target(window);
+                        require(PostMessageW(window,WM_CLOSE,0,0)!=FALSE,"Cannot dismiss archive");
+                        f.until([&]{return !belongs(window,f.pid) || !IsWindowVisible(window);},15);
+                    }
+                    f.until([&]{return f.frameReady(L"Cutscenes");},15);
+                }
+            }
+#endif
             try{module(name);}
             catch(const Foreground::Timeout&){
                 // If a required panel is absent, never record its opening
@@ -493,7 +517,7 @@ public:
             }
             if(name==L"Data")categories(four || five);
         }
-        if(!four && !five)archive();
+        if(!four && !five && !archived)archive();
         if(!privateRun)f.closeOwned(true);
     }
 };
