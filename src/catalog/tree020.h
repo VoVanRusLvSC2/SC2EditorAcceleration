@@ -86,6 +86,7 @@ struct NativeTree {
     DWORD began=0;
     uint64_t revision=0,topology=1;
     unsigned attempts=0,inserts=0;
+    unsigned rejected=0;
     std::unique_ptr<NativeItems> index;
     struct Counts {
         unsigned eligible=0,checked=0,served=0;
@@ -123,11 +124,13 @@ struct NativeTree {
         const auto current=GetDlgCtrlID(h);
         auto root=GetParent(h);
         if(!root || root!=GetAncestor(h,GA_ROOT) || GetWindowThreadProcessId(root,nullptr)!=GetCurrentThreadId() ||
-           !IsWindowUnicode(h) || GetDlgItem(root,current)!=h ||
-           (current!=18 && current!=28 && current!=38) || !is(root,18,WC_TREEVIEWW))return false;
+           !IsWindowUnicode(h) || GetDlgItem(root,current)!=h){rejected=1;return false;}
+        if((current!=18 && current!=28 && current!=38) || !is(root,18,WC_TREEVIEWW)){
+            rejected=2;return false;
+        }
         const bool ui=is(root,19,L"Scintilla") && is(root,15,L"Edit") && is(root,16,L"ComboBox");
         const bool triggers=is(root,28,WC_TREEVIEWW) && is(root,38,WC_TREEVIEWW);
-        if(ui==triggers || (ui && current!=18))return false;
+        if(ui==triggers || (ui && current!=18)){rejected=3;return false;}
         if(!accel17::option(ui?L"SC2_V20_LAYOUT":L"SC2_V20_TRIGGER") ||
            !catalog::feature(ui?L"SC2_ACCEL_UI":L"SC2_ACCEL_TRIGGERS") ||
            !catalog::feature(ui?L"SC2_V11_UI":L"SC2_V11_TRIGGERS")){
@@ -164,12 +167,17 @@ struct NativeTree {
         }
         if(m==TVM_INSERTITEMW){
             if(nested || !lp){cancel();return next();}
-            if(!id && !identify(h)){
-                if(!disabled && ++attempts>=16){
-                    catalog::sessionMark("tree20-unmatched",GetDlgCtrlID(h),attempts);
-                    disabled=true;
+            if(!id){
+                // Siblings and the final control ID can appear after creation.
+                // Retry sparsely during insertion without scanning every node.
+                ++attempts;
+                if(attempts>4 && (attempts&(attempts-1)))return next();
+                if(!identify(h)){
+                    if(!disabled && (attempts==1 || attempts==256))
+                        catalog::sessionMark("tree20-unmatched",GetDlgCtrlID(h),rejected);
+                    if(attempts>=256)disabled=true;
+                    return next();
                 }
-                return next();
             }
             if(id!=GetDlgCtrlID(h)){close();return next();}
             if(!index){index=std::make_unique<NativeItems>(layout);began=GetTickCount();}
@@ -183,9 +191,10 @@ struct NativeTree {
         if(!index)return next();
         if(!blocked && GetTickCount()-began>30000){report();cancel();return next();}
         if(m==TVM_SETITEMW){
-            if(!lp || nested){cancel();return next();}
+            if(!lp){cancel();return next();}
             const auto& item=*reinterpret_cast<const TVITEMW*>(lp);
             if(!(item.mask&TVIF_PARAM))return next();
+            if(nested){cancel();return next();}
             const auto handle=item.hItem;
             const auto value=item.lParam;
             const bool exact=!wp && item.mask==TVIF_PARAM && handle && handle!=TVI_ROOT;
@@ -263,6 +272,7 @@ inline bool observeTree(HWND h,UINT_PTR id,HWND parent)noexcept{
     wchar_t cls[64]{};
     if(!GetClassNameW(h,cls,64) || _wcsicmp(cls,WC_TREEVIEWW))return false;
     if(!TreeBinding::install(h))catalog::sessionMark("tree20-unavailable",int(id));
+    else catalog::sessionMark("tree20-candidate",int(id));
     // Keep a single policy on these candidate controls. An unmatched tree
     // receives all native messages, including its first insertion.
     return true;

@@ -7,7 +7,7 @@
 
 // P1030, editor 98745. The loop at 0x2C2960 reads the final row text
 // through 0x1F2E280 (LVM_GETITEMW, LVIF_TEXT), then calls a virtual text
-// measurement method. Only the literal read belongs to this optimization.
+// measurement method. Cache the literal read and its repeated WM_GETFONT.
 // Leave font realization, padding, minimum width and all writes to Blizzard.
 namespace opening020 {
 struct Column {
@@ -23,7 +23,7 @@ struct Column {
     }
     using Page=std::array<Cell,band>;
     std::array<std::unique_ptr<Page>,columns*(rows/band)> pages{};
-    std::array<unsigned,columns> verified{};
+    std::array<unsigned,columns> verified{},probes{};
     size_t units=0;
     int high=-1;
     unsigned writes=0,reads=0,checks=0,served=0,duplicates=0;
@@ -41,7 +41,7 @@ struct Column {
     }
     void cancel()noexcept{
         ++generation;
-        verified.fill(0);
+        verified.fill(0);probes.fill(0);
         font=0;fontConfirmed=0;
         if(bank)bank->reset();
         active=false;
@@ -84,6 +84,15 @@ struct Column {
         }else c->text=std::move(text);
         c->known=true;
     }
+    // An unsupported literal (long, callback or compound mask) is local to
+    // this cell. It must not repeatedly discard the other 10,000 rows.
+    void forget(int row,int col)noexcept{
+        if(auto* c=cell(row,col,false)){
+            ++generation;
+            if(!bank)units-=c->text.size();
+            *c=Cell{};
+        }
+    }
     static bool structural(UINT m)noexcept{
         switch(m){
         case LVM_DELETEITEM:case LVM_DELETEALLITEMS:case LVM_SETITEMCOUNT:
@@ -123,17 +132,24 @@ struct Column {
             const int row=m==LVM_SETITEMTEXTW?int(wp):src.iItem;
             const int col=src.iSubItem;
             if(insert && row<=high)cancel();
-            if(m!=LVM_SETITEMTEXTW && !(src.mask&LVIF_TEXT)){
-                if(insert)cancel();
+            const bool textField=m==LVM_SETITEMTEXTW || (src.mask&LVIF_TEXT);
+            if(!textField || unsigned(row)>=rows || unsigned(col)>=columns || (insert && col!=0) ||
+               (m==LVM_SETITEMW && src.mask!=LVIF_TEXT) || !catalog::validText(src.pszText)){
+                if(insert){
+                    const auto before=++generation;
+                    const auto result=next();
+                    if(before==generation && result>=0 && result<=high)cancel();
+                    return result;
+                }
+                if(textField)forget(row,col);
                 return next();
             }
-            if(unsigned(row)>=rows || unsigned(col)>=columns || (insert && col!=0) ||
-               (m==LVM_SETITEMW && src.mask!=LVIF_TEXT) ||
-               !catalog::validText(src.pszText)){
-                cancel();return next();
-            }
             const auto len=wcsnlen_s(src.pszText,maxChars+1);
-            if(len>maxChars){cancel();return next();}
+            if(len>maxChars){
+                if(insert)cancel();
+                else forget(row,col);
+                return next();
+            }
             if(!active){
                 if(!supported(h))return next();
                 active=true;
@@ -181,7 +197,7 @@ struct Column {
         auto& good=verified[unsigned(col)];
         // Shadow is the default. Applied reads require successful native
         // samples on this column in this generation and periodic rechecks.
-        if(apply && good>=32 && (reads%64)!=0){
+        if(apply && good>=32 && (++probes[unsigned(col)]%64)!=0){
             std::wmemcpy(item.pszText,text.data(),text.size());
             item.pszText[text.size()]=0;
             if(bank)bank->served(c->id);
