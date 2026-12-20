@@ -101,6 +101,15 @@ class Walk {
             <<f.panelUnits<<','<<f.expanded<<','<<peak<<','<<double(endCpu.process-previous.process)/1e7
             <<','<<int(peak<=25.)<<",0\n"<<std::flush;
         require(bool(rows),"Cannot store opening");
+#ifdef SC2_V20
+        if(dt && labelName!=L"Text"){
+            f.log<<"mean_system_pct_"<<ascii(labelName)<<','
+                 <<100.*double(endCpu.busy-previous.busy)/double(dt)<<'\n'
+                 <<"mean_editor_pct_"<<ascii(labelName)<<','
+                 <<100.*double(endCpu.process-previous.process)/double(dt)<<'\n'
+                 <<"mean_external_pct_"<<ascii(labelName)<<','<<external<<'\n';
+        }
+#endif
         std::cout<<ascii(labelName)<<" "<<seconds<<" s, external "<<peak<<"%\n"<<std::flush;
     }
     // Read stable control structure and populated list/tree sizes without

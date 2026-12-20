@@ -1,5 +1,6 @@
 #pragma once
 #include "background17.h"
+#include "burst020.h"
 #include <array>
 #include <cstdint>
 #include <future>
@@ -83,6 +84,30 @@ class LiteralPages {
         Result packed;
     };
     std::vector<Page> pages;
+    std::future<size_t> retiring;
+    // The full batch is detached only after all cells become inaccessible.
+    // No UI objects, HWNDs, Blizzard buffers or tree handles are retained.
+    void retire()noexcept{
+        if(pages.size()<4 || !Burst::enabled())return;
+        auto* pool=accel17::available();
+        const auto slots=Burst::slots(pool);
+        if(!slots || (retiring.valid() && retiring.wait_for(std::chrono::seconds(0))!=std::future_status::ready))return;
+        try{
+            const auto count=pages.size();
+            const auto parts=(std::min)(size_t(slots),count);
+            auto owned=std::make_shared<std::vector<Page>>();
+            owned->swap(pages);
+            retiring=pool->independent({},false,parts,
+                [owned,count,parts](size_t a,size_t b){
+                    const auto end=count*b/parts;
+                    for(auto i=count*a/parts;i<end;++i)(*owned)[i]=Page{};
+                    return end-count*a/parts;
+                },[](std::vector<size_t> counts){
+                    size_t n=0;for(auto v:counts)n+=v;return n;
+                });
+            if(retiring.valid())catalog::sessionMark("data20-retire",int(parts),count);
+        }catch(...){/* Local destruction still releases any unqueued pages. */}
+    }
     // Per-fill concurrency for actual literal work, not the configured width
     // or a process-wide high-water mark from an earlier window.
     struct Activity {
@@ -134,10 +159,13 @@ class LiteralPages {
         return result;
     }
 public:
-    void reset()noexcept{++*epoch;finishActivity();pages.clear();size=0;}
+    void reset()noexcept{++*epoch;finishActivity();retire();pages.clear();size=0;}
     void report()noexcept{
         finishActivity();
-        if(queued){
+        if(retiring.valid() && retiring.wait_for(std::chrono::seconds(0))==std::future_status::ready){
+            try{catalog::sessionMark("data20-released",int(retiring.get()));}catch(...){}
+        }
+        if(queued || ready || used){
             catalog::sessionMark("data20-peak",int(high),queued);
             catalog::sessionMark("data20-pages",int(ready),queued);
             catalog::sessionMark("data20-paths",int(aliases),paths);
@@ -181,7 +209,7 @@ public:
                 ++ready;duplicates+=width-next->unique;
                 paths+=next->paths;aliases+=next->aliases;
                 page.packed=std::move(next);
-                page.names.reset();
+                if(!Burst::enabled())page.names.reset();
             }
         }
         if(page.packed){

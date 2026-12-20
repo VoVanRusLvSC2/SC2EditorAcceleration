@@ -17,6 +17,7 @@ struct Column {
     struct Cell { std::wstring text; unsigned id=UINT_MAX; bool known=false; };
     std::unique_ptr<LiteralPages> bank;
     Column(){
+        Burst::begin();
         if(accel17::option(L"SC2_V20_DATA_PAGES"))bank=std::make_unique<LiteralPages>();
     }
     std::wstring_view literal(const Cell& c){
@@ -41,6 +42,7 @@ struct Column {
     LRESULT font=0;
     unsigned fontConfirmed=0,fontReads=0,fontServed=0;
     bool disabled=false, active=false, blocked=false;
+    bool seen=false,seenWrite=false,seenRead=false;
     const bool apply=accel17::option(L"SC2_V20_APPLY");
     static bool supported(HWND h){
         const auto style=GetWindowLongW(h,GWL_STYLE);
@@ -131,12 +133,14 @@ struct Column {
     }
     template<class Next>
     LRESULT message(HWND h,UINT m,WPARAM wp,LPARAM lp,bool nested,Next& next){
+        if(!seen){seen=true;catalog::sessionMark("column20-dispatch",int(m));}
         if(m==WM_SETREDRAW){
             blocked=!wp;
+            if(blocked)Burst::begin();
             // Keep the final committed literals through the immediately
             // following native autosize pass, until paint, user input or edit.
             if(blocked || nested){report();cancel();}
-            else last=GetTickCount();
+            else{last=GetTickCount();report();}
             return next();
         }
         if(structural(m)){
@@ -151,6 +155,11 @@ struct Column {
         }
         const bool insert=m==LVM_INSERTITEMW;
         if(insert || m==LVM_SETITEMW || m==LVM_SETITEMTEXTW){
+            if(!seenWrite){
+                seenWrite=true;
+                catalog::sessionMark("column20-first-write",int(m),
+                    unsigned(!blocked)+2u*unsigned(nested)+4u*unsigned(InSendMessage()!=FALSE));
+            }
             if(!lp || nested || !blocked || InSendMessage()){cancel();return next();}
             const auto& src=*reinterpret_cast<const LVITEMW*>(lp);
             const int row=m==LVM_SETITEMTEXTW?int(wp):src.iItem;
@@ -191,6 +200,11 @@ struct Column {
                 else save(row,col,std::move(copy));
             }
             return ok;
+        }
+        if(!seenRead && m==LVM_GETITEMW && lp){
+            seenRead=true;
+            catalog::sessionMark("column20-first-read",int(reinterpret_cast<const LVITEMW*>(lp)->mask),
+                unsigned(!active)+2u*unsigned(nested)+4u*unsigned(InSendMessage()!=FALSE));
         }
         if(!active || nested || wp || (m!=WM_GETFONT && m!=LVM_GETITEMW) || InSendMessage())return next();
         if(!blocked && GetTickCount()-last>1500){report();cancel();return next();}

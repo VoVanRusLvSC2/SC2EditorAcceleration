@@ -29,7 +29,7 @@ void grid(){
     auto& p=policy<ColumnBinding>(h,2001);
     SendMessageW(h,WM_SETREDRAW,FALSE,0);
     ListView_SetItemCount(h,1024);
-    for(int i=0;i<512;++i){
+    for(int i=0;i<1024;++i){
         LVITEMW row{};row.iItem=i;row.mask=LVIF_PARAM;row.lParam=i;
         require(ListView_InsertItem(h,&row)==i,"Insert");
     }
@@ -43,10 +43,12 @@ void grid(){
         require(ListView_GetItem(h,&q)!=0 && q.pszText==result && expected==result,"Data content");
     };
     auto label=[](int i){return L"Юнит "+std::to_wstring(i%47);};
-    for(int i=0;i<512;++i)write(i,label(i));
-    for(int i=0;i<512;++i)read(i,label(i));
+    for(int i=0;i<1024;++i)write(i,label(i));
+    for(int i=0;i<1024;++i)read(i,label(i));
     std::cout<<"grid "<<p.writes<<" writes, "<<p.checks<<" checked, "<<p.served<<" served\n";
     require(p.served && !p.disabled && p.checks>=32,"No Data cache");
+    // Let the OS provide a second load sample without spinning.
+    Sleep(110);
     write(9,W(520,L'Z'));read(9,W(520,L'Z'));
     write(7,L"");read(7,L"");
     require(ListView_DeleteItem(h,7)!=0,"Delete");
@@ -83,7 +85,14 @@ int wmain(){
         app::require(InitCommonControlsEx(&c)!=FALSE,"Common controls");
         WNDCLASSW cls{};cls.lpszClassName=L"Scintilla";cls.hInstance=GetModuleHandleW(nullptr);cls.lpfnWndProc=DefWindowProcW;
         app::require(RegisterClassW(&cls)!=0,"Local placeholder class");
-        for(auto name:{L"SC2_V20_APPLY",L"SC2_V20_LAYOUT",L"SC2_V20_DATA_PAGES"})
+        app::require(Burst::width(30,16,8)==5 && Burst::width(0,16,8)==8 &&
+            !Burst::width(60,16,8) && !Burst::width(88,16,8) && Burst::width(30,16,2)==2,
+            "CPU headroom");
+        auto burst=app::parse({L"--mode",L"Experimental",L"--enable",L"burst20"});
+        app::require(burst.has(L"data-pages20") && burst.has(L"column20") &&
+            burst.flags().at(L"SC2_V19_POOL")==L"1" && !burst.has(L"apply20"),
+            "Independent CPU and cache options");
+        for(auto name:{L"SC2_V20_APPLY",L"SC2_V20_LAYOUT",L"SC2_V20_DATA_PAGES",L"SC2_V20_BURST"})
             SetEnvironmentVariableW(name,L"1");
         accel17::Pool pool(2,32);
         accel17::published.store(&pool);

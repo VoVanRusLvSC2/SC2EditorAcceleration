@@ -100,7 +100,7 @@ public:
 };
 
 struct NativeTree {
-    bool disabled=false,blocked=false;
+    bool disabled=false,blocked=false,seen=false,firstInsert=false;
     const bool apply=accel17::option(L"SC2_V20_APPLY");
     int id=0;
     bool layout=false;
@@ -156,6 +156,7 @@ struct NativeTree {
         if(!accel17::option(ui?L"SC2_V20_LAYOUT":L"SC2_V20_TRIGGER") ||
            !catalog::feature(ui?L"SC2_ACCEL_UI":L"SC2_ACCEL_TRIGGERS") ||
            !catalog::feature(ui?L"SC2_V11_UI":L"SC2_V11_TRIGGERS")){
+            catalog::sessionMark("tree20-disabled",current,int(ui));
             disabled=true;return false;
         }
         layout=ui;id=current;
@@ -173,7 +174,15 @@ struct NativeTree {
     }
     template<class Next>
     LRESULT message(HWND h,UINT m,WPARAM wp,LPARAM lp,bool nested,Next& next){
-        if(m==WM_SETREDRAW)blocked=!wp;
+        if(!seen){seen=true;catalog::sessionMark("tree20-dispatch",int(m));}
+        if(m==WM_SETREDRAW){
+            blocked=!wp;
+            if(!blocked)report();
+        }
+        if(!firstInsert && (m==TVM_INSERTITEMW || m==TVM_INSERTITEMA)){
+            firstInsert=true;
+            catalog::sessionMark("tree20-first-insert",int(m),unsigned(nested));
+        }
         if(m==TVM_DELETEITEM || m==WM_DESTROY || m==TVM_INSERTITEMA || m==TVM_SETITEMA ||
            m==WM_STYLECHANGED || m==TVM_SETUNICODEFORMAT || m==WM_INPUTLANGCHANGE ||
            (m==WM_SETREDRAW && !wp) || (m==WM_PAINT && !blocked) || m==WM_KILLFOCUS ||

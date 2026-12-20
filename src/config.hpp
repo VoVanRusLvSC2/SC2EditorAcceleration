@@ -113,6 +113,7 @@ inline constexpr Feature features[]={
     {L"layout20",L"UI · параметры и связи",L"SC2_V20_LAYOUT"},
     {L"trigger20",L"Triggers · три дерева",L"SC2_V20_TRIGGER"},
     {L"apply20",L"0.20 · применять кэш",L"SC2_V20_APPLY"},
+    {L"burst20",L"Data · резерв CPU до 60%",L"SC2_V20_BURST"},
 #endif
 #ifdef SC2_V19
     {L"data-flow19",L"Data · общие подписи",L"SC2_V19_DATA_FLOW"},
@@ -198,6 +199,7 @@ struct Plan {
             require(!selected.empty(),"Select at least one experiment");
             #ifdef SC2_V19
 #ifdef SC2_V20
+            if(has(L"burst20"))selected.insert(L"data-pages20");
             if(has(L"data-pages20"))selected.insert(L"column20");
             if(has(L"column20")){
                 require(!has(L"grid") && !has(L"data-visible") && !has(L"data-labels") &&
