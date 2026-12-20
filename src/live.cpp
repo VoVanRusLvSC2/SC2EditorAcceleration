@@ -1203,6 +1203,9 @@ int wmain(int argc,wchar_t** argv){
     try{
 #ifdef SC2_V19
 #ifdef SC2_V21
+#ifdef SC2_V23
+        if(argc>1 && (app::W(argv[1])==L"--walk-maps-lab" || app::W(argv[1])==L"--walk-terrain-lab"))return trial::walkRun(argc,argv);
+#endif
         if(argc>1 && app::W(argv[1])==L"--walk-five-lab")
             return trial::walkRun(argc,argv);
 #endif

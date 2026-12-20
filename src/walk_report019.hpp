@@ -96,6 +96,22 @@ inline Run readWalk(const Path& dir,bool candidate){
        std::find(result.steps.begin(),result.steps.end(),"Terrain"))
         std::rotate(expected.end()-3,expected.end()-2,expected.end());
 #endif
+#ifdef SC2_V23
+    const bool maps=r.count("route") && r.at("route")=="Data Actors Models UI Triggers Cutscenes Terrain";
+    if(r.count("route") && r.at("route")=="Data Actors Models UI Triggers"){
+        require(!tail && r.at("isolated")=="1","Expected private five-window lab");
+        expected={"Text","Data","Actors","Models","UI","Triggers"};
+    }
+    if(r.count("route") && r.at("route")=="Terrain"){
+        require(!tail && r.at("isolated")=="1","Expected private Terrain lab");
+        expected={"Text","Terrain"};
+    }
+    if(maps){
+        require(!tail && r.at("isolated")=="1","Expected private maps lab");
+        expected={"Text","Data","Actors","Models","UI","Triggers","Cutscenes","Terrain"};
+    }
+#endif
+    const auto totalExpected=expected.size();
     auto commands=expected.begin()+(tail?0:1);
     require(result.steps.size()<=size_t(expected.end()-commands) &&
         std::equal(result.steps.begin(),result.steps.end(),commands),"Wrong opening order");
@@ -115,7 +131,7 @@ inline Run readWalk(const Path& dir,bool candidate){
         end=number(row,"end_tick");
         result.rows.push_back(std::move(row));
     }
-    require(table.eof() && !result.rows.empty() && (!result.complete || result.rows.size()==route.size()-first),
+    require(table.eof() && !result.rows.empty() && (!result.complete || result.rows.size()==totalExpected),
         "No observations or inconsistent route length");
     return result;
 }
@@ -136,6 +152,10 @@ inline int report(const Path& root,std::ostream& out){
     auto a=readWalk(root/L"original",false),b=readWalk(root/L"candidate",true);
     for(auto key:{"map_sha256","runner_sha256","isolated","tail_only"})
         require(a.info.at(key)==b.info.at(key),"Different fixtures or runner");
+#ifdef SC2_V23
+    require(a.info.count("route")==b.info.count("route") &&
+            (!a.info.count("route") || a.info.at("route")==b.info.at("route")),"Different test routes");
+#endif
     bool partial=!a.complete || !b.complete;
     out<<"action,original_s,preview_s,change_s,change_pct,factor,original_external_pct,preview_external_pct,"
           "sample_match,proof,rows,panel,expanded,original_sample_sha256,preview_sample_sha256,"

@@ -42,7 +42,31 @@ inline bool archiveCount(HWND root,DWORD pid,DWORD_PTR& rows,bool& visible){
     return SendMessageTimeoutW(files,LVM_GETITEMCOUNT,0,0,SMTO_ABORTIFHUNG|SMTO_ERRORONEXIT,2000,&rows) &&
         valid() && visible==bool(IsWindowVisible(files) && IsWindowEnabled(files)) && rows<=500000;
 }
+#ifdef SC2_V23
+inline void directUnits23(HMENU layer,std::vector<UINT>& matches){
+    // "Select From > Units" changes the selection filter, not the layer.
+    for(int j=0;j<GetMenuItemCount(layer);++j){
+        if(GetSubMenu(layer,j))continue;
+        wchar_t item[128]{};
+        if(!GetMenuStringW(layer,UINT(j),item,128,MF_BYPOSITION) ||
+           !equal(clean(item),L"Units"))continue;
+        auto id=GetMenuItemID(layer,j);
+        if(id && id<65535 && !(GetMenuState(layer,UINT(j),MF_BYPOSITION)&(MF_DISABLED|MF_GRAYED)))
+            matches.push_back(id);
+    }
+}
+#endif
 inline void verifyWalk(){
+#ifdef SC2_V23
+    auto layer=CreatePopupMenu(),filter=CreatePopupMenu();
+    require(layer && filter && AppendMenuW(filter,MF_STRING,100,L"Units") &&
+        AppendMenuW(layer,MF_POPUP,UINT_PTR(filter),L"Select From") &&
+        AppendMenuW(layer,MF_STRING,101,L"&Units\tU"),"Layer fixture");
+    std::vector<UINT> units;
+    directUnits23(layer,units);
+    DestroyMenu(layer);
+    require(units==std::vector<UINT>{101},"Wrong Units command");
+#endif
     std::set<W> items;
     for(auto& m:walkMain)require(items.insert(m).second,"Repeated module");
     for(auto& m:walkCategories)require(items.insert(m).second,"Repeated category");
@@ -271,6 +295,17 @@ class Walk {
         auto begin=Clock::now();
         start();
         const auto controlsAt=Clock::now();
+#ifdef SC2_V23
+        if(privateRun && name==L"Terrain"){
+            units23();
+            palette23();
+            f.paint();
+            auto ready=Clock::now();
+            auto end=GetTickCount64();
+            record(name,begin,tick,ready,end,paletteProof23,"visible_palette_selection",Snapshot::now(f.process));
+            return;
+        }
+#endif
         // Creation may replace a child between enumeration and WM_GETCOUNT.
         // On the private desktop only, retry the read-only sample and paint
         // checkpoint. The command above is sent exactly once. Never catch
@@ -347,6 +382,98 @@ class Walk {
 #ifdef SC2_V23
     // A Messages window may stay above Terrain on a private desktop.
     // Probe only our process. Never dismiss a warning or fake palette readiness.
+    // Only on a dedicated lab desktop. Select a palette entry, never
+    // click in the viewport or modify the map.
+    void units23(){
+        f.target(f.frame);
+        std::vector<UINT> matches;
+        auto menu=GetMenu(f.frame);
+        for(int i=0;i<GetMenuItemCount(menu);++i){
+            wchar_t name[128]{};
+            GetMenuStringW(menu,UINT(i),name,128,MF_BYPOSITION);
+            auto text=clean(name);
+            if(text==L"Layer" || text==L"Layers" || text==L"Слой" || text==L"Слои")
+                directUnits23(GetSubMenu(menu,i),matches);
+        }
+        f.log<<"terrain_unit_commands,"<<matches.size()<<'\n'<<std::flush;
+        if(matches.size()==1){
+            f.target(f.frame);
+            require(PostMessageW(f.frame,WM_COMMAND,matches.front(),0),"Terrain command");
+        }
+    }
+    void palette23(){
+        HWND tree=nullptr,list=nullptr;
+        f.until([&]{
+            if(!f.frameReady(L"Terrain"))return false;
+            auto units=f.control(337,WC_LISTVIEWW);
+            if(units && IsWindowEnabled(units) && f.msg(units,LVM_GETITEMCOUNT)>0){
+                list=units;return true;
+            }
+            for(int id:{1442,1642}){
+                auto h=f.control(id,WC_TREEVIEWW);
+                if(h && IsWindowEnabled(h) && f.msg(h,TVM_GETCOUNT)>0){tree=h;return true;}
+            }
+            return false;
+        },30);
+        if(list){
+            // The Units layer can expose a list instead of the category tree.
+            // Verify an actual selection and the companion graphics control.
+            auto state=f.listSample(list,&f.primaryRows);
+            Accessible access(list);
+            auto first=f.msg(list,LVM_GETNEXTITEM,WPARAM(-1),LVNI_SELECTED);
+            const int item=first==0 && f.primaryRows>1?1:0;
+            f.target(list);
+            if(FAILED(access.obj->accSelect(SELFLAG_TAKESELECTION,Accessible::child(item+1))))
+                throw Foreground::Timeout();
+            HWND preview=nullptr;
+            f.until([&]{
+                if(f.msg(list,LVM_GETSELECTEDCOUNT)!=1 ||
+                   f.msg(list,LVM_GETNEXTITEM,WPARAM(-1),LVNI_SELECTED)!=item)return false;
+                for(auto child:f.children()){
+                    if(kind(child)!=L"GfxViewClass" || GetDlgCtrlID(child)==19 || !IsWindowEnabled(child))continue;
+                    RECT size{};
+                    if(!GetClientRect(child,&size) || size.right<=0 || size.bottom<=0)continue;
+                    preview=child;return true;
+                }
+                return false;
+            },10);
+            auto viewport=f.control(19,L"GfxViewClass");
+            if(!viewport || !IsWindowEnabled(viewport))throw Foreground::Timeout();
+            f.msg(viewport,WM_NULL);f.msg(preview,WM_NULL);f.paint();
+            if(state!=f.listSample(list) || f.msg(list,LVM_GETNEXTITEM,WPARAM(-1),LVNI_SELECTED)!=item)
+                throw Foreground::Timeout();
+            f.panelUnits=337;
+            paletteProof23=L"Units/"+state+L"/"+std::to_wstring(item)+L"/"+access.text(item+1);
+            f.log<<"terrain_selected_index,"<<item<<"\nterrain_preview,1\n"<<std::flush;
+            return;
+        }
+        auto count=f.msg(tree,TVM_GETCOUNT);
+        auto node=f.msg(tree,TVM_GETNEXTITEM,TVGN_ROOT);
+        W path;
+        for(int level=0;level<24 && node;++level){
+            auto child=f.msg(tree,TVM_GETNEXTITEM,TVGN_CHILD,node);
+            if(!child)break;
+            if(!(f.msg(tree,TVM_GETITEMSTATE,WPARAM(node),TVIS_EXPANDED)&TVIS_EXPANDED))
+                f.msg(tree,TVM_EXPAND,TVE_EXPAND,node);
+            if(!(f.msg(tree,TVM_GETITEMSTATE,WPARAM(node),TVIS_EXPANDED)&TVIS_EXPANDED))throw Foreground::Timeout();
+            node=child;++f.expanded;
+        }
+        if(!node || f.msg(tree,TVM_GETNEXTITEM,TVGN_CHILD,node))throw Foreground::Timeout();
+        f.msg(tree,TVM_SELECTITEM,TVGN_CARET,node);
+        f.until([&]{return f.msg(tree,TVM_GETNEXTITEM,TVGN_CARET)==node;},10);
+        f.paint();
+        auto viewport=f.control(19,L"GfxViewClass");
+        if(!viewport || !IsWindowEnabled(viewport))throw Foreground::Timeout();
+        f.msg(viewport,WM_NULL);
+        Accessible access(tree);
+        auto id=f.msg(tree,TVM_MAPHTREEITEMTOACCID,WPARAM(node));
+        path=access.text(LONG(id));
+        if(f.msg(tree,TVM_GETNEXTITEM,TVGN_CARET)!=node || f.msg(tree,TVM_GETCOUNT)!=count)
+            throw Foreground::Timeout();
+        f.primaryRows=uint64_t(count);f.panelUnits=uint64_t(GetDlgCtrlID(tree));
+        paletteProof23=std::to_wstring(f.panelUnits)+L"/"+std::to_wstring(count)+L"/"+path;
+    }
+    W paletteProof23;
     bool viewport23(double& seconds,Time begin){
         HWND viewport=nullptr;
         for(auto top=GetTopWindow(nullptr);top;top=GetWindow(top,GW_HWNDNEXT)){
@@ -388,7 +515,7 @@ class Walk {
                     if(!observed)viewport23(observed,start);
                     if(observed && Clock::now()-start>std::chrono::duration<double>(observed+15))
                         throw Foreground::Timeout();
-                    return openFrame(name);
+                    return observed>0 && openFrame(name);
                 },120);
             },[&](bool){return controls(true);});
             return;
@@ -516,7 +643,9 @@ public:
         rows<<std::setprecision(10)
             <<"action,seconds,elapsed_s,begin_tick,end_tick,sample_sha256,proof,rows,panel,expanded,external_pct,cpu_s,load_ok,gate_eligible\n";
     }
-    void run(HANDLE process,DWORD pid,FrameBinding* binding,bool tail,bool four,bool five){
+    void run(HANDLE process,DWORD pid,FrameBinding* binding,bool tail,bool four,bool five,bool maps,bool terrainOnly){
+        const Words justTerrain={L"Terrain"};
+        const Words focusMaps={L"Data",L"UI",L"Triggers",L"Cutscenes",L"Terrain"};
         auto tick=GetTickCount64();
         previous=Snapshot::now(process);
         f.prepare(process,pid,origin,binding);
@@ -529,11 +658,11 @@ public:
         if(!tail)record(L"Text",origin,tick,ready,end,sample,"startup_with_map",cost);
         // One new process per arm, no pre-opening, searches or unrelated windows.
         bool archived=false;
-        for(auto& name:(five?focusFive:four?focusFour:tail?walkTail:walkMain)){
+        for(auto& name:(terrainOnly?justTerrain:maps?focusMaps:five?focusFive:four?focusFour:tail?walkTail:walkMain)){
 #ifdef SC2_V22
             // A missing Terrain palette must not prevent the independent archive
             // measurement. Only close these two known windows on the lab desktop.
-            if(privateRun && name==L"Terrain"){
+            if(privateRun && !maps && name==L"Terrain"){
                 UINT id=0;
                 if(walkConsole(GetMenu(f.frame),id)){
                     archive();
@@ -558,7 +687,7 @@ public:
                 // If a required panel is absent, never record its opening
                 // time. Continue the lab only from a responsive, owned frame.
 #ifdef SC2_V23
-                if(privateRun && archived && name==L"Terrain"){
+                if(privateRun && (maps || archived) && name==L"Terrain"){
                     f.guard();
                     f.walkMissing=true;
                     f.log<<"missing,Terrain\n"<<std::flush;
@@ -570,9 +699,9 @@ public:
                 f.walkMissing=true;
                 f.log<<"missing,"<<ascii(name)<<'\n'<<std::flush;
             }
-            if(name==L"Data")categories(four || five);
+            if(name==L"Data")categories(four || five || maps);
         }
-        if(!four && !five && !archived)archive();
+        if(!maps && !four && !five && !archived)archive();
         if(!privateRun)f.closeOwned(true);
     }
 };
@@ -581,7 +710,9 @@ inline int walkRun(int argc,wchar_t** argv){
     const bool tail=W(argv[1])==L"--walk-tail-lab";
     const bool four=W(argv[1])==L"--walk-four-lab";
     const bool five=W(argv[1])==L"--walk-five-lab";
-    const bool lab=tail || four || five || W(argv[1])==L"--walk-lab";
+    const bool terrainOnly=W(argv[1])==L"--walk-terrain-lab";
+    const bool maps=terrainOnly || W(argv[1])==L"--walk-maps-lab";
+    const bool lab=maps || tail || four || five || W(argv[1])==L"--walk-lab";
     auto inputStamp=input();
     require(lab?defaultInput():clearDesktop(),"Unavailable desktop");
     if(!lab)ensureAvailable(inputStamp);
@@ -607,6 +738,8 @@ inline int walkRun(int argc,wchar_t** argv){
         out<<' ';
     }
     out<<"\ntail_only,"<<tail<<"\ngate_eligible,0\n";
+    if(terrainOnly)out<<"route,Terrain\n";
+    else if(maps)out<<"route,Data Actors Models UI Triggers Cutscenes Terrain\n";
     if(four)out<<"route,Data Actors Models UI\n";
     if(five)out<<"route,Data Actors Models UI Triggers\n";
     if(plan.extension())out<<"dll_sha256,"<<fileHash(library())<<'\n';
@@ -620,7 +753,7 @@ inline int walkRun(int argc,wchar_t** argv){
         test.launchThread=tid;
         Walk walk(test,dest,start,lab);
         try{
-            walk.run(process,pid,binding,tail,four,five);
+            walk.run(process,pid,binding,tail,four,five,maps,terrainOnly);
         }catch(...){
             if(!lab && test.source && !test.closing && noIntervention(inputStamp) && belongs(test.activeFrame(),pid)){
                 try{test.closeOwned(true);}catch(...){}
