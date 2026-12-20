@@ -127,6 +127,9 @@ int wmain(int argc,wchar_t** argv){
     try{
         Words a(argv+1,argv+argc);
         if(a.size()==5 && a[0]==L"profile" && a[1]==L"--scenario"){
+#ifdef SC2_V20
+            if(a[3]==L"--rvas")return reports020::window(a[2],a[4],std::cout);
+#endif
             if(a[3]==L"--hot")return reports019::historical(a[2],a[4],std::cout);
             if(a[3]==L"--stacks")return reports019::stacks(a[2],a[4],std::cout);
         }

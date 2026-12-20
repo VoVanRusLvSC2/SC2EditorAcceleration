@@ -1,6 +1,9 @@
 #pragma once
 #include "config.hpp"
 #include "catalog/routes019.h"
+#ifdef SC2_V20
+#include "profile020.hpp"
+#endif
 namespace reports019 {
 using namespace app;
 inline std::string asciiScenario(const W& input){
@@ -40,6 +43,10 @@ inline int stacks(const W& name,const Path& source,std::ostream& out){
     std::ifstream in(source);
     std::string line;
     unsigned samples=0,main=0;
+#ifdef SC2_V20
+    reports020::Activation paths;
+    std::vector<uint32_t> frames;
+#endif
     std::map<uint32_t,std::pair<unsigned,unsigned>> counts;
     while(std::getline(in,line)){
         std::istringstream row(line);
@@ -48,16 +55,28 @@ inline int stacks(const W& name,const Path& source,std::ostream& out){
         require((row>>phase>>ui) && ui<=1 && (phase=="Startup" || phase=="MapOpen"),"Bad stack");
         if(phase!=scenario)continue;
         ++samples;main+=ui;
+#ifdef SC2_V20
+        frames.clear();
+#endif
         std::set<uint32_t> seen;
         for(std::string token;row>>token;){
             size_t end=0;
             auto rva=std::stoul(token,&end,16);
             require(end==token.size() && rva && rva<0x34e3000,"Invalid image RVA");
+#ifdef SC2_V20
+            if(ui)frames.push_back(rva);
+#endif
             if(auto r=opening019::lookup(rva))seen.insert(r->first);
         }
+#ifdef SC2_V20
+        if(ui)paths.sample(frames);
+#endif
         for(auto id:seen){++counts[id].first;counts[id].second+=ui;}
     }
     require(samples && in.eof(),"Missing archived stacks");
+#ifdef SC2_V20
+    paths.print(out);
+#endif
     out<<"# archived "<<scenario<<" samples="<<samples<<" main="<<main<<", inclusive counts overlap\n"
        <<"target,rva,all_threads,main_thread\n";
     for(auto& [id,c]:counts)

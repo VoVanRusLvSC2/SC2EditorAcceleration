@@ -88,6 +88,7 @@ if "%~1"=="trace" (
     exit /b 0
 )
 if "%~1"=="research" goto research
+if "%~1"=="bench" goto test
 if "%~1"=="test" goto test
 if "%~1"=="gui" goto gui
 if "%~1"=="dll" goto dll
