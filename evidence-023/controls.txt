@@ -1,0 +1,27 @@
+data21-pages 7 8
+data21-peak 2 2
+data21-storage 1792 8
+data21-cycles 0 1589478
+cpu21: 512 reserved writes, 2048 labels, cancellation and ownership OK
+grid 1024 writes, 47 checked, 977 served
+tree 520 inserted, 496 params, 495 links
+layout21-pages 1 2
+layout21-peak 2 2
+layout21-storage 256 2
+layout21-cycles 1 395976
+trigger21-pages 2 4
+trigger21-peak 2 2
+trigger21-storage 512 4
+trigger21-cycles 2 234376
+cpu21 preset: 1024 native Data fields and 768 captions per module OK
+open22 primary=1024 notices=2048 duplicate=977 probes=47 reads=2931 checked=141 worker_uses=0 worker_pages=0
+selection22 served=1467 checks=48 scans=3
+pack22 primary=1024 notices=2048 duplicate=977 probes=47 reads=2931 checked=141 worker_uses=3528 worker_pages=7
+selection22 served=1467 checks=48 scans=3
+layout22 links=1024 params=512 local=0 queued=512 hits=0
+trigger22 links=1024 params=512 local=513 queued=0 hits=510
+open22 combined policy, evidence isolation, last write, empty strings and cancellation OK
+grid_us,native,20871,16670,10168,47738
+grid_us,open22,23395,5995,1494,30918
+grid_us,pack22,26601,5678,3496,35812
+0.23 scene identity, exact paths, duplicates, count, early batch and invalidation OK
