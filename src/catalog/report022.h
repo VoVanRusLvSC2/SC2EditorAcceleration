@@ -10,6 +10,7 @@ struct Report {
     Snapshot cache;
 #ifdef SC2_V23
     const bool grid23=accel17::option(L"SC2_V23_GRID");
+    const unsigned minCapture23=accel17::option(L"SC2_V23_FAST")?2048u:1280u;
     unsigned expected23=0;
 
 #endif
@@ -74,7 +75,9 @@ struct Report {
 #ifdef SC2_V23
                 // Units does not have a second pass in a cold open. Leave
                 // selection and item-count caching enabled for this small fill.
-                if(grid23 && wp<1280)return false;
+                // Nightfall's 1599-row Units fill closed on paint without
+                // consuming any snapshot. Keep the old grid23 policy separate.
+                if(grid23 && wp<minCapture23)return false;
                 expected23=unsigned(wp);
 #endif
                 active=true;

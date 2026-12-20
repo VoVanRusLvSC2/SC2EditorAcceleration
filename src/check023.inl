@@ -62,8 +62,15 @@ void checks23(){
     require(owner->geometry,"Missing geometry policy");
     auto& r=*owner->report22;
     SendMessageW(h,WM_SETREDRAW,FALSE,0);
-    ListView_SetItemCount(h,1097);
-    require(!r.active,"No Units capture");
+    for(int count:{1097,1599,2047}){
+        ListView_SetItemCount(h,count);
+        require(!r.active && !r.cache.stats.submitted,"No small Units capture");
+    }
+    ListView_SetItemCount(h,2048);
+    require(r.active,"Expected catalog at fast23 threshold");
+    SendMessageW(h,WM_SETREDRAW,TRUE,0);
+    SendMessageW(h,WM_SETREDRAW,FALSE,0);
+    require(!r.active,"Stale capture across redraw");
     for(int i=0;i<100;++i)require(ListView_GetItemCount(h)==0,"Capacity is not size");
     require(owner->count19.served,"Count never cached");
     LVITEMW row{};row.mask=LVIF_PARAM;
