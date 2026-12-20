@@ -9,7 +9,7 @@ struct Sample22 {
     std::string name;
     uint64_t armed=0,used=0,offered=0,peak=0,cycles=0,serial=0,late=0;
     uint64_t same=0,probes=0,reads=0,checks=0,packed=0,fonts=0,geometry=0;
-    uint64_t advisory=0;
+    uint64_t advisory=0,captions=0,recent=0,lanes=0,submitted=0;
     uint64_t selection=0,selectionChecks=0;
     uint64_t tree=0,params=0,local=0,indexed=0,reused=0,stored=0;
     explicit Sample22(const std::string& scenario):name(scenario){}
@@ -27,7 +27,8 @@ struct Sample22 {
         bool ui=name=="UI",trigger=name=="Triggers";
         const std::string prefix=ui?"layout":"trigger";
         if(ui || trigger){
-            if(event!=prefix+"22-reads" && event!=prefix+"19-labels" && event!=prefix+"18-index")return;
+            if(event!=prefix+"22-reads" && event!=prefix+"19-labels" && event!=prefix+"18-index" &&
+               event!=prefix+"18-captions" && event!=prefix+"18-recent")return;
         }else if(event.rfind("grid22-",0) && event!="grid16-repeat" && event!="grid16-rect")return;
         auto sep=values.find(',');
         app::require(sep!=values.npos,"Missing 0.22 metric");
@@ -45,10 +46,15 @@ struct Sample22 {
         if(event=="grid16-rect")geometry+=a;
         if(event==prefix+"22-reads"){++tree;params+=a;local+=b;}
         if(event==prefix+"19-labels"){reused+=a;stored+=b;}
-        if(event==prefix+"18-index")indexed+=a;
+        if(event==prefix+"18-index"){indexed+=a;lanes=(std::max)(lanes,b);}
+        if(event==prefix+"18-captions"){captions+=a;submitted+=b;}
+        if(event==prefix+"18-recent")recent+=a;
     }
     bool applied(bool parallel,unsigned workers)const{
-        if(name=="UI")return tree && !local && indexed && stored && indexed<=reused;
+        // The fast literal table (19) and the async caption index (18)
+        // are independent. Only recent + indexed partition caption hits.
+        if(name=="UI")return tree && !local && indexed && stored && submitted &&
+            lanes && lanes<=workers && captions>=recent && indexed==captions-recent;
         if(name=="Triggers")return tree && local && !indexed && reused && reused+stored==local;
         if(selection && selectionChecks<8)return false;
         if(name=="Data" && !armed)return selection && !used && !offered && !packed && !serial && !same && !reads;
@@ -64,6 +70,7 @@ struct Sample22 {
         visit("same",same);visit("probes",probes);visit("reads",reads);visit("checks",checks);
         visit("packed",packed);visit("fonts",fonts);visit("geometry",geometry);
         visit("advisory",advisory);
+        visit("captions",captions);visit("recent",recent);visit("lanes",lanes);visit("submitted",submitted);
         visit("selection",selection);visit("selectionChecks",selectionChecks);
         visit("tree",tree);visit("params",params);visit("local",local);visit("indexed",indexed);
         visit("reused",reused);visit("stored",stored);

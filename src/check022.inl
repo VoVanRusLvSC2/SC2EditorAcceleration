@@ -45,7 +45,7 @@ void reports22(bool parallel){
     auto& report=*owner->report22;
     SendMessageW(h,WM_SETREDRAW,FALSE,0);
     ListView_SetItemCount(h,1097);
-    require(!report.active,"Small grid started worker");
+    require(report.active==parallel && !report.cache.stats.submitted,"Units dispatch policy");
     ListView_SetItemCount(h,6720);
     require(report.active,"Missing capacity hint");
     constexpr int count=1025;
@@ -140,8 +140,11 @@ void reports22(bool parallel){
     require(get(322,1)==replacement && write(322,1,title(322,1)) && get(322,1)==title(322,1)
             && monitor.writes==priorWrites+2,"Stale hint suppressed a write");
     require(ListView_DeleteColumn(h,2) && ListView_InsertColumn(h,2,&refresh)==2 &&
-            report.active && report.hintsOnly,"Column recreation");
+            report.active && !report.hintsOnly && !cache.extent,"Column recreation");
     require(write(330,2,L"replacement") && get(330,2)==L"replacement","Recreated column contents");
+    require(write(321,1,L"fresh") && get(321,1)==L"fresh" && !cache.stats.advisory,
+            "Column rebuild must capture new writes without stale verification");
+    require(write(321,1,L"fr") && get(321,1)==L"fr","Shorter replacement");
     auto boundary=cache.epoch->load();
     require(ListView_DeleteItem(h,0) && !report.active && cache.epoch->load()!=boundary &&
             get(0,1)==W(516,L'z'),"Stale position after delete");
@@ -240,6 +243,18 @@ void proof22(){
         target->observe("layout19-labels","70,210");
         target->observe("layout18-index","22,2");
     }
+    require(!layout.applied(false,2),"Missing caption evidence");
+    layout.observe("layout18-captions","37,2");
+    layout.observe("layout18-recent","15,0");
+    auto real=Sample22("UI");
+    real.observe("layout22-reads","75847,0");
+    real.observe("layout19-labels","511,11700");
+    real.observe("layout18-index","3859,8");
+    real.observe("layout18-captions","9685,8");
+    real.observe("layout18-recent","5826,0");
+    require(real.applied(true,8) && !real.applied(true,4),"Independent UI caches");
+    real.observe("layout18-index","1,8");
+    require(!real.applied(true,8),"Inconsistent index totals");
     require(layout.applied(false,2) && !trigger.applied(true,2),"Cross-window tree proof");
     trigger.observe("trigger22-reads","17,513");
     trigger.observe("trigger19-labels","510,3");
@@ -276,8 +291,8 @@ void proof22(){
     cache.next=1;
     require(!cache.lookup(1,1,background).data() && cache.stats.misses==1,"Pending lookup blocked");
     cache.forget(1,1);
-    opening022::Stream input;
-    input.append(opening022::Snapshot::slot(1,1),L"Stale");
+    auto input=std::make_shared<opening022::Stream>();
+    input->append(opening022::Snapshot::slot(1,1),L"Stale");
     old->publish(input);
     require(!cache.lookup(1,1,background).data() && cache.epoch->load()!=epoch,"Stale publication");
     cache.clear();

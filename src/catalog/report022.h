@@ -63,8 +63,8 @@ struct Report {
         }
         if(m==LVM_SETITEMCOUNT){
             // In a non-owner-data ListView this is a capacity hint, not a row
-            // count. Small Units fills do not pay for the column index.
-            if(!active && blocked && !nested && !lp && wp>=4096 && wp<=rows && !InSendMessage() &&
+            // count. Units can participate, but still needs proven reuse.
+            if(!active && blocked && !nested && !lp && wp>=(cache.parallel?1024u:4096u) && wp<=rows && !InSendMessage() &&
                opening020::Column::supported(h)){
                 active=true;
                 catalog::sessionMark("grid22-start",int(wp),cache.parallel);
@@ -83,11 +83,22 @@ struct Report {
             }
             return false;
         }
+        // Column ordinals may move. Discard the whole generation before
+        // forwarding the edit, including any unpublished worker results.
+        // Capture the next native writes even without another count hint.
+        if(blocked && !nested && (m==LVM_DELETECOLUMN || m==LVM_INSERTCOLUMNW)){
+            if(high>=0){
+                catalog::sessionMark("grid22-rebuild",int(m),unsigned(wp));
+                stop();
+                active=true;
+            }
+            return false;
+        }
         // Formatting can occur between population and autosize without a
         // second count hint. Never trust a position across such a boundary.
         // Retain only advisory literals and validate each against Windows.
         if(blocked && !nested && high>=0 &&
-           (m==LVM_SETCOLUMNW || m==LVM_SETCOLUMNORDERARRAY || m==LVM_DELETECOLUMN || m==LVM_INSERTCOLUMNW ||
+           (m==LVM_SETCOLUMNW || m==LVM_SETCOLUMNORDERARRAY ||
             m==LVM_SETEXTENDEDLISTVIEWSTYLE || m==WM_SETFONT ||
             m==WM_SHOWWINDOW || m==WM_SETFOCUS || m==WM_KILLFOCUS)){
             if(!hintsOnly)catalog::sessionMark("grid22-advisory",int(m),unsigned(high+1));
@@ -122,12 +133,15 @@ struct Report {
     template<class Next>
     LRESULT write(const LVITEMW& item,HWND h,WNDPROC original,Next& next){
         const unsigned row=item.iItem,col=item.iSubItem;
-        const auto n=wcsnlen_s(item.pszText,maxChars+1);
-        if(n>maxChars){cache.forget(row,col);return next();}
         const auto before=++version;
         bool worker=false;
         const auto saved=cache.lookup(row,col,worker);
-        const bool same=saved.data() && saved==std::wstring_view(item.pszText,n);
+        // The immutable key already carries its length. Stop at an earlier
+        // terminator on short inputs and check the suffix only on equality.
+        const bool same=saved.data() && !std::wcsncmp(item.pszText,saved.data(),saved.size())
+                        && !item.pszText[saved.size()];
+        const auto n=same?saved.size():wcsnlen_s(item.pszText,maxChars+1);
+        if(n>maxChars){cache.forget(row,col);return next();}
         // Keep every column-zero write, including equal values. Its parent
         // notifications can veto the change and affect other controls.
         if(same && col && n && n<=128){

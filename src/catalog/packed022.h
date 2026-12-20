@@ -23,31 +23,30 @@ struct Stream {
     }
 };
 struct Index {
-    // Offset zero is absent. An empty literal still occupies one unit.
+    // Keep ownership of the sealed stream. Each job transposes row-major
+    // writes to column-major lookup keys without copying the UTF-16 payload.
+    // Last write wins. A zero offset denotes absence, even for empty strings.
+    std::shared_ptr<const Stream> source;
     std::array<unsigned,slots> offsets{};
-    std::vector<wchar_t> values;
     std::wstring_view get(unsigned cell)const noexcept{
         const auto i=offsets[cell];
-        return i?std::wstring_view(values.data()+i,values[i-1]):std::wstring_view{};
+        return i?std::wstring_view(source->text.data()+i,source->text[i-1]):std::wstring_view{};
     }
-    void build(const Stream& input){
-        const auto& text=input.text;
+    void build(const std::shared_ptr<const Stream>& input){
+        source=input;
+        const auto& text=input->text;
         for(unsigned i=0;i<text.size();){
             offsets[text[i]]=i+2;
             i+=2+text[i+1];
         }
-        values.reserve(text.size());
+        // Canonicalise equal runs within each column on the worker.
+        // Never merge missing and empty cells or change row identities.
         for(unsigned col=0;col<columns;++col){
-            unsigned last=slots;
+            unsigned previous=slots;
             for(unsigned cell=col*band;cell<(col+1)*band;++cell){
-                auto& at=offsets[cell];
-                if(!at)continue;
-                std::wstring_view value(text.data()+at,text[at-1]);
-                if(last!=slots && get(last)==value){at=offsets[last];continue;}
-                values.push_back(wchar_t(value.size()));
-                at=unsigned(values.size());
-                values.insert(values.end(),value.begin(),value.end());
-                last=cell;
+                if(!offsets[cell])continue;
+                if(previous!=slots && get(previous)==get(cell))offsets[cell]=offsets[previous];
+                else previous=cell;
             }
         }
     }
@@ -68,7 +67,7 @@ struct Publication {
     Index index;
     std::atomic<bool> ready{false};
     uint64_t cycles=0;
-    void publish(const Stream& input,Activity* activity=nullptr){
+    void publish(const std::shared_ptr<const Stream>& input,Activity* activity=nullptr){
         if(activity){
             Activity::Scope counter(*activity);
             ULONG64 start=0,finish=0;
@@ -121,7 +120,7 @@ struct Snapshot {
                 const accel17::Ticket stamp{epoch,epoch->load()};
                 if(!activity)activity=std::make_shared<Activity>();
                 auto task=pool->submit(stamp,true,[input,result,stamp,work=activity]{
-                    if(!stamp.stale())result->publish(*input,work.get());
+                    if(!stamp.stale())result->publish(input,work.get());
                 });
                 if(task.valid()){
                     ++stats.submitted;
@@ -133,7 +132,7 @@ struct Snapshot {
                 continue;
             }
             // Only the demanded strip is built inline.
-            result->publish(*input);
+            result->publish(input);
             ++stats.serial;
         }
     }
