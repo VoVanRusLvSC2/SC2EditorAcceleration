@@ -1,4 +1,10 @@
-# SC2 Editor Acceleration 0.19 Preview · C++17 x64
+# SC2 Editor Acceleration 0.20 Preview · C++17 x64
+
+[Реализация и ограничения 0.20](evidence-020/OPENING_RU.md) · [Сборка](build020.cmd)
+
+В этой ветке добавлены экспериментальные кэши чтения для таблицы Data, Actors, Models и деревьев UI и Triggers. Подготовка блоков текста доступна через общий пул работников. Собраны локальные файлы 0.20. Контрольные запуски пока не проводились. В Auto сохранён штатный путь.
+
+## 0.19 Preview
 
 [Дополнительные окна и разброс времени](evidence-019/WALK_TAIL_RU.md) · [Оригинал и 0.19 на Dustline Junction](evidence-019/WALK_RU.md) · [Сравнение времени открытия по архивным парам](evidence-019/WINDOWS_RU.md) · [Новые алгоритмы и проверки 0.19](evidence-019/FILL_RU.md) · [Первый отчёт 0.19](evidence-019/REPORT_RU.md)
 
