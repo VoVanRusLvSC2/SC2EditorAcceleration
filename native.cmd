@@ -75,6 +75,11 @@ if "%~1"=="treetest" (
     %CC% /DSC2_INDEX14 /DSC2_SCENE15 src\treetest.cpp /Fo"%TEMP%\treetest.obj" /Fe"%OUT%\treetest018.exe" %NATIVE_LINK% || exit /b 1
     exit /b 0
 )
+if "%~1"=="controlcheck" (
+    if not defined SC2_BUILD20 exit /b 2
+    %CC% /DSC2_GRID16 /DSC2_INDEX14 /DSC2_SCENE15 src\controlcheck020.cpp /Fo"%TEMP%\controlcheck020.obj" /Fe"%OUT%\controlcheck020.exe" %NATIVE_LINK% || exit /b 1
+    exit /b 0
+)
 if "%~1"=="gridtest" (
     %CC% src\gridtest.cpp /Fo"%TEMP%\gridtest.obj" /Fe"%OUT%\gridtest018.exe" %NATIVE_LINK% || exit /b 1
     exit /b 0
