@@ -1,5 +1,8 @@
 #pragma once
 #include "catalog_grid16.h"
+#ifdef SC2_V20
+#include "column020.h"
+#endif
 #include "catalog_jump16.h"
 #include "catalog_opening16.h"
 #include "catalog_links16.h"
@@ -31,6 +34,14 @@ static bool readyGrid(HWND root,bool early=false){
        !is(root,2025,WC_LISTVIEWW) || !is(root,2026,WC_LISTVIEWW))return false;
     if(early && (IsWindowVisible(h) || ListView_GetItemCount(h)!=0))return false;
     bool first=early && optedIn(L"SC2_V16_FIRST_GRID");
+#ifdef SC2_V20
+    if(optedIn(L"SC2_V20_COLUMN")){
+        if(opening020::ColumnBinding::attached(h))return false;
+        if(!opening020::Column::supported(h) || !opening020::ColumnBinding::install(h))return false;
+        catalog::sessionMark("column20-attached",1025,first?1:0);
+        return true;
+    }
+#endif
     if(!grid16::attach(h,first))return false;
     jump16::attach(root);
     catalog::sessionMark("grid16-attached",1025,first?1:0);

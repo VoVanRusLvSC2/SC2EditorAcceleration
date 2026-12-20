@@ -107,6 +107,10 @@ inline constexpr Module modules[]={
 };
 struct Feature {const wchar_t *name,*title,*variable;};
 inline constexpr Feature features[]={
+#ifdef SC2_V20
+    {L"column20",L"Data · текст для ширины",L"SC2_V20_COLUMN"},
+    {L"apply20",L"0.20 · применять кэш",L"SC2_V20_APPLY"},
+#endif
 #ifdef SC2_V19
     {L"data-flow19",L"Data · общие подписи",L"SC2_V19_DATA_FLOW"},
     {L"tree-flow19",L"UI / Triggers · подписи",L"SC2_V19_TREE_FLOW"},
@@ -190,6 +194,17 @@ struct Plan {
         if(mode==L"Experimental"){
             require(!selected.empty(),"Select at least one experiment");
             #ifdef SC2_V19
+#ifdef SC2_V20
+            if(has(L"column20")){
+                require(!has(L"grid") && !has(L"data-visible") && !has(L"data-labels") &&
+                        !has(L"data-flow19") && !has(L"data-width19") && !has(L"opening19") &&
+                        !has(L"data-index") && !has(L"data-parallel") && !has(L"jump"),
+                        "Use a single Data table policy");
+                selected.insert(L"data-local");
+                monitor=true;
+            }
+            require(!has(L"apply20") || has(L"column20"),"Choose a 0.20 read cache");
+#endif
             if(has(L"data-flow19"))selected.insert({L"data-labels",L"opening-pool"});
             if(has(L"tree-flow19")){
                 if(!has(L"layout-tree") && !has(L"trigger-tree"))

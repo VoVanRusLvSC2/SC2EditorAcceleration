@@ -1,0 +1,168 @@
+#pragma once
+#include "binding020.h"
+#include <array>
+#include <cstdint>
+#include <string>
+
+// P1030, editor 98745. The loop at 0x2C2960 reads the final row text
+// through 0x1F2E280 (LVM_GETITEMW, LVIF_TEXT), then calls a virtual text
+// measurement method. Only the literal read belongs to this optimization.
+// Leave font realization, padding, minimum width and all writes to Blizzard.
+namespace opening020 {
+struct Column {
+    static constexpr unsigned columns=8, rows=16384, band=128, maxChars=510;
+    static constexpr size_t budget=4*1024*1024; // UTF-16 code units per report
+    struct Cell { std::wstring text; bool known=false; };
+    using Page=std::array<Cell,band>;
+    std::array<std::unique_ptr<Page>,columns*(rows/band)> pages{};
+    std::array<unsigned,columns> verified{};
+    size_t units=0;
+    int high=-1;
+    unsigned writes=0,reads=0,checks=0,served=0,duplicates=0;
+    uint64_t generation=0;
+    DWORD last=0;
+    bool disabled=false, active=false, blocked=false;
+    const bool apply=accel17::option(L"SC2_V20_APPLY");
+    static bool supported(HWND h){
+        const auto style=GetWindowLongW(h,GWL_STYLE);
+        return (style&LVS_TYPEMASK)==LVS_REPORT &&
+            !(style&(LVS_OWNERDATA|LVS_OWNERDRAWFIXED|LVS_SORTASCENDING|LVS_SORTDESCENDING)) &&
+            IsWindowUnicode(h);
+    }
+    void cancel()noexcept{
+        ++generation;
+        verified.fill(0);
+        active=false;
+        if(high>=0)for(auto& page:pages)page.reset();
+        high=-1;units=0;
+    }
+    void report()noexcept{
+        if(writes || reads){
+            catalog::sessionMark("column20-written",int(writes),duplicates);
+            catalog::sessionMark("column20-checked",int(checks),reads);
+            if(apply)catalog::sessionMark("column20-served",int(served),reads);
+        }
+        writes=reads=checks=served=duplicates=0;
+    }
+    void close()noexcept{disabled=true;report();cancel();}
+    void mismatch()noexcept{
+        catalog::sessionMark("column20-mismatch",int(checks),reads);
+        close();
+    }
+    Cell* cell(int row,int col,bool create){
+        if(unsigned(row)>=rows || unsigned(col)>=columns)return nullptr;
+        auto& page=pages[unsigned(col)*(rows/band)+unsigned(row)/band];
+        if(!page && create)page=std::make_unique<Page>();
+        return page?&(*page)[unsigned(row)%band]:nullptr;
+    }
+    void save(int row,int col,std::wstring&& text){
+        auto* c=cell(row,col,true);
+        if(!c)return;
+        high=(std::max)(high,row);
+        ++writes;
+        units-=c->text.size();
+        if(units+text.size()>budget){cancel();return;}
+        units+=text.size();
+        c->text=std::move(text);c->known=true;
+    }
+    static bool structural(UINT m)noexcept{
+        switch(m){
+        case LVM_DELETEITEM:case LVM_DELETEALLITEMS:case LVM_SETITEMCOUNT:
+        case LVM_SORTITEMS:case LVM_SORTITEMSEX:case LVM_INSERTCOLUMNA:case LVM_INSERTCOLUMNW:
+        case LVM_DELETECOLUMN:case LVM_SETCOLUMNA:case LVM_SETCOLUMNW:case LVM_SETCOLUMNORDERARRAY:
+        case LVM_EDITLABELA:case LVM_EDITLABELW:case LVM_SETUNICODEFORMAT:case LVM_SETVIEW:
+        case LVM_SETITEMA:case LVM_SETITEMTEXTA:case LVM_INSERTITEMA:case LVM_SETEXTENDEDLISTVIEWSTYLE:
+        case WM_STYLECHANGED:case WM_SETFONT:case WM_THEMECHANGED:case WM_FONTCHANGE:
+        case WM_DPICHANGED:case WM_DPICHANGED_BEFOREPARENT:case WM_DPICHANGED_AFTERPARENT:
+        case WM_SETTINGCHANGE:case WM_INPUTLANGCHANGE:case WM_DESTROY:
+            return true;
+        default:return false;
+        }
+    }
+    template<class Next>
+    LRESULT message(HWND h,UINT m,WPARAM wp,LPARAM lp,bool nested,Next& next){
+        if(m==WM_SETREDRAW){
+            blocked=!wp;
+            // Keep the final committed literals through the immediately
+            // following native autosize pass, until paint, user input or edit.
+            if(blocked || nested){report();cancel();}
+            else last=GetTickCount();
+            return next();
+        }
+        if(structural(m)){
+            cancel();
+            return next();
+        }
+        if((m==WM_PAINT && !blocked) || m==WM_KILLFOCUS || m==WM_SHOWWINDOW ||
+           (m>=WM_KEYFIRST && m<=WM_KEYLAST) || (m>=WM_MOUSEFIRST && m<=WM_MOUSELAST)){
+            report();cancel();return next();
+        }
+        const bool insert=m==LVM_INSERTITEMW;
+        if(insert || m==LVM_SETITEMW || m==LVM_SETITEMTEXTW){
+            if(!lp || nested || !blocked || InSendMessage()){cancel();return next();}
+            const auto& src=*reinterpret_cast<const LVITEMW*>(lp);
+            const int row=m==LVM_SETITEMTEXTW?int(wp):src.iItem;
+            const int col=src.iSubItem;
+            if(insert && row<=high)cancel();
+            if(m!=LVM_SETITEMTEXTW && !(src.mask&LVIF_TEXT)){
+                if(insert)cancel();
+                return next();
+            }
+            if(unsigned(row)>=rows || unsigned(col)>=columns || (insert && col!=0) ||
+               (m==LVM_SETITEMW && src.mask!=LVIF_TEXT) ||
+               !catalog::validText(src.pszText)){
+                cancel();return next();
+            }
+            const auto len=wcsnlen_s(src.pszText,maxChars+1);
+            if(len>maxChars){cancel();return next();}
+            if(!active){
+                if(!supported(h))return next();
+                active=true;
+            }
+            // Copy before notifications. Never read the caller's buffer on return.
+            auto* prior=cell(row,col,false);
+            const bool repeated=prior && prior->known && prior->text.size()==len &&
+                !std::wmemcmp(prior->text.data(),src.pszText,len);
+            std::wstring copy;
+            if(!repeated)copy.assign(src.pszText,len);
+            const auto before=++generation;
+            const auto ok=next();
+            if(before==generation && active){
+                if(insert?ok!=row:!ok)cancel();
+                else if(repeated){++writes;++duplicates;}
+                else save(row,col,std::move(copy));
+            }
+            return ok;
+        }
+        if(!active || m!=LVM_GETITEMW || wp || !lp || nested || InSendMessage())return next();
+        if(!blocked && GetTickCount()-last>1500){report();cancel();return next();}
+        auto& item=*reinterpret_cast<LVITEMW*>(lp);
+        if(item.mask!=LVIF_TEXT || !catalog::validText(item.pszText) || item.cchTextMax<=0)return next();
+        ++reads;
+        const auto row=item.iItem,col=item.iSubItem;
+        auto* c=cell(row,col,false);
+        if(!c || !c->known || size_t(item.cchTextMax)<=c->text.size())return next();
+        auto& good=verified[unsigned(col)];
+        // Shadow is the default. Applied reads require successful native
+        // samples on this column in this generation and periodic rechecks.
+        if(apply && good>=32 && (reads%64)!=0){
+            std::wmemcpy(item.pszText,c->text.c_str(),c->text.size()+1);
+            ++served;return TRUE;
+        }
+        const auto before=generation;
+        const auto dst=item.pszText;
+        const auto capacity=item.cchTextMax;
+        const auto result=next();
+        if(before==generation && active){
+            ++checks;
+            if(!result || item.pszText!=dst || item.cchTextMax!=capacity ||
+               item.iItem!=row || item.iSubItem!=col || item.mask!=LVIF_TEXT ||
+               wcsnlen_s(dst,size_t(capacity))!=c->text.size() ||
+               std::wmemcmp(dst,c->text.data(),c->text.size())!=0)mismatch();
+            else ++good;
+        }
+        return result;
+    }
+};
+using ColumnBinding=Binding<Column,2001>;
+}
