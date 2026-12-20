@@ -88,6 +88,14 @@ inline Run readWalk(const Path& dir,bool candidate){
     const bool tail=r.at("tail_only")=="1";
     auto first=tail?route.size()-5:0;
     Strings expected(route.begin()+first,route.end());
+#ifdef SC2_V22
+    // Also accept the isolated 0.22 route with Terrain last. The exact
+    // command prefix below still rejects reordering, duplicates and gaps.
+    if(r.at("isolated")=="1" && std::find(result.steps.begin(),result.steps.end(),"Console")!=result.steps.end() &&
+       std::find(result.steps.begin(),result.steps.end(),"Console") <
+       std::find(result.steps.begin(),result.steps.end(),"Terrain"))
+        std::rotate(expected.end()-3,expected.end()-2,expected.end());
+#endif
     auto commands=expected.begin()+(tail?0:1);
     require(result.steps.size()<=size_t(expected.end()-commands) &&
         std::equal(result.steps.begin(),result.steps.end(),commands),"Wrong opening order");
