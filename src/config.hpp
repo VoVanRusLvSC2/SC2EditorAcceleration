@@ -110,6 +110,8 @@ inline constexpr Feature features[]={
 #ifdef SC2_V20
     {L"column20",L"Data · текст для ширины",L"SC2_V20_COLUMN"},
     {L"data-pages20",L"Data · потоки и пути",L"SC2_V20_DATA_PAGES"},
+    {L"layout20",L"UI · параметры и связи",L"SC2_V20_LAYOUT"},
+    {L"trigger20",L"Triggers · три дерева",L"SC2_V20_TRIGGER"},
     {L"apply20",L"0.20 · применять кэш",L"SC2_V20_APPLY"},
 #endif
 #ifdef SC2_V19
@@ -205,7 +207,14 @@ struct Plan {
                 selected.insert(L"data-local");
                 monitor=true;
             }
-            require(!has(L"apply20") || has(L"column20"),"Choose a 0.20 read cache");
+            if(has(L"layout20") || has(L"trigger20")){
+                require(!has(L"layout-tree") && !has(L"trigger-tree") && !has(L"layout-index") &&
+                        !has(L"trigger-index") && !has(L"links") && !has(L"tree-flow19") && !has(L"tree-local"),
+                        "Use a single UI / Triggers tree policy");
+                monitor=true;
+            }
+            require(!has(L"apply20") || has(L"column20") || has(L"layout20") || has(L"trigger20"),
+                    "Choose a 0.20 read cache");
 #endif
             if(has(L"data-flow19"))selected.insert({L"data-labels",L"opening-pool"});
             if(has(L"tree-flow19")){
@@ -284,8 +293,8 @@ struct Plan {
         // Local experiments avoid legacy paths in unrelated modules. Keep
         // explicit host opt-outs and any requested tree observer intact.
         if(has(L"tree-local") || has(L"data-local")){
-            if(!has(L"layout-tree") && !has(L"layout-index") && !has(L"links"))put(L"SC2_V11_UI",false);
-            if(!has(L"trigger-tree") && !has(L"trigger-index") && !has(L"links"))put(L"SC2_V11_TRIGGERS",false);
+            if(!has(L"layout20") && !has(L"layout-tree") && !has(L"layout-index") && !has(L"links"))put(L"SC2_V11_UI",false);
+            if(!has(L"trigger20") && !has(L"trigger-tree") && !has(L"trigger-index") && !has(L"links"))put(L"SC2_V11_TRIGGERS",false);
             if(!jump && !first)put(L"SC2_V11_DATA",false);
             if(!has(L"assets") && !scene)put(L"SC2_V11_ASSETS",false);
         }

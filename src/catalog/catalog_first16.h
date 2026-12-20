@@ -2,6 +2,7 @@
 #include "catalog_grid16.h"
 #ifdef SC2_V20
 #include "column020.h"
+#include "tree020.h"
 #endif
 #include "catalog_jump16.h"
 #include "catalog_opening16.h"
@@ -182,6 +183,9 @@ static LRESULT CALLBACK firstInsert(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR
 static bool control(HWND h,const CREATESTRUCTW& create){
     auto id=reinterpret_cast<UINT_PTR>(create.hMenu);
     sibling(create.hwndParent,id);
+#ifdef SC2_V20
+    if(opening020::observeTree(h,id,create.hwndParent))return true;
+#endif
 #ifdef SC2_V18
     // 2022..2026 remain native. Looking them up for identification does
     // not require running the legacy message tracker on their contents.
