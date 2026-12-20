@@ -933,7 +933,14 @@ static bool attach(HWND h,bool initial=false){
 #ifdef SC2_V22
     if(Grid::enabled(L"SC2_V22_OPEN") && !p->cells && !p->geometry &&
        opening020::Column::supported(h) && GetWindowThreadProcessId(h,nullptr)==GetCurrentThreadId()){
-        try{p->report22=std::make_shared<opening022::Report>(Grid::enabled(L"SC2_V22_PACK"));}
+        try{
+            p->report22=std::make_shared<opening022::Report>(Grid::enabled(L"SC2_V22_PACK"));
+#ifdef SC2_V23
+            // Reuse only owner-thread geometry while redraw is suppressed.
+            // Header/scroll/style events advance the generation in invalidate().
+            if(p->report22->grid23 && Grid::enabled(L"SC2_V23_FAST"))p->geometry=true;
+#endif
+        }
         catch(...){delete p;return false;}
     }
 #endif

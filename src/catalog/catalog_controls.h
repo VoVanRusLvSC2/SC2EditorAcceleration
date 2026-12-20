@@ -1214,6 +1214,10 @@ static LRESULT CALLBACK treeProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id
         if(msg==TVM_GETITEMW && !wp && lp &&
            owner.scene->parameter22(*reinterpret_cast<TVITEMW*>(lp)))return TRUE;
 #endif
+#ifdef SC2_V23
+        if(msg==TVM_GETITEMW && !wp && lp &&
+           owner.scene->literal23(*reinterpret_cast<TVITEMW*>(lp)))return TRUE;
+#endif
         if(msg==TVM_GETNEXTITEM && lp){
             auto& current=*owner.scene;
             if((current.fastLabels

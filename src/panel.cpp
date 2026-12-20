@@ -5,6 +5,9 @@ using namespace app;
 enum Id {Map=10,Browse,Mode,First,Workers,Monitor,Launch,Note,Logs,Feature0=100};
 HFONT normal=nullptr,headline=nullptr;
 int dpi=96;
+constexpr int featureRows=(int(std::size(features))+2)/3;
+constexpr int extraHeight=featureRows>19?(featureRows-19)*15:0;
+constexpr int panelHeight=576+extraHeight;
 int px(int n){return MulDiv(n,dpi,96);}
 HWND add(HWND parent,int id,const wchar_t* type,const wchar_t* text,DWORD style,int x,int y,int w,int h){
     auto child=CreateWindowExW(id==Map?WS_EX_CLIENTEDGE:0,type,text,WS_CHILD|WS_VISIBLE|style,
@@ -73,15 +76,15 @@ void initialize(HWND h){
     dropdown(h,Workers,515,180,widths,W(release)!=L"0.18"?3:1);
     add(h,Note,L"STATIC",L"",0,20,190,678,39);
     constexpr int featureHeight=std::size(features)>54?15:std::size(features)>51?16:std::size(features)>45?17:19;
-    static_assert(std::size(features)<=57,"Adjust the feature grid before adding controls");
+    static_assert(230+featureRows*featureHeight<=518+extraHeight,"Feature grid overlaps footer");
     for(int i=0;i<int(std::size(features));++i){
         auto child=add(h,Feature0+i,L"BUTTON",features[i].title,BS_AUTOCHECKBOX|WS_TABSTOP,
                        20+228*(i%3),230+(i/3)*featureHeight,225,featureHeight);
         SendMessageW(child,BM_SETCHECK,0,0);
     }
-    add(h,Monitor,L"BUTTON",L"Записать время отклика окон",BS_AUTOCHECKBOX|WS_TABSTOP,20,520,285,32);
-    add(h,Logs,L"BUTTON",L"Папка замеров",WS_TABSTOP,344,518,153,36);
-    add(h,Launch,L"BUTTON",L"Запустить",WS_TABSTOP|BS_DEFPUSHBUTTON,512,518,183,36);
+    add(h,Monitor,L"BUTTON",L"Записать время отклика окон",BS_AUTOCHECKBOX|WS_TABSTOP,20,520+extraHeight,285,32);
+    add(h,Logs,L"BUTTON",L"Папка замеров",WS_TABSTOP,344,518+extraHeight,153,36);
+    add(h,Launch,L"BUTTON",L"Запустить",WS_TABSTOP|BS_DEFPUSHBUTTON,512,518+extraHeight,183,36);
     refresh(h);
 }
 void browse(HWND h){
@@ -169,12 +172,12 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
         SetProcessDPIAware();
         auto dc=GetDC(nullptr);dpi=GetDeviceCaps(dc,LOGPIXELSY);ReleaseDC(nullptr,dc);
         RECT desktop{};SystemParametersInfoW(SPI_GETWORKAREA,0,&desktop,0);
-        dpi=std::min({dpi,int((desktop.bottom-desktop.top-60)*96/576),int((desktop.right-desktop.left-30)*96/715)});
+        dpi=std::min({dpi,int((desktop.bottom-desktop.top-60)*96/panelHeight),int((desktop.right-desktop.left-30)*96/715)});
         WNDCLASSW cls{};cls.hInstance=instance;cls.lpfnWndProc=window;cls.lpszClassName=L"SC2Acceleration018";
         cls.hCursor=LoadCursorW(nullptr,IDC_ARROW);cls.hbrBackground=HBRUSH(COLOR_BTNFACE+1);
         if(!RegisterClassW(&cls))return 2;
         DWORD style=WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX;
-        RECT rect{0,0,px(715),px(576)};AdjustWindowRect(&rect,style,FALSE);
+        RECT rect{0,0,px(715),px(panelHeight)};AdjustWindowRect(&rect,style,FALSE);
         HWND h=CreateWindowExW(WS_EX_CONTROLPARENT,cls.lpszClassName,(W(L"SC2 Editor Acceleration · ")+app::release+L" Preview").c_str(),
           style,CW_USEDEFAULT,CW_USEDEFAULT,rect.right-rect.left,rect.bottom-rect.top,nullptr,nullptr,instance,nullptr);
         if(!h)return 2;

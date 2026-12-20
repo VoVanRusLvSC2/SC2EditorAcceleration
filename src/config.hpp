@@ -129,6 +129,7 @@ inline constexpr Module modules[]={
 struct Feature {const wchar_t *name,*title,*variable;};
 inline constexpr Feature features[]={
 #ifdef SC2_V23
+    {L"fast23",L"0.23 · First open",L"SC2_V23_FAST"},
     {L"scene23",L"Cutscenes 0.23",L"SC2_V23_SCENE"},
     {L"grid23",L"Data 0.23",L"SC2_V23_GRID"},
 #endif
@@ -235,6 +236,7 @@ struct Plan {
 #ifdef SC2_V21
 #ifdef SC2_V22
 #ifdef SC2_V23
+            if(has(L"fast23"))selected.insert({L"scene23",L"grid23",L"tree22",L"tree-inserts",L"tree-prev"});
             if(has(L"scene23"))selected.insert(L"scene");
             if(has(L"grid23"))selected.insert(L"pack22");
 #endif

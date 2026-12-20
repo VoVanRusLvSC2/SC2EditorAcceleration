@@ -34,6 +34,18 @@ struct Scene15 {
     std::unique_ptr<opening019::FillLabels19> fastLabels;
     unsigned linkReads=0;
 #ifdef SC2_V22
+#ifdef SC2_V23
+    bool fast23=accel17::option(L"SC2_V23_FAST");
+    unsigned text23=0;
+    bool literal23(TVITEMW& item)noexcept{
+        if(!fast23 || !tree22 || !fastLabels || reported || internal || flat || clearing ||
+           !model->valid || item.mask!=TVIF_TEXT || !owns(item.hItem) || !validText(item.pszText))return false;
+        const auto i=index(item.hItem);
+        if(slots[i].actual || !fastLabels->readVirtual(model->rows[i].text,item.pszText,item.cchTextMax))return false;
+        ++text23;
+        return true;
+    }
+#endif
     bool tree22=false;
     unsigned param22=0,local22=0;
     // 0x1F39970 asks for TVIF_PARAM only. This read has no owner callback
@@ -355,7 +367,13 @@ struct Scene15 {
 #ifdef SC2_V18
     // Native, non-recursive text sort. Only the children of this one parent
     // need handles. Read Windows' resulting order back, including ties.
-    LRESULT sortLevel(HTREEITEM id){
+    LRESULT sortLevel(HTREEITEM id,const TVSORTCB* callback=nullptr){
+        auto sort=[&](){
+            if(!callback)return DefSubclassProc(h,TVM_SORTCHILDREN,0,LPARAM(native(id)));
+            auto copy=*callback;
+            copy.hParent=native(id);
+            return DefSubclassProc(h,TVM_SORTCHILDRENCB,0,LPARAM(&copy));
+        };
         const auto generation=base;
         const bool root=!id || id==TVI_ROOT;
         if(!root && (!ensure(id) || base!=generation || !children(id) || base!=generation))return FALSE;
@@ -367,9 +385,9 @@ struct Scene15 {
         try{order.reserve(count);}
         catch(...){
             if(!flush())return FALSE;
-            return DefSubclassProc(h,TVM_SORTCHILDREN,0,LPARAM(native(id)));
+            return sort();
         }
-        auto result=DefSubclassProc(h,TVM_SORTCHILDREN,0,LPARAM(native(id)));
+        auto result=sort();
         if(base!=generation || flat || !IsWindow(h))return result;
         auto current=HTREEITEM(DefSubclassProc(h,TVM_GETNEXTITEM,root?TVGN_ROOT:TVGN_CHILD,
                                                root?0:LPARAM(native(id))));
@@ -392,6 +410,12 @@ struct Scene15 {
             model->links[pos].next=i+1<count?order[i+1]:nullptr;
             slots[pos].previous=i?unsigned(index(order[i-1]))+1:0;
         }
+#ifdef SC2_V23
+        if(!module && model->labels23){
+            if(!sortedLevels++)sessionMark("scene23-level",int(count),slots.size()-created);
+            return result;
+        }
+#endif
         if(!sortedLevels++)sessionMark(module==1?"layout18-level":"trigger18-level",int(count),slots.size()-created);
         return result;
     }
@@ -412,6 +436,9 @@ struct Scene15 {
                                        int(slots.size()),shared);
                 if(usePages)sessionMark(module==1?"layout18-pages":"trigger18-pages",int(pageLabels));
 #ifdef SC2_V19
+#ifdef SC2_V23
+                if(text23)sessionMark(module==1?"layout23-text":"trigger23-text",int(text23),0);
+#endif
                 if(fastLabels){
                     sessionMark(module==1?"layout19-labels":"trigger19-labels",
                                 int(fastLabels->reused),fastLabels->stored);
@@ -590,6 +617,9 @@ struct Scene15 {
             linkReads=0;
 #ifdef SC2_V22
             param22=local22=0;
+#ifdef SC2_V23
+            text23=0;
+#endif
 #endif
 #endif
             captions.clear();pageLabels=packedLabels=0;
@@ -872,6 +902,16 @@ struct Scene15 {
             return DefSubclassProc(h,msg,wp,LPARAM(native(id)));
         }
 #ifdef SC2_V18
+#ifdef SC2_V23
+        // Sort only the addressed sibling list. Windows still decides the
+        // actual order including callback ties. Recursive requests go native.
+        if(fast23 && model->labels23 && !wp && !flat && !clearing && !internal && model->valid &&
+           (msg==TVM_SORTCHILDREN || (msg==TVM_SORTCHILDRENCB && lp))){
+            auto comparator=msg==TVM_SORTCHILDRENCB?reinterpret_cast<const TVSORTCB*>(lp):nullptr;
+            auto parent=comparator?comparator->hParent:HTREEITEM(lp);
+            if(!parent || parent==TVI_ROOT || owns(parent))return sortLevel(parent,comparator);
+        }
+#endif
         if(msg==TVM_SORTCHILDREN && !wp && levelSort && module && !flat && !clearing &&
            model->valid && (!lp || HTREEITEM(lp)==TVI_ROOT || owns(HTREEITEM(lp))))
             return sortLevel(HTREEITEM(lp));

@@ -1,6 +1,6 @@
 // Included from controlcheck020.cpp, no editor process.
 void checks23(){
-    const auto plan=parse({L"--mode",L"Experimental",L"--workers",L"8",L"--enable",L"scene23",L"grid23",L"tree22"});
+    const auto plan=parse({L"--mode",L"Experimental",L"--workers",L"8",L"--enable",L"fast23"});
     require(plan.has(L"pack22") && plan.has(L"scene") && plan.has(L"open22"),"0.23 dependency");
     for(const auto& [key,v]:plan.flags())SetEnvironmentVariableW(key.c_str(),v.c_str());
     catalog::assets14::Live first(false),second(false);
@@ -21,12 +21,45 @@ void checks23(){
     require(!first.find({L"Root",L"test"},3),"Cycle");
     first.reset();
     require(!first.find({L"Root"},3) && *label==L"Root","Reset");
+    {
+        Fixture scene;
+        auto tree=scene.child(WC_TREEVIEWW,25);
+        tree17::attach(tree,true);
+        DWORD_PTR ref=0;
+        require(GetWindowSubclass(tree,catalog::treeProc,1,&ref)!=FALSE && ref,"Scene test binding");
+        auto state=reinterpret_cast<catalog::Tree*>(ref)->scene;
+        opening18::finish(false);
+        state->module=0;
+        state->model->enable23();
+        auto insert=[&](HTREEITEM parent,W labelText,LPARAM param){
+            TVINSERTSTRUCTW in{};in.hParent=parent;in.hInsertAfter=TVI_LAST;
+            in.item.mask=TVIF_TEXT;in.item.pszText=labelText.data();
+            auto id=TreeView_InsertItem(tree,&in);
+            TVITEMW change{};change.hItem=id;change.mask=TVIF_PARAM;change.lParam=param;
+            require(state->owns(id) && TreeView_SetItem(tree,&change),"Scene row");
+            return id;
+        };
+        auto root=insert(TVI_ROOT,L"Root",0);
+        auto z=insert(root,L"Z",1);
+        auto leaf=insert(z,L"Child",0);
+        auto aa=insert(root,L"A",2);
+        wchar_t buf[3]{};
+        TVITEMW read{};read.mask=TVIF_TEXT;read.hItem=leaf;read.pszText=buf;read.cchTextMax=3;
+        require(TreeView_GetItem(tree,&read) && W(buf)==L"Ch" && state->text23==1,"Literal truncation");
+        require(TreeView_SortChildren(tree,root,FALSE) && TreeView_GetChild(tree,root)==aa &&
+            TreeView_GetNextSibling(tree,aa)==z && !state->native(leaf),"Text sort touched descendants");
+        TVSORTCB compare{root,[](LPARAM x,LPARAM y,LPARAM)->int{return (x>y)-(x<y);},0};
+        require(TreeView_SortChildrenCB(tree,&compare,FALSE) && TreeView_GetChild(tree,root)==z &&
+            TreeView_GetNextSibling(tree,z)==aa && !state->flat && !state->native(leaf),"Callback order");
+        require(TreeView_DeleteAllItems(tree) && !state->owns(leaf),"Scene reset");
+    }
     Fixture f;
     auto h=f.child(WC_LISTVIEWW,1025,LVS_REPORT);
     LVCOLUMNW col{};col.mask=LVCF_WIDTH;col.cx=96;
     require(ListView_InsertColumn(h,0,&col)==0 && grid16::attach(h,true),"Grid23 attach");
     auto owner=reinterpret_cast<grid16::Grid*>(GetPropW(h,grid16::prop));
     require(owner && owner->report22 && owner->report22->grid23,"Grid23 flags");
+    require(owner->geometry,"Missing geometry policy");
     auto& r=*owner->report22;
     SendMessageW(h,WM_SETREDRAW,FALSE,0);
     ListView_SetItemCount(h,1097);
@@ -35,6 +68,9 @@ void checks23(){
     require(owner->count19.served,"Count never cached");
     LVITEMW row{};row.mask=LVIF_PARAM;
     require(ListView_InsertItem(h,&row)==0 && ListView_GetItemCount(h)==1,"Stale count");
+    for(int i=0;i<5;++i)require(ListView_GetColumnWidth(h,0)==96,"Column width");
+    require(owner->widthHits>0 && ListView_SetColumnWidth(h,0,123) &&
+        ListView_GetColumnWidth(h,0)==123,"Stale column geometry");
     ListView_SetItemCount(h,4096);
     require(r.active,"Expected catalog");
     for(unsigned i=0;i<4096;++i)r.cache.append(i,1,L"Model");
