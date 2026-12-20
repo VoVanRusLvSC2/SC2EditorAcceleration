@@ -109,6 +109,7 @@ struct Feature {const wchar_t *name,*title,*variable;};
 inline constexpr Feature features[]={
 #ifdef SC2_V20
     {L"column20",L"Data · текст для ширины",L"SC2_V20_COLUMN"},
+    {L"data-pages20",L"Data · потоки и пути",L"SC2_V20_DATA_PAGES"},
     {L"apply20",L"0.20 · применять кэш",L"SC2_V20_APPLY"},
 #endif
 #ifdef SC2_V19
@@ -195,6 +196,7 @@ struct Plan {
             require(!selected.empty(),"Select at least one experiment");
             #ifdef SC2_V19
 #ifdef SC2_V20
+            if(has(L"data-pages20"))selected.insert(L"column20");
             if(has(L"column20")){
                 require(!has(L"grid") && !has(L"data-visible") && !has(L"data-labels") &&
                         !has(L"data-flow19") && !has(L"data-width19") && !has(L"opening19") &&
@@ -289,7 +291,7 @@ struct Plan {
         }
         #ifdef SC2_V19
         put(L"SC2_V19_POOL",extension() && (has(L"data-parallel") || has(L"opening-pool") ||
-            has(L"tree-stage") || has(L"data-stage") || has(L"assets") || has(L"opening19")));
+            has(L"tree-stage") || has(L"data-stage") || has(L"assets") || has(L"opening19") || has(L"data-pages20")));
 #endif
         put(L"SC2_V18_METRICS",metrics);
         result[L"SC2_V17_WORKERS"]=std::to_wstring(workers);

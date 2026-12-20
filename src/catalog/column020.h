@@ -1,5 +1,6 @@
 #pragma once
 #include "binding020.h"
+#include "literals020.h"
 #include <array>
 #include <cstdint>
 #include <string>
@@ -12,7 +13,14 @@ namespace opening020 {
 struct Column {
     static constexpr unsigned columns=8, rows=16384, band=128, maxChars=510;
     static constexpr size_t budget=4*1024*1024; // UTF-16 code units per report
-    struct Cell { std::wstring text; bool known=false; };
+    struct Cell { std::wstring text; unsigned id=UINT_MAX; bool known=false; };
+    std::unique_ptr<LiteralPages> bank;
+    Column(){
+        if(accel17::option(L"SC2_V20_DATA_PAGES"))bank=std::make_unique<LiteralPages>();
+    }
+    std::wstring_view literal(const Cell& c,bool reading=false){
+        return c.id==UINT_MAX?std::wstring_view(c.text):bank->get(c.id,reading);
+    }
     using Page=std::array<Cell,band>;
     std::array<std::unique_ptr<Page>,columns*(rows/band)> pages{};
     std::array<unsigned,columns> verified{};
@@ -32,11 +40,13 @@ struct Column {
     void cancel()noexcept{
         ++generation;
         verified.fill(0);
+        if(bank)bank->reset();
         active=false;
         if(high>=0)for(auto& page:pages)page.reset();
         high=-1;units=0;
     }
     void report()noexcept{
+        if(bank)bank->report();
         if(writes || reads){
             catalog::sessionMark("column20-written",int(writes),duplicates);
             catalog::sessionMark("column20-checked",int(checks),reads);
@@ -60,10 +70,14 @@ struct Column {
         if(!c)return;
         high=(std::max)(high,row);
         ++writes;
-        units-=c->text.size();
+        if(!bank)units-=c->text.size();
         if(units+text.size()>budget){cancel();return;}
         units+=text.size();
-        c->text=std::move(text);c->known=true;
+        if(bank){
+            c->id=bank->add(std::move(text));
+            if(c->id==UINT_MAX){cancel();return;}
+        }else c->text=std::move(text);
+        c->known=true;
     }
     static bool structural(UINT m)noexcept{
         switch(m){
@@ -121,8 +135,7 @@ struct Column {
             }
             // Copy before notifications. Never read the caller's buffer on return.
             auto* prior=cell(row,col,false);
-            const bool repeated=prior && prior->known && prior->text.size()==len &&
-                !std::wmemcmp(prior->text.data(),src.pszText,len);
+            const bool repeated=prior && prior->known && literal(*prior)==std::wstring_view(src.pszText,len);
             std::wstring copy;
             if(!repeated)copy.assign(src.pszText,len);
             const auto before=++generation;
@@ -141,12 +154,15 @@ struct Column {
         ++reads;
         const auto row=item.iItem,col=item.iSubItem;
         auto* c=cell(row,col,false);
-        if(!c || !c->known || size_t(item.cchTextMax)<=c->text.size())return next();
+        if(!c || !c->known)return next();
+        const auto text=literal(*c,true);
+        if(size_t(item.cchTextMax)<=text.size())return next();
         auto& good=verified[unsigned(col)];
         // Shadow is the default. Applied reads require successful native
         // samples on this column in this generation and periodic rechecks.
         if(apply && good>=32 && (reads%64)!=0){
-            std::wmemcpy(item.pszText,c->text.c_str(),c->text.size()+1);
+            std::wmemcpy(item.pszText,text.data(),text.size());
+            item.pszText[text.size()]=0;
             ++served;return TRUE;
         }
         const auto before=generation;
@@ -157,8 +173,8 @@ struct Column {
             ++checks;
             if(!result || item.pszText!=dst || item.cchTextMax!=capacity ||
                item.iItem!=row || item.iSubItem!=col || item.mask!=LVIF_TEXT ||
-               wcsnlen_s(dst,size_t(capacity))!=c->text.size() ||
-               std::wmemcmp(dst,c->text.data(),c->text.size())!=0)mismatch();
+               wcsnlen_s(dst,size_t(capacity))!=text.size() ||
+               std::wmemcmp(dst,text.data(),text.size())!=0)mismatch();
             else ++good;
         }
         return result;
