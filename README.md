@@ -1,4 +1,10 @@
-# SC2 Editor Acceleration 0.20 Preview · C++17 x64
+# SC2 Editor Acceleration 0.21 Preview · C++17 x64
+
+[Режим CPU и результаты автономной проверки](evidence-021/CPU_RU.md) · [Сборка](build021.cmd)
+
+В Experimental доступен режим `cpu21` для Data, Actors, Models, UI и Triggers. По умолчанию восемь работников. Загрузка CPU учитывается при распределении задач индексации и подготовки памяти. Скорость 0.21 в реальном редакторе пока не измерялась. Auto сохраняет штатное поведение.
+
+## 0.20 Preview
 
 [Оригинал и 0.20 на четырёх окнах](evidence-020/FOUR_RU.md) · [Реализация 0.20](evidence-020/OPENING_RU.md) · [Сборка](build020.cmd)
 
