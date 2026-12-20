@@ -49,7 +49,65 @@ static void save(const std::wstring& file,const Index& index){
     if(fclose(f.release()) || !ok || !MoveFileExW(tmp.c_str(),file.c_str(),MOVEFILE_REPLACE_EXISTING))
         DeleteFileW(tmp.c_str());
 }
+#ifdef SC2_V23
+// A dictionary can be shared by sibling catalogs on one owner thread.
+// Views point into the owned, immutable strings. No control, row ID or
+// selection escapes a generation. Reaching either bound only stops admission.
+struct Labels23 {
+    std::unordered_map<std::wstring_view,Label> dictionary;
+    size_t units=0;
+    Label intern(std::wstring_view text,unsigned& hits){
+        auto found=dictionary.find(text);
+        if(found!=dictionary.end()){++hits;return found->second;}
+        auto label=std::make_shared<const std::wstring>(text);
+        if(dictionary.size()<32768 && text.size()<=2097152-units){
+            dictionary.emplace(std::wstring_view(*label),label);
+            units+=text.size();
+        }
+        return label;
+    }
+    static std::shared_ptr<Labels23> acquire(){
+        static thread_local std::weak_ptr<Labels23> recent;
+        auto labels=recent.lock();
+        if(!labels){labels=std::make_shared<Labels23>();recent=labels;}
+        return labels;
+    }
+};
+#endif
 struct Live {
+#ifdef SC2_V23
+    std::shared_ptr<Labels23> labels23;
+    unsigned hits23=0;
+    void enable23(){
+        labels23=Labels23::acquire();
+        rows.reserve(12288);links.reserve(12288);handles.reserve(12288);depth.reserve(12288);
+    }
+    // Path requests are infrequent. Walk only siblings at each level
+    // instead of building and sorting every full path at each TVM_GETCOUNT.
+    HTREEITEM path23(const std::vector<std::wstring>& parts,unsigned count) const {
+        if(!valid || !count || count!=rows.size() || links.size()!=count ||
+           handles.size()!=count || parts.empty())return nullptr;
+        auto group=&root;
+        unsigned parent=0,visited=0;
+        for(const auto& part:parts){
+            unsigned found=0;
+            for(auto node=group->first;node;){
+                auto delta=UINT_PTR(node)-UINT_PTR(handles.front());
+                if((delta&1) || delta/2>=count || ++visited>count)return nullptr;
+                unsigned i=unsigned(delta/2);
+                if(handles[i]!=node || rows[i].parent!=parent || !rows[i].text)return nullptr;
+                if(*rows[i].text==part){
+                    if(found)return nullptr;
+                    found=i+1;
+                }
+                node=links[i].next;
+            }
+            if(!found)return nullptr;
+            parent=found;group=&links[found-1];
+        }
+        return handles[parent-1];
+    }
+#endif
     Ready previous,unfiltered;
     bool filtered=false;
     std::future<Ready> task;
@@ -124,6 +182,9 @@ struct Live {
         }
     }
     void submit(){
+#ifdef SC2_V23
+        if(labels23)return;
+#endif
         poll();
         if(!valid || !dirty || task.valid() || rows.empty())return;
         dirty=false;
@@ -157,6 +218,9 @@ struct Live {
         valid=true;matched=dirty=false;
     }
     Label label(unsigned i,unsigned p,std::wstring_view s){
+#ifdef SC2_V23
+        if(labels23)return labels23->intern(s,hits23);
+#endif
         if(previous && i<previous->rows.size()){
             auto& a=previous->rows[i];
             if(p==a.parent && *a.text==s)return a.text;
@@ -222,6 +286,9 @@ struct Live {
         dirty=true;matched=false;
     }
     HTREEITEM find(const std::vector<std::wstring>& parts,unsigned count){
+#ifdef SC2_V23
+        if(labels23)return path23(parts,count);
+#endif
         submit();
         if(!valid || dirty || !previous || count!=rows.size() || (!matched && rows!=previous->rows))return nullptr;
         matched=true;

@@ -459,6 +459,12 @@ struct Scene15 {
         if(!reported && !slots.empty()){
             reported=true;
             sessionMark("scene-topology",unsigned(slots.size()),shared);
+#ifdef SC2_V23
+            if(model->labels23){
+                sessionMark("scene23-labels",int(model->hits23),unsigned(model->labels23->dictionary.size()));
+                model->hits23=0;
+            }
+#endif
 #ifdef SC2_V17
             if(recycle){
                 sessionMark("scene17-reused",int(moved),created);

@@ -1216,7 +1216,11 @@ static LRESULT CALLBACK treeProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id
 #endif
         if(msg==TVM_GETNEXTITEM && lp){
             auto& current=*owner.scene;
-            if(current.fastLabels && !current.internal && !current.flat && !current.clearing &&
+            if((current.fastLabels
+#ifdef SC2_V23
+                || current.model->labels23
+#endif
+               ) && !current.internal && !current.flat && !current.clearing &&
                current.model->valid && current.owns(HTREEITEM(lp))){
                 HTREEITEM answer=nullptr;
                 if(opening019::readLink19(*current.model,current.index(HTREEITEM(lp)),wp,answer,
@@ -1659,8 +1663,16 @@ static void observe(const CWPSTRUCT& m,bool scoped=false) {
             try {
                 tree->assets=std::make_shared<assets14::Live>();
 #ifdef SC2_SCENE15
-                if(feature(L"SC2_SCENE15"))
+                if(feature(L"SC2_SCENE15")){
                     tree->scene=std::make_shared<Scene15>(h,tree->assets);
+#ifdef SC2_V23
+                    if(feature(L"SC2_V23_SCENE")){
+                        tree->scene->slots.reserve(12288);
+                        tree->scene->skeleton.reserve(12288);
+                        tree->assets->enable23();
+                    }
+#endif
+                }
 #endif
             } catch(...) {}
         }
